@@ -17,6 +17,9 @@ router.post('/:id/accept', restrictTo('provider'), ctrl.acceptBooking);
 router.post('/:id/reject', restrictTo('provider'), ctrl.rejectBooking);
 router.post('/:id/start', restrictTo('provider'), ctrl.startJob);
 router.patch('/:id/location', restrictTo('provider'), ctrl.updateJobLocation);
+router.post('/:id/parts-bill', restrictTo('provider'), ctrl.submitPartsBill);
+router.post('/:id/parts/approve', ctrl.approvePartsBill);
+router.post('/:id/parts/cod-confirm', ctrl.confirmCodPartsCash);
 router.post('/:id/complete', restrictTo('provider'), ctrl.completeJob);
 
 export default router;
