@@ -1,0 +1,63 @@
+'use client';
+
+import { useParams } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import { Card } from '@/components/ui/Card';
+import { Badge } from '@/components/ui/Badge';
+import { TrackingMap } from '@/components/maps/TrackingMap';
+import api from '@/lib/api';
+
+export default function AdminBookingDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const { data: booking } = useQuery({
+    queryKey: ['admin-booking', id],
+    queryFn: async () => (await api.get(`/bookings/${id}`)).data.data,
+    refetchInterval: 5000,
+  });
+  const { data: tracking } = useQuery({
+    queryKey: ['admin-booking-tracking', id],
+    queryFn: async () => (await api.get(`/bookings/${id}/tracking`)).data.data,
+    enabled: Boolean(booking && ['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status)),
+    refetchInterval: 5000,
+  });
+
+  if (!booking) return <div className="p-8">Loading booking audit…</div>;
+  const center: [number, number] = [booking.address?.lat ?? 0, booking.address?.lng ?? 0];
+  const providerPosition = tracking?.providerLocation
+    ? [tracking.providerLocation.lat, tracking.providerLocation.lng] as [number, number]
+    : undefined;
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-2xl font-bold">Booking #{booking.bookingId}</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <Badge status={booking.status}>{booking.status.replaceAll('_', ' ')}</Badge>
+        <span className="text-sm">Payment: <strong>{booking.paymentStatus}</strong></span>
+        <span className="text-sm">ETA: <strong>{tracking?.etaMinutes ?? '—'} min</strong></span>
+      </div>
+      <Card className="grid gap-3 p-5 sm:grid-cols-2">
+        <div><p className="text-xs text-slate-500">Customer</p><p>{booking.customer?.name} · {booking.customer?.phone}</p></div>
+        <div><p className="text-xs text-slate-500">Provider</p><p>{booking.provider?.fullName || booking.provider?.shopName} · {booking.provider?.phone}</p></div>
+        <div><p className="text-xs text-slate-500">Service</p><p>{booking.service?.name || booking.category}</p></div>
+        <div><p className="text-xs text-slate-500">Scheduled</p><p>{new Date(booking.scheduledAt).toLocaleString('en-IN')}</p></div>
+        <div><p className="text-xs text-slate-500">Customer location</p><p>{booking.address?.lat}, {booking.address?.lng}</p></div>
+        <div><p className="text-xs text-slate-500">Amount / payment</p><p>₹{booking.estimatedAmount} · {booking.paymentStatus}</p></div>
+      </Card>
+      {booking.address?.lat != null && booking.address?.lng != null && ['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && (
+        <TrackingMap center={center} providerPosition={providerPosition} etaMinutes={tracking?.etaMinutes} status={booking.status} height="480px" />
+      )}
+      <Card className="p-5">
+        <h2 className="mb-3 font-semibold">Booking Timeline</h2>
+        <div className="space-y-2">{(booking.timeline || []).map((item: { status: string; note: string; at: string }, index: number) => (
+          <div key={index} className="border-l-2 border-orange-300 pl-3">
+            <p className="font-medium">{item.status.replaceAll('_', ' ')}</p>
+            <p className="text-sm text-slate-600">{item.note}</p>
+            <p className="text-xs text-slate-400">{new Date(item.at).toLocaleString('en-IN')}</p>
+          </div>
+        ))}</div>
+      </Card>
+      {booking.workPhotos?.length > 0 && <Card className="p-5"><h2 className="mb-3 font-semibold">Work Proof</h2><div className="grid grid-cols-2 gap-3 md:grid-cols-4">{booking.workPhotos.map((url: string) => <a href={url} target="_blank" rel="noreferrer" key={url}><img src={url} alt="Work proof" className="h-36 w-full rounded-lg object-cover" /></a>)}</div></Card>}
+      {booking.customerReview && <Card className="p-5"><h2 className="font-semibold">Customer Review · {booking.customerRating}/5</h2><p className="mt-2 text-sm">{booking.customerReview}</p></Card>}
+    </div>
+  );
+}
