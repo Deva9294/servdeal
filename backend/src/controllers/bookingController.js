@@ -306,6 +306,7 @@ export const submitPartsBill = catchAsync(async (req, res) => {
   const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id });
   if (!booking) throw new AppError('Booking not found', 404);
   if (booking.status !== 'in_progress') throw new AppError('Parts bill can be submitted only while work is in progress.', 400);
+  if (booking.partsApproved || ['paid', 'cash_confirmed'].includes(booking.balancePaymentStatus)) throw new AppError('The final bill is already approved or settled and cannot be changed.', 409);
   const amount = Number(req.body.amount);
   const billUrl = String(req.body.billUrl || '').trim();
   if (!Number.isFinite(amount) || amount < 0 || amount > 1000000) throw new AppError('Enter a valid parts amount.', 400);
@@ -356,6 +357,7 @@ export const approveServiceCompletion = catchAsync(async (req, res) => {
   const booking = await Booking.findOne({ _id: req.params.id, customer: req.user._id });
   if (!booking) throw new AppError('Booking not found', 404);
   if (booking.status !== 'in_progress') throw new AppError('Service is not awaiting completion approval.', 400);
+  if (!booking.partsBillUrl || booking.partsActualAmount == null) throw new AppError('Provider must submit the actual final work and parts bill first.', 400);
   if (booking.balanceAmount > 0 && !['paid', 'cash_confirmed'].includes(booking.balancePaymentStatus)) {
     throw new AppError('Please settle the final bill before approving completion.', 400);
   }
