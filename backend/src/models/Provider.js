@@ -42,7 +42,7 @@ const providerSchema = new mongoose.Schema(
     // Location (auto-fetched via GPS)
     currentLocation: {
       type: { type: String, enum: ['Point'], default: 'Point' },
-      coordinates: { type: [Number], required: true }, // [lng, lat]
+      coordinates: { type: [Number], required: true, default: [0, 0] }, // [lng, lat]
     },
     locationUpdatedAt: { type: Date, default: Date.now },
 
