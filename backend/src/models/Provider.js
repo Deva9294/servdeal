@@ -84,6 +84,7 @@ const providerSchema = new mongoose.Schema(
     serviceRadiusKm: { type: Number, default: 20 },
     // Provider-managed travel pricing, in INR per kilometre.
     travelRatePerKm: { type: Number, default: 0, min: 0, max: 1000 },
+    labourCharge: { type: Number, default: 0, min: 0, max: 100000 },
     shopPhoto: { type: String, default: '' },
     shopAddress: {
       line1: String,
