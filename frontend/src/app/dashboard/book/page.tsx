@@ -28,6 +28,8 @@ type NearbyProvider = {
   rating?: number;
   experienceYears?: number;
   profilePicture?: string;
+  travelRatePerKm?: number;
+  labourCharge?: number;
 };
 
 function BookForm() {
@@ -44,8 +46,11 @@ function BookForm() {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [providers, setProviders] = useState<NearbyProvider[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<string>('');
+  const [paymentMode, setPaymentMode] = useState<'payu' | 'cod'>('payu');
 
-  const price = service.basePrice;
+  const selected = providers.find((p) => p._id === selectedProvider);
+  const travelEstimate = selected ? Number(selected.distance || 0) * Number(selected.travelRatePerKm || 0) : 0;
+  const advanceEstimate = travelEstimate + Number(selected?.labourCharge || 0);
 
   const requestCoords = () => {
     if (!navigator.geolocation) {
@@ -98,7 +103,7 @@ function BookForm() {
         scheduledAt,
         time,
         estimatedAmount: price,
-        paymentMethod: 'payu',
+        paymentMethod: paymentMode,
         address: {
           line1: address,
           city,
@@ -149,7 +154,7 @@ function BookForm() {
         <ServiceIcon name={service.icon} className={service.color} />
         <div>
           <p className="font-semibold text-brand-navy">{service.name}</p>
-          <p className="text-lg font-bold text-brand-orange">{formatCurrency(price)}</p>
+          <p className="text-xs text-slate-500">Pay only travel + labour advance now</p>
         </div>
       </Card>
 
@@ -191,8 +196,9 @@ function BookForm() {
                 <div>
                   <p className="font-medium">{p.shopName || p.fullName || 'Provider'}</p>
                   <p className="text-xs text-slate-500">
-                    {p.distance} km · {p.experienceYears || 0} yrs · ★ {p.rating || 0}
+                    {p.distance} km away · {p.experienceYears || 0} yrs · ★ {p.rating || 0}
                   </p>
+                  <p className="mt-1 text-xs font-semibold text-brand-orange">Travel ₹{(Number(p.distance || 0) * Number(p.travelRatePerKm || 0)).toFixed(0)} + Labour ₹{Number(p.labourCharge || 0).toFixed(0)}</p>
                 </div>
               </div>
             </label>
@@ -217,13 +223,26 @@ function BookForm() {
         <Input placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} />
       </Card>
 
-      <Card className="space-y-3 p-5">
-        <h3 className="font-semibold flex items-center gap-2"><CreditCard className="h-5 w-5 text-brand-orange" /> Payment</h3>
-        <p className="text-sm text-slate-600">Pay securely via PayU (UPI, cards, netbanking)</p>
+      <Card className="space-y-4 p-5">
+        <h3 className="font-semibold flex items-center gap-2"><CreditCard className="h-5 w-5 text-brand-orange" /> Payment plan</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button type="button" onClick={() => setPaymentMode('payu')} className={`rounded-2xl border p-4 text-left ${paymentMode === 'payu' ? 'border-brand-orange bg-orange-50 ring-1 ring-brand-orange' : 'border-slate-200'}`}>
+            <span className="block font-semibold">Full Online</span><span className="mt-1 block text-xs text-slate-500">Advance now, final actual bill online after service</span>
+          </button>
+          <button type="button" onClick={() => setPaymentMode('cod')} className={`rounded-2xl border p-4 text-left ${paymentMode === 'cod' ? 'border-brand-orange bg-orange-50 ring-1 ring-brand-orange' : 'border-slate-200'}`}>
+            <span className="block font-semibold">COD for final bill</span><span className="mt-1 block text-xs text-slate-500">Advance online, approved parts / extra work in cash</span>
+          </button>
+        </div>
+        <div className="rounded-2xl bg-slate-50 p-4">
+          <div className="flex justify-between text-sm"><span className="text-slate-500">Travel estimate</span><b>{formatCurrency(travelEstimate)}</b></div>
+          <div className="mt-2 flex justify-between text-sm"><span className="text-slate-500">Labour</span><b>{formatCurrency(selected?.labourCharge || 0)}</b></div>
+          <div className="mt-3 flex justify-between border-t pt-3"><span className="font-semibold">Pay now (advance)</span><b className="text-lg text-brand-orange">{formatCurrency(advanceEstimate)}</b></div>
+        </div>
+        <p className="text-xs text-slate-500">Parts and additional work are not charged now. Provider will submit the actual bill after service for your approval.</p>
       </Card>
 
-      <Button className="w-full" size="lg" onClick={handleBook} disabled={loading}>
-        {loading ? 'Processing...' : `Pay ${formatCurrency(price)} & Book`}
+      <Button className="w-full" size="lg" onClick={handleBook} disabled={loading || !selectedProvider}>
+        {loading ? 'Processing...' : `Pay advance ${formatCurrency(advanceEstimate)} & Book`}
       </Button>
     </div>
   );
