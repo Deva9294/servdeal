@@ -7,8 +7,10 @@ import Chat from '../models/Chat.js';
 export const initSocket = (io) => {
   io.use(async (socket, next) => {
     try {
+      const cookieToken = socket.handshake.headers?.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith('token='))?.slice(6);
       const token = socket.handshake.auth?.token
-        || socket.handshake.headers?.authorization?.replace(/^Bearer\s+/i, '');
+        || socket.handshake.headers?.authorization?.replace(/^Bearer\s+/i, '')
+        || cookieToken;
       if (!token) return next(new Error('Authentication required'));
       const decoded = verifyToken(token);
       const user = await User.findById(decoded.id).select('_id role isBlocked');
