@@ -15,7 +15,7 @@ export const createReview = catchAsync(async (req, res) => {
   if (await Review.findOne({ booking: booking._id })) throw new AppError('This booking has already been reviewed.', 409);
   const cleanPhotos = Array.isArray(photos) ? photos.filter((url) => typeof url === 'string' && /^https:\/\//i.test(url)).slice(0, 5) : [];
   const review = await Review.create({ booking: booking._id, provider: booking.provider, service: booking.service, rating, comment, photos: cleanPhotos, customer: req.user._id, isVerifiedBooking: true });
-  const provider = await Provider.findById(req.body.provider);
+  const provider = await Provider.findById(booking.provider);
   if (provider) {
     const reviews = await Review.find({ provider: provider._id, isVisible: true });
     provider.reviewCount = reviews.length;
