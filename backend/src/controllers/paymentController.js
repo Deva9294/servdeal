@@ -20,14 +20,15 @@ export const createOrder = catchAsync(async (req, res) => {
   if (String(booking.customer) !== String(req.user._id)) {
     throw new AppError('Not your booking', 403);
   }
-  if (booking.paymentStatus === 'paid') {
-    throw new AppError('Payment already done for this booking', 400);
+  const balanceCheckout = booking.status === 'in_progress' && booking.partsApproved && booking.paymentMethod !== 'cod' && booking.balancePaymentStatus === 'pending' && Number(booking.balanceAmount) > 0;
+  if (booking.paymentStatus === 'paid' && !balanceCheckout) {
+    throw new AppError('No additional online payment is due for this booking', 400);
   }
   if (booking.status === 'cancelled') {
     throw new AppError('Booking is cancelled', 400);
   }
 
-  const isBalance = booking.status === 'in_progress' && booking.partsApproved && booking.paymentStatus === 'paid';
+  const isBalance = balanceCheckout;
   const payAmount = isBalance ? Number(booking.balanceAmount || 0) : Number(booking.advanceAmount || booking.estimatedAmount || 0);
   if (isBalance && booking.paymentMethod === 'cod') throw new AppError('COD bookings settle the approved remaining bill in cash.', 400);
   if (isBalance && booking.balancePaymentStatus !== 'pending') throw new AppError('No online balance is due for this booking.', 400);
@@ -79,8 +80,12 @@ export const verifyPayment = catchAsync(async (req, res) => {
   if (!valid) throw new AppError('Payment verification failed — invalid signature', 400);
 
   const { txnid, mihpayid, status } = req.body;
+  const existingPayment = await Payment.findOne({ gatewayOrderId: String(txnid) });
+  if (!existingPayment) throw new AppError('Payment record not found', 404);
+  if (Number(req.body.amount) !== Number(existingPayment.amount).toFixed(2) && Number(req.body.amount) !== Number(existingPayment.amount)) throw new AppError('Gateway amount does not match payment order.', 400);
+  if (existingPayment.status === 'paid') return res.json({ success: true, status: 'already_processed', payment: existingPayment });
   const payment = await Payment.findOneAndUpdate(
-    { gatewayOrderId: String(txnid) },
+    { gatewayOrderId: String(txnid), status: { $ne: 'paid' } },
     { status: status === 'success' ? 'paid' : 'failed', gatewayPaymentId: String(mihpayid) },
     { new: true }
   );
@@ -142,14 +147,18 @@ export const payuCallback = catchAsync(async (req, res) => {
     return res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
 
-  const payment = await Payment.findOneAndUpdate(
-    { gatewayOrderId: String(txnid) },
+  const payment = await Payment.findOne({ gatewayOrderId: String(txnid) });
     { status: status === 'success' ? 'paid' : 'failed', gatewayPaymentId: String(mihpayid) },
     { new: true }
   );
   if (!payment) {
     return res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
+  if (Number(payload.amount) !== Number(payment.amount)) return res.redirect(`${clientUrl}/dashboard?payment=failed`);
+  if (payment.status === 'paid') return res.redirect(`${clientUrl}/dashboard?payment=success`);
+  payment.status = status === 'success' ? 'paid' : 'failed';
+  payment.gatewayPaymentId = String(mihpayid || '');
+  await payment.save();
 
   if (status === 'success') {
     const booking = await Booking.findById(payment.metadata?.bookingId);
