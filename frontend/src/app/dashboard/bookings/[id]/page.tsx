@@ -3,12 +3,13 @@
 import { useParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { TrackingMap } from '@/components/maps/TrackingMap';
+const TrackingMap = dynamic(() => import('@/components/maps/TrackingMap').then((mod) => mod.TrackingMap), { ssr: false });
 import { formatCurrency } from '@/lib/utils';
 import api from '@/lib/api';
 import { getSocket } from '@/lib/socket';
@@ -53,6 +54,7 @@ export default function BookingDetailPage() {
   useEffect(() => {
     const socket = getSocket();
     socket.connect();
+    socket.emit('join:booking', id);
     const refresh = () => {
       queryClient.invalidateQueries({ queryKey: ['booking', id] });
       queryClient.invalidateQueries({ queryKey: ['booking-tracking', id] });
