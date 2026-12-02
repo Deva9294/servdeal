@@ -82,7 +82,7 @@ export const verifyPayment = catchAsync(async (req, res) => {
   const { txnid, mihpayid, status } = req.body;
   const existingPayment = await Payment.findOne({ gatewayOrderId: String(txnid) });
   if (!existingPayment) throw new AppError('Payment record not found', 404);
-  if (Number(req.body.amount) !== Number(existingPayment.amount).toFixed(2) && Number(req.body.amount) !== Number(existingPayment.amount)) throw new AppError('Gateway amount does not match payment order.', 400);
+  if (Number(req.body.amount) !== Number(existingPayment.amount)) throw new AppError('Gateway amount does not match payment order.', 400);
   if (existingPayment.status === 'paid') return res.json({ success: true, status: 'already_processed', payment: existingPayment });
   const payment = await Payment.findOneAndUpdate(
     { gatewayOrderId: String(txnid), status: { $ne: 'paid' } },
@@ -143,60 +143,52 @@ export const payuCallback = catchAsync(async (req, res) => {
   const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
   const { status, txnid, mihpayid } = payload;
 
-  if (!valid) {
-    return res.redirect(`${clientUrl}/dashboard?payment=failed`);
-  }
+  if (!valid) return res.redirect(`${clientUrl}/dashboard?payment=failed`);
 
   const payment = await Payment.findOne({ gatewayOrderId: String(txnid) });
-    { status: status === 'success' ? 'paid' : 'failed', gatewayPaymentId: String(mihpayid) },
-    { new: true }
-  );
-  if (!payment) {
+  if (!payment || Number(payload.amount) !== Number(payment.amount)) {
     return res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
-  if (Number(payload.amount) !== Number(payment.amount)) return res.redirect(`${clientUrl}/dashboard?payment=failed`);
-  if (payment.status === 'paid') return res.redirect(`${clientUrl}/dashboard?payment=success`);
+  if (payment.status === 'paid') {
+    const existingBooking = await Booking.findById(payment.metadata?.bookingId);
+    return res.redirect(existingBooking
+      ? `${clientUrl}/dashboard/bookings/${existingBooking._id}?payment=success`
+      : `${clientUrl}/dashboard?payment=success`);
+  }
+
   payment.status = status === 'success' ? 'paid' : 'failed';
   payment.gatewayPaymentId = String(mihpayid || '');
   await payment.save();
 
   if (status === 'success') {
     const booking = await Booking.findById(payment.metadata?.bookingId);
-    if (booking) {
-      if (payment.metadata?.purpose === 'booking_balance') {
-        if (Number(payment.amount) !== Number(booking.balanceAmount)) return res.redirect(`${clientUrl}/dashboard?payment=failed`);
-        booking.balancePaymentStatus = 'paid';
-        booking.balancePaymentId = payment._id;
-      } else {
-        booking.paymentStatus = 'paid';
+    if (!booking) return res.redirect(`${clientUrl}/dashboard?payment=failed`);
+    if (payment.metadata?.purpose === 'booking_balance') {
+      if (Number(payment.amount) !== Number(booking.balanceAmount) || booking.balancePaymentStatus !== 'pending') {
+        return res.redirect(`${clientUrl}/dashboard?payment=failed`);
       }
-      booking.payuTxnId = String(mihpayid);
-      await booking.save();
+      booking.balancePaymentStatus = 'paid';
+      booking.balancePaymentId = payment._id;
+    } else {
+      booking.paymentStatus = 'paid';
     }
-    if (booking) {
-      if (booking.status === 'pending') {
-        const provider = await Provider.findById(booking.provider);
-        if (provider) {
-          const io = req.app.get('io');
-          io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
-          await Notification.create({ user: provider.user, title: 'New Paid Booking Request', message: `New booking ${booking.bookingId} for ${booking.category}`, type: 'booking' });
-        }
+    booking.payuTxnId = String(mihpayid);
+    booking.timeline.push({
+      status: payment.metadata?.purpose === 'booking_balance' ? 'balance_paid' : 'paid',
+      note: payment.metadata?.purpose === 'booking_balance' ? 'Final service balance paid via PayU callback' : 'Travel and labour advance paid via PayU callback',
+    });
+    await booking.save();
+
+    if (payment.metadata?.purpose !== 'booking_balance' && booking.status === 'pending') {
+      const provider = await Provider.findById(booking.provider);
+      if (provider) {
+        req.app.get('io')?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
+        await Notification.create({ user: provider.user, title: 'New Paid Booking Request', message: `New booking ${booking.bookingId} for ${booking.category}`, type: 'booking' });
       }
-      booking.timeline.push({ status: payment.metadata?.purpose === 'booking_balance' ? 'balance_paid' : 'paid', note: payment.metadata?.purpose === 'booking_balance' ? 'Final service balance paid via PayU callback' : 'Travel and labour advance paid via PayU callback' });
-      await booking.save();
-      await Notification.create({
-        user: payment.user,
-        title: 'Payment Successful',
-        message: `₹${payment.amount} paid for booking ${booking.bookingId}`,
-        type: 'payment',
-      });
-      const io = req.app.get('io');
-      io?.to(`user:${payment.user}`).emit('notification', {
-        title: 'Payment Successful',
-        message: `Booking ${booking.bookingId} paid`,
-      });
-      return res.redirect(`${clientUrl}/dashboard/bookings/${booking._id}?payment=success`);
     }
+    await Notification.create({ user: payment.user, title: 'Payment Successful', message: `₹${payment.amount} paid for booking ${booking.bookingId}`, type: 'payment' });
+    req.app.get('io')?.to(`user:${payment.user}`).emit('notification', { title: 'Payment Successful', message: `Booking ${booking.bookingId} paid` });
+    return res.redirect(`${clientUrl}/dashboard/bookings/${booking._id}?payment=success`);
   }
 
   return res.redirect(`${clientUrl}/dashboard?payment=failed`);
