@@ -1,6 +1,7 @@
 'use client';
 
 import { useParams } from 'next/navigation';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@/components/dashboard/PageHeader';
@@ -23,6 +24,10 @@ const timeline = [
 
 export default function BookingDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewSubmitted, setReviewSubmitted] = useState(false);
 
   const { data: booking, isLoading } = useQuery({
     queryKey: ['booking', id],
@@ -95,6 +100,22 @@ export default function BookingDetailPage() {
       {['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && booking.address?.lat != null && booking.address?.lng != null && (
         <TrackingMap center={customerCenter} providerPosition={providerPos} etaMinutes={tracking?.etaMinutes} status={booking.status} height="450px" />
       )}
+      {booking.status === 'completed' && !booking.customerRating && !reviewSubmitted && (
+        <Card className="space-y-3 p-5">
+          <h3 className="font-semibold">Rate your service</h3>
+          <select className="w-full rounded-lg border p-2" value={reviewRating} onChange={(e) => setReviewRating(Number(e.target.value))}>
+            <option value={5}>★★★★★ — Excellent</option><option value={4}>★★★★ — Good</option><option value={3}>★★★ — Average</option><option value={2}>★★ — Poor</option><option value={1}>★ — Very poor</option>
+          </select>
+          <textarea className="w-full rounded-lg border p-3 text-sm" rows={3} placeholder="Share your experience (optional)" value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} />
+          <Button disabled={reviewSubmitting} onClick={async () => {
+            setReviewSubmitting(true);
+            try { await api.post('/reviews', { booking: booking._id, rating: reviewRating, comment: reviewComment }); setReviewSubmitted(true); }
+            catch (error: unknown) { const e = error as { response?: { data?: { message?: string } } }; alert(e.response?.data?.message || 'Could not submit review'); }
+            finally { setReviewSubmitting(false); }
+          }}>{reviewSubmitting ? 'Submitting…' : 'Submit Review'}</Button>
+        </Card>
+      )}
+      {(booking.customerRating || reviewSubmitted) && <p className="text-sm font-medium text-green-700">Thank you for reviewing this service.</p>}
       {booking.workPhotos?.length > 0 && <Card className="p-5"><h3 className="mb-3 font-semibold">Work Completion Photos</h3><div className="grid grid-cols-2 gap-3">{booking.workPhotos.map((url: string) => <a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt="Completed work" className="h-36 w-full rounded-lg object-cover" /></a>)}</div></Card>}
     </div>
   );
