@@ -168,7 +168,7 @@ export const getProviderBookings = catchAsync(async (req, res) => {
   if (!provider) throw new AppError('Provider profile not found', 404);
 
   // Unpaid booking drafts must never be visible to providers.
-  const filter = { provider: provider._id, $or: [{ paymentStatus: 'paid' }, { paymentMethod: 'cod', paymentStatus: 'pending' }] };
+  const filter = { provider: provider._id, paymentStatus: 'paid' };
   if (req.query.status) filter.status = req.query.status;
 
   const bookings = await Booking.find(filter)
@@ -186,7 +186,7 @@ export const acceptBooking = catchAsync(async (req, res) => {
   const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id });
   if (!booking) throw new AppError('Booking not found', 404);
   if (booking.status !== 'pending') throw new AppError('Booking already responded', 400);
-  if (booking.paymentMethod === 'payu' && booking.paymentStatus !== 'paid') {
+  if (booking.paymentStatus !== 'paid') {
     throw new AppError('Customer payment pending. Cannot accept yet.', 400);
   }
 
