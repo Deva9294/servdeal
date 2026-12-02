@@ -73,7 +73,7 @@ export const createBooking = catchAsync(async (req, res) => {
 
   const [providerLng, providerLat] = provider.currentLocation.coordinates;
   const km = distanceKm({ lat: customerLat, lng: customerLng }, { lat: providerLat, lng: providerLng });
-  const allowedKm = Math.min(20, Number(provider.serviceRadiusKm || 20));
+  const allowedKm = 20;
   if (km > allowedKm) throw new AppError('Provider is outside the allowed service radius.', 400);
 
   const travelCharge = Math.round(km * Number(provider.travelRatePerKm || 0) * 100) / 100;
