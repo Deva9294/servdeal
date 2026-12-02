@@ -102,7 +102,6 @@ function BookForm() {
         providerId: selectedProvider,
         scheduledAt,
         time,
-        estimatedAmount: price,
         paymentMethod: paymentMode,
         address: {
           line1: address,
