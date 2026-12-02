@@ -78,7 +78,7 @@ export const createBooking = catchAsync(async (req, res) => {
   const travelCharge = Math.round(km * Number(provider.travelRatePerKm || 0) * 100) / 100;
   const labourCharge = Number(provider.labourCharge || 0);
   const partsEstimate = Math.max(0, Number(service.basePrice || 0));
-  const advanceAmount = Math.round((travelCharge + labourCharge + (paymentMethod === 'payu' ? partsEstimate : 0)) * 100) / 100;
+  const advanceAmount = Math.round((travelCharge + labourCharge) * 100) / 100;
   if (advanceAmount < 1) throw new AppError('Provider pricing is incomplete. Ask the provider to set travel and labour charges.', 400);
 
   const slot = timeSlot || time || '';
@@ -94,9 +94,9 @@ export const createBooking = catchAsync(async (req, res) => {
     estimatedAmount: travelCharge + labourCharge + partsEstimate,
     travelDistanceKm: Math.round(km * 100) / 100, travelRatePerKm: Number(provider.travelRatePerKm || 0),
     travelCharge, labourCharge, estimatedPartsAmount: partsEstimate, advanceAmount,
-    pricingBreakdown: { travel: travelCharge, labour: labourCharge, estimatedParts: partsEstimate, partsPaymentMode: paymentMethod === 'cod' ? 'cash_after_work' : 'online' },
+    pricingBreakdown: { travel: travelCharge, labour: labourCharge, estimatedParts: partsEstimate, advanceDueNow: advanceAmount, remainingPartsPaymentMode: paymentMethod === 'cod' ? 'cash_after_work' : 'online_after_work' },
     paymentMethod, status: 'pending', paymentStatus: 'pending',
-    timeline: [{ status: 'pending', note: 'Awaiting online advance payment before provider dispatch' }],
+    timeline: [{ status: 'pending', note: 'Only travel and labour advance is due now; actual work and parts are billed after service' }],
   });
 
   // Never notify or expose the request to a provider until PayU confirms the advance.
