@@ -2,7 +2,7 @@ import { io, Socket } from 'socket.io-client';
 
 const getSocketUrl = () => {
   if (process.env.NEXT_PUBLIC_SOCKET_URL) return process.env.NEXT_PUBLIC_SOCKET_URL;
-  if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL.replace(/\\/api\\/v1\\/?$/, '');
+  if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL.split('/api/v1')[0];
   if (typeof window !== 'undefined' && window.location.host === 'servdeal-frontend.onrender.com') return 'https://servdeal-backend.onrender.com';
   if (typeof window !== 'undefined' && window.location.host.endsWith('.onrender.com')) return `https://${window.location.host.replace('.onrender.com', '')}-backend.onrender.com`;
   return 'http://localhost:5000';
