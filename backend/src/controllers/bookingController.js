@@ -305,7 +305,8 @@ export const updateJobLocation = catchAsync(async (req, res) => {
   const remainingKm = Number.isFinite(customerLat) && Number.isFinite(customerLng)
     ? distanceKm({ lat, lng }, { lat: customerLat, lng: customerLng }) : null;
   booking.providerLocation = { lat, lng, updatedAt: new Date() };
-  if (remainingKm != null) booking.etaMinutes = Math.max(1, Math.ceil((remainingKm / 25) * 60));
+  if (booking.status === 'arrived' || booking.status === 'in_progress') booking.etaMinutes = 0;
+  else if (remainingKm != null) booking.etaMinutes = Math.max(1, Math.ceil((remainingKm / 25) * 60));
   await provider.updateOne({
     currentLocation: { type: 'Point', coordinates: [lng, lat] },
     locationUpdatedAt: new Date(),
