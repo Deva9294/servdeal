@@ -121,12 +121,18 @@ export const updateProvider = catchAsync(async (req, res) => {
   const allowedFields = [
     'fullName', 'shopName', 'phone', 'profilePicture', 'categories',
     'bio', 'skills', 'experienceYears', 'bankDetails', 'availability',
-    'shopAddress', 'shopPhoto', 'travelRatePerKm',
+    'shopAddress', 'shopPhoto', 'travelRatePerKm', 'labourCharge',
   ];
   const update = {};
   allowedFields.forEach((f) => {
     if (req.body[f] !== undefined) update[f] = req.body[f];
   });
+
+  if (req.body.labourCharge !== undefined) {
+    const labour = Number(req.body.labourCharge);
+    if (!Number.isFinite(labour) || labour < 0 || labour > 100000) throw new AppError('Labour charge must be between ₹0 and ₹100000.', 400);
+    update.labourCharge = labour;
+  }
 
   if (req.body.travelRatePerKm !== undefined) {
     const rate = Number(req.body.travelRatePerKm);
@@ -226,6 +232,7 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
         shopPhoto: 1,
         serviceRadiusKm: 1,
         travelRatePerKm: 1,
+        labourCharge: 1,
         distance: { $round: [{ $divide: ['$distance', 1000] }, 1] }, // km rounded
         user: 1,
       },
