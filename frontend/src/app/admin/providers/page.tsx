@@ -22,6 +22,10 @@ interface ProviderProfile {
   skills: Array<{ name: string }>;
   aadhaarDoc?: { url: string };
   panDoc?: { url: string };
+  udyamDoc?: { url: string };
+  shopLicenseDoc?: { url: string };
+  shopName?: string;
+  bankDetails?: { accountHolderName?: string; accountNumber?: string; ifscCode?: string; upiId?: string };
   adminNotes?: string;
   rejectionReason?: string;
   shopPhoto?: string;
@@ -204,18 +208,31 @@ export default function AdminProvidersPage() {
             </div>
 
             <div className="space-y-2 text-sm">
-              <p><span className="font-medium">Name:</span> {selected.user?.name}</p>
+              <p><span className="font-medium">Owner:</span> {selected.user?.name}</p>
+              <p><span className="font-medium">Shop:</span> {selected.shopName || 'Not provided'}</p>
               <p><span className="font-medium">Email:</span> {selected.user?.email}</p>
               <p><span className="font-medium">Status:</span> {selected.overallStatus}</p>
               <p><span className="font-medium">KYC:</span> {selected.kycStatus}</p>
               <p><span className="font-medium">Bank:</span> {selected.bankStatus}</p>
+              {selected.bankDetails && (
+                <div className="rounded-lg border border-slate-200 p-3 space-y-1">
+                  <p className="font-medium">Payout details</p>
+                  <p className="text-xs text-slate-600">Account holder: {selected.bankDetails.accountHolderName || '—'}</p>
+                  <p className="text-xs text-slate-600">Account: {selected.bankDetails.accountNumber ? `••••${selected.bankDetails.accountNumber.slice(-4)}` : '—'}</p>
+                  <p className="text-xs text-slate-600">IFSC: {selected.bankDetails.ifscCode || '—'}</p>
+                  <p className="text-xs text-slate-600">UPI: {selected.bankDetails.upiId || '—'}</p>
+                </div>
+              )}
               <p><span className="font-medium">Skills:</span> {selected.skills?.map((s) => s.name).join(', ') || 'None'}</p>
 
               {(selected.shopLocation?.lat || selected.shopAddress?.city) && (
                 <div className="rounded-lg border border-slate-200 p-3 bg-slate-50 space-y-1">
                   <p className="font-medium flex items-center gap-1"><MapPin className="h-4 w-4" /> Shop Location</p>
                   {selected.shopLocation?.lat && (
-                    <p className="text-xs text-slate-500">Lat: {selected.shopLocation.lat}, Lng: {selected.shopLocation.lng}</p>
+                    <>
+                      <p className="text-xs text-slate-500">Lat: {selected.shopLocation.lat}, Lng: {selected.shopLocation.lng}</p>
+                      <a className="text-xs text-brand-orange underline" href={`https://www.google.com/maps?q=${selected.shopLocation.lat},${selected.shopLocation.lng}`} target="_blank" rel="noreferrer">Open shop pin in Maps</a>
+                    </>
                   )}
                   {selected.shopAddress?.line1 && <p className="text-xs text-slate-500">{selected.shopAddress.line1}</p>}
                   <p className="text-xs text-slate-500">
@@ -230,7 +247,7 @@ export default function AdminProvidersPage() {
               {selected.adminNotes && (
                 <p><span className="font-medium">Admin Notes:</span> {selected.adminNotes}</p>
               )}
-              {(selected.aadhaarDoc?.url || selected.panDoc?.url) && (
+              {(selected.aadhaarDoc?.url || selected.panDoc?.url || selected.udyamDoc?.url || selected.shopLicenseDoc?.url) && (
                 <div className="space-y-2 pt-2">
                   <p className="font-medium">Documents:</p>
                   {selected.aadhaarDoc?.url && (
@@ -238,6 +255,12 @@ export default function AdminProvidersPage() {
                   )}
                   {selected.panDoc?.url && (
                     <a href={selected.panDoc.url} target="_blank" rel="noreferrer" className="block text-brand-orange underline">View PAN</a>
+                  )}
+                  {selected.udyamDoc?.url && (
+                    <a href={selected.udyamDoc.url} target="_blank" rel="noreferrer" className="block text-brand-orange underline">View Udyam Registration</a>
+                  )}
+                  {selected.shopLicenseDoc?.url && (
+                    <a href={selected.shopLicenseDoc.url} target="_blank" rel="noreferrer" className="block text-brand-orange underline">View Shop Licence / Gumasta</a>
                   )}
                 </div>
               )}
