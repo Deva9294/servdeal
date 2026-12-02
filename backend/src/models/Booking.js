@@ -39,6 +39,13 @@ const bookingSchema = new mongoose.Schema(
 
     // Provider enters final amount after job completion
     estimatedAmount: { type: Number, default: 0 },
+    travelDistanceKm: { type: Number, default: 0 },
+    travelRatePerKm: { type: Number, default: 0 },
+    travelCharge: { type: Number, default: 0 },
+    labourCharge: { type: Number, default: 0 },
+    estimatedPartsAmount: { type: Number, default: 0 },
+    advanceAmount: { type: Number, default: 0 },
+    pricingBreakdown: { type: mongoose.Schema.Types.Mixed, default: {} },
     finalAmount: { type: Number },
     providerNotes: { type: String, maxlength: 1000 },
 

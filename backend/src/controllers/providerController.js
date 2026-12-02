@@ -32,6 +32,8 @@ export const registerProvider = catchAsync(async (req, res) => {
     shopPhoto,
     profilePhoto,
     maxServiceRadius = 20,
+    travelRatePerKm = 0,
+    labourCharge = 0,
   } = req.body;
 
   // Validation
@@ -43,6 +45,16 @@ export const registerProvider = catchAsync(async (req, res) => {
   }
   if (!shopName || !shopAddress || !city || !state || !pincode) {
     throw new AppError('Shop details are required.', 400);
+  }
+
+  const travelRate = Number(travelRatePerKm);
+  if (!Number.isFinite(travelRate) || travelRate < 0 || travelRate > 1000) {
+    throw new AppError('Travel rate must be between ₹0 and ₹1000 per km.', 400);
+  }
+
+  const labourRate = Number(labourCharge);
+  if (!Number.isFinite(labourRate) || labourRate < 0 || labourRate > 100000) {
+    throw new AppError('Labour charge must be between ₹0 and ₹100000.', 400);
   }
 
   // Build KYC documents array
@@ -75,7 +87,9 @@ export const registerProvider = catchAsync(async (req, res) => {
     locationUpdatedAt: new Date(),
     verificationStatus: 'pending_verification',
     rejectionReason: '',
-    serviceRadiusKm: maxServiceRadius,
+    serviceRadiusKm: Math.min(20, Math.max(1, Number(maxServiceRadius) || 20)),
+    travelRatePerKm: travelRate,
+    labourCharge: labourRate,
     shopAddress: {
       line1: shopAddress || '',
       city: city || '',
@@ -114,12 +128,26 @@ export const updateProvider = catchAsync(async (req, res) => {
   const allowedFields = [
     'fullName', 'shopName', 'phone', 'profilePicture', 'categories',
     'bio', 'skills', 'experienceYears', 'bankDetails', 'availability',
-    'shopAddress', 'shopPhoto',
+    'shopAddress', 'shopPhoto', 'travelRatePerKm', 'labourCharge',
   ];
   const update = {};
   allowedFields.forEach((f) => {
     if (req.body[f] !== undefined) update[f] = req.body[f];
   });
+
+  if (req.body.labourCharge !== undefined) {
+    const labour = Number(req.body.labourCharge);
+    if (!Number.isFinite(labour) || labour < 0 || labour > 100000) throw new AppError('Labour charge must be between ₹0 and ₹100000.', 400);
+    update.labourCharge = labour;
+  }
+
+  if (req.body.travelRatePerKm !== undefined) {
+    const rate = Number(req.body.travelRatePerKm);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 1000) {
+      throw new AppError('Travel rate must be between ₹0 and ₹1000 per km.', 400);
+    }
+    update.travelRatePerKm = rate;
+  }
 
   // Handle KYC document updates
   if (req.body.kycDocuments && Array.isArray(req.body.kycDocuments)) {
@@ -151,16 +179,24 @@ export const toggleOnline = catchAsync(async (req, res) => {
 });
 
 export const getNearbyProviders = catchAsync(async (req, res) => {
-  const { lat, lng, category, maxRadius } = req.query;
-  if (!lat || !lng || isNaN(Number(lat)) || isNaN(Number(lng))) {
-    throw new AppError('Customer location (lat, lng) is required.', 400);
+  const { lat, lng, category } = req.query;
+  const latitude = Number(lat);
+  const longitude = Number(lng);
+  if (lat == null || lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    throw new AppError('A valid customer location (lat, lng) is required.', 400);
   }
 
-  const customerCoords = [Number(lng), Number(lat)];
-  // Use provided maxRadius or default to 20km
-  const maxDistanceMeters = (maxRadius ? Number(maxRadius) : 20) * 1000;
+  const customerCoords = [longitude, latitude];
+  // Platform hard cap: clients cannot expand the matching radius beyond 20 km.
+  const maxDistanceMeters = 20_000;
+  const freshLocationSince = new Date(Date.now() - 10 * 60 * 1000);
 
-  const matchStage = { verificationStatus: 'verified', isOnline: true };
+  const matchStage = {
+    verificationStatus: 'verified',
+    isOnline: true,
+    locationUpdatedAt: { $gte: freshLocationSince },
+    serviceRadiusKm: { $gt: 0, $lte: 20 },
+  };
   if (category) {
     matchStage.categories = { $in: [category] };
   }
@@ -175,6 +211,8 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
         query: matchStage,
       },
     },
+    // Also honour a provider's smaller configured radius, never exceeding the platform's 20 km cap.
+    { $match: { $expr: { $lte: ['$distance', { $multiply: ['$serviceRadiusKm', 1000] }] } } },
     { $sort: { distance: 1 } },
     { $limit: 50 },
     {
@@ -200,6 +238,8 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
         profilePicture: 1,
         shopPhoto: 1,
         serviceRadiusKm: 1,
+        travelRatePerKm: 1,
+        labourCharge: 1,
         distance: { $round: [{ $divide: ['$distance', 1000] }, 1] }, // km rounded
         user: 1,
       },

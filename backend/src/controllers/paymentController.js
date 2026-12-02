@@ -1,5 +1,6 @@
 import Payment from '../models/Payment.js';
 import Booking from '../models/Booking.js';
+import Provider from '../models/Provider.js';
 import Notification from '../models/Notification.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
@@ -95,6 +96,15 @@ export const verifyPayment = catchAsync(async (req, res) => {
   booking.timeline.push({ status: 'paid', note: 'Payment received via PayU' });
   await booking.save();
 
+  if (booking.status === 'pending') {
+    const provider = await Provider.findById(booking.provider);
+    if (provider) {
+      const io = req.app.get('io');
+      io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
+      await Notification.create({ user: provider.user, title: 'New Paid Booking Request', message: `New booking ${booking.bookingId} for ${booking.category}`, type: 'booking' });
+    }
+  }
+
   await Notification.create({
     user: payment.user,
     title: 'Payment Successful',
@@ -138,6 +148,14 @@ export const payuCallback = catchAsync(async (req, res) => {
       { new: true }
     );
     if (booking) {
+      if (booking.status === 'pending') {
+        const provider = await Provider.findById(booking.provider);
+        if (provider) {
+          const io = req.app.get('io');
+          io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
+          await Notification.create({ user: provider.user, title: 'New Paid Booking Request', message: `New booking ${booking.bookingId} for ${booking.category}`, type: 'booking' });
+        }
+      }
       booking.timeline.push({ status: 'paid', note: 'Payment received via PayU callback' });
       await booking.save();
       await Notification.create({
