@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { SERVICE_CATEGORIES } from '@/data/services';
 import api from '@/lib/api';
+import type { AxiosError } from 'axios';
 
 const REGISTRATION_STEPS = [
   'Personal Details',
@@ -181,8 +182,9 @@ export default function ProviderRegisterPage() {
 
       toast.success('Registration successful! Your profile is under review.');
       router.push('/provider/dashboard');
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || 'Registration failed';
+    } catch (err: unknown) {
+      const apiError = err as AxiosError<{ message?: string }>;
+      const msg = apiError.response?.data?.message || apiError.message || 'Registration failed';
       toast.error(msg);
     } finally {
       setLoading(false);
