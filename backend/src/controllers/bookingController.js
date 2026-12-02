@@ -201,7 +201,9 @@ export const acceptBooking = catchAsync(async (req, res) => {
   await booking.save();
 
   const io = req.app.get('io');
-  io?.to(`user:${booking.customer}`).emit('booking:accepted', { bookingId: booking._id });
+  const acceptedPayload = { bookingId: booking._id, status: 'upcoming' };
+  io?.to(`user:${booking.customer}`).emit('booking:accepted', acceptedPayload);
+  io?.to(`booking:${booking._id}`).emit('booking:accepted', acceptedPayload);
   await Notification.create({
     user: booking.customer,
     title: 'Booking Accepted',
@@ -225,7 +227,9 @@ export const rejectBooking = catchAsync(async (req, res) => {
   await booking.save();
 
   const io = req.app.get('io');
-  io?.to(`user:${booking.customer}`).emit('booking:rejected', { bookingId: booking._id });
+  const rejectedPayload = { bookingId: booking._id, status: 'cancelled' };
+  io?.to(`user:${booking.customer}`).emit('booking:rejected', rejectedPayload);
+  io?.to(`booking:${booking._id}`).emit('booking:rejected', rejectedPayload);
 
   res.json({ success: true, data: booking });
 });
@@ -247,7 +251,9 @@ export const startJob = catchAsync(async (req, res) => {
   await booking.save();
 
   const io = req.app.get('io');
-  io?.to(`user:${booking.customer}`).emit('booking:started', { bookingId: booking._id });
+  const startedPayload = { bookingId: booking._id, status: 'on_the_way' };
+  io?.to(`user:${booking.customer}`).emit('booking:started', startedPayload);
+  io?.to(`booking:${booking._id}`).emit('booking:started', startedPayload);
 
   res.json({ success: true, data: booking });
 });
