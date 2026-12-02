@@ -95,6 +95,15 @@ export const verifyPayment = catchAsync(async (req, res) => {
   booking.timeline.push({ status: 'paid', note: 'Payment received via PayU' });
   await booking.save();
 
+  if (booking.status === 'pending') {
+    const provider = await (await import('../models/Provider.js')).default.findById(booking.provider);
+    if (provider) {
+      const io = req.app.get('io');
+      io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
+      await Notification.create({ user: provider.user, title: 'New Paid Booking Request', message: `New booking ${booking.bookingId} for ${booking.category}`, type: 'booking' });
+    }
+  }
+
   await Notification.create({
     user: payment.user,
     title: 'Payment Successful',
