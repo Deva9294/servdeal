@@ -1,9 +1,9 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { TrackingMap } from '@/components/maps/TrackingMap';
 import { formatCurrency } from '@/lib/utils';
 import api from '@/lib/api';
+import { getSocket } from '@/lib/socket';
 import { CheckCircle, Circle } from 'lucide-react';
 
 const timeline = [
@@ -24,6 +25,7 @@ const timeline = [
 
 export default function BookingDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const queryClient = useQueryClient();
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
@@ -47,6 +49,24 @@ export default function BookingDetailPage() {
     enabled: Boolean(booking && ['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status)),
     refetchInterval: 5000,
   });
+
+  useEffect(() => {
+    const socket = getSocket();
+    socket.connect();
+    const refresh = () => {
+      queryClient.invalidateQueries({ queryKey: ['booking', id] });
+      queryClient.invalidateQueries({ queryKey: ['booking-tracking', id] });
+    };
+    socket.on('booking:location', (payload: { bookingId: string; lat: number; lng: number; etaMinutes?: number }) => {
+      if (payload.bookingId !== id) return;
+      queryClient.setQueryData(['booking-tracking', id], (old: Record<string, unknown> | undefined) => ({ ...(old || {}), providerLocation: { lat: payload.lat, lng: payload.lng, updatedAt: new Date().toISOString() }, etaMinutes: payload.etaMinutes }));
+    });
+    ['booking:accepted', 'booking:started', 'booking:arrived', 'booking:work_started', 'booking:completed'].forEach((event) => socket.on(event, refresh));
+    return () => {
+      socket.off('booking:location');
+      ['booking:accepted', 'booking:started', 'booking:arrived', 'booking:work_started', 'booking:completed'].forEach((event) => socket.off(event, refresh));
+    };
+  }, [id, queryClient]);
 
   if (isLoading || !booking) return <div className="p-8 text-center text-slate-500">Loading booking...</div>;
 
