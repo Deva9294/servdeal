@@ -284,8 +284,9 @@ export const startWork = catchAsync(async (req, res) => {
 });
 
 export const updateJobLocation = catchAsync(async (req, res) => {
-  const { lat, lng } = req.body;
-  if (lat == null || lng == null) throw new AppError('lat and lng are required', 400);
+  const lat = Number(req.body.lat);
+  const lng = Number(req.body.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) throw new AppError('Valid GPS latitude and longitude are required.', 400);
 
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider not found', 404);
