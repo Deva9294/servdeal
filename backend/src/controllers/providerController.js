@@ -68,6 +68,12 @@ export const registerProvider = catchAsync(async (req, res) => {
   if (documents?.certificate) {
     kycDocuments.push({ type: 'skill_certificate', url: documents.certificate });
   }
+  if (documents?.udyam) {
+    kycDocuments.push({ type: 'udyam', url: documents.udyam });
+  }
+  if (documents?.shopLicense) {
+    kycDocuments.push({ type: 'shop_license', url: documents.shopLicense });
+  }
 
   let provider = await Provider.findOne({ user: req.user._id });
 
