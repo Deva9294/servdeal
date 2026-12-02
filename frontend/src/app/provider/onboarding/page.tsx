@@ -248,7 +248,7 @@ export default function ProviderOnboardingPage() {
               <Input placeholder="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
               <Input placeholder="State" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
             </div>
-            <Input placeholder="Pincode" value={form.pincode} maxLength={6} onChange={(e) => setForm({ ...form, pincode: e.target.value.replace(/\\D/g, '').slice(0, 6) })} />
+            <Input placeholder="Pincode" value={form.pincode} maxLength={6} onChange={(e) => setForm({ ...form, pincode: e.target.value.replace(/\D/g, '').slice(0, 6) })} />
             <div className="rounded-xl border p-4">
               <p className="text-sm font-medium text-slate-700">Live Location</p>
               <p className="text-xs text-slate-500">Required for service area mapping</p>
@@ -271,7 +271,7 @@ export default function ProviderOnboardingPage() {
             {/* Aadhaar */}
             <div className="rounded-xl border border-dashed border-slate-300 p-5 text-center">
               <p className="text-sm font-medium text-slate-700">Aadhaar (front & back)</p>
-              <Input placeholder="Aadhaar number (optional)" value={form.aadhaarNumber} maxLength={12} onChange={(e) => setForm({ ...form, aadhaarNumber: e.target.value.replace(/\\D/g, '').slice(0, 12) })} />
+              <Input placeholder="Aadhaar number (optional)" value={form.aadhaarNumber} maxLength={12} onChange={(e) => setForm({ ...form, aadhaarNumber: e.target.value.replace(/\D/g, '').slice(0, 12) })} />
               {!files.aadhaar ? (
                 <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 transition">
                   <Upload className="h-4 w-4" />
