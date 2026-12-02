@@ -41,6 +41,11 @@ export default function ProviderOnboardingPage() {
 
   const [form, setForm] = useState({
     businessName: '',
+    city: '',
+    state: '',
+    pincode: '',
+    aadhaarNumber: '',
+    panNumber: '',
     experienceYears: 1,
     bio: '',
     accountName: '',
@@ -55,6 +60,7 @@ export default function ProviderOnboardingPage() {
     aadhaar: null,
     pan: null,
     profilePhoto: null,
+    shopPhoto: null,
   });
 
   const [uploadingDoc, setUploadingDoc] = useState<string | null>(null);
@@ -121,9 +127,9 @@ export default function ProviderOnboardingPage() {
 
   const uploadDocument = async (file: File, docType: string) => {
     const fd = new FormData();
-    if (docType === 'profilePhoto') {
+    if (docType === 'profilePhoto' || docType === 'shopPhoto') {
       fd.append('image', file);
-      fd.append('type', 'profilePicture');
+      fd.append('type', docType === 'shopPhoto' ? 'shopPhoto' : 'profilePicture');
       const res = await api.post('/providers/image', fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
@@ -144,6 +150,7 @@ export default function ProviderOnboardingPage() {
       let aadhaarUrl = '';
       let panUrl = '';
       let profilePhotoUrl = '';
+      let shopPhotoUrl = '';
 
       if (files.aadhaar) {
         setUploadingDoc('aadhaar');
@@ -163,25 +170,35 @@ export default function ProviderOnboardingPage() {
       }
       if (files.profilePhoto) {
         setUploadingDoc('profilePhoto');
-        try {
-          profilePhotoUrl = await uploadDocument(files.profilePhoto, 'profilePhoto');
-        } catch {
-          toast.error('Profile photo upload failed');
-        }
+        profilePhotoUrl = await uploadDocument(files.profilePhoto, 'profilePhoto');
+      }
+      if (files.shopPhoto) {
+        setUploadingDoc('shopPhoto');
+        shopPhotoUrl = await uploadDocument(files.shopPhoto, 'shopPhoto');
       }
       setUploadingDoc(null);
 
       const payload = {
-        ...form,
+        name: form.businessName,
+        shopName: form.businessName,
+        city: form.city,
+        state: form.state,
+        pincode: form.pincode,
+        shopAddress: form.shopAddress,
+        services: form.services,
+        experienceYears: form.experienceYears,
+        skills: form.bio,
         bankDetails: {
           accountName: form.accountName,
           accountNumber: form.accountNumber,
           ifsc: form.ifsc,
         },
         location: form.location.lat !== 0 ? form.location : undefined,
-        aadhaarUrl,
-        panUrl,
-        profilePhotoUrl,
+        aadhaarNumber: form.aadhaarNumber,
+        panNumber: form.panNumber,
+        documents: { aadhaar: aadhaarUrl, pan: panUrl },
+        shopPhoto: shopPhotoUrl,
+        profilePhoto: profilePhotoUrl,
         requestVerification: true,
       };
 
@@ -227,6 +244,11 @@ export default function ProviderOnboardingPage() {
             <Input type="number" placeholder="Years of experience" value={form.experienceYears} onChange={(e) => setForm({ ...form, experienceYears: Number(e.target.value) })} />
             <textarea className="w-full rounded-xl border p-3 text-sm" placeholder="Short bio" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />
             <Input placeholder="Shop Address" value={form.shopAddress} onChange={(e) => setForm({ ...form, shopAddress: e.target.value })} />
+            <div className="grid grid-cols-2 gap-3">
+              <Input placeholder="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+              <Input placeholder="State" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
+            </div>
+            <Input placeholder="Pincode" value={form.pincode} maxLength={6} onChange={(e) => setForm({ ...form, pincode: e.target.value.replace(/\\D/g, '').slice(0, 6) })} />
             <div className="rounded-xl border p-4">
               <p className="text-sm font-medium text-slate-700">Live Location</p>
               <p className="text-xs text-slate-500">Required for service area mapping</p>
@@ -249,6 +271,7 @@ export default function ProviderOnboardingPage() {
             {/* Aadhaar */}
             <div className="rounded-xl border border-dashed border-slate-300 p-5 text-center">
               <p className="text-sm font-medium text-slate-700">Aadhaar (front & back)</p>
+              <Input placeholder="Aadhaar number (optional)" value={form.aadhaarNumber} maxLength={12} onChange={(e) => setForm({ ...form, aadhaarNumber: e.target.value.replace(/\\D/g, '').slice(0, 12) })} />
               {!files.aadhaar ? (
                 <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 transition">
                   <Upload className="h-4 w-4" />
@@ -274,6 +297,7 @@ export default function ProviderOnboardingPage() {
             {/* PAN Card */}
             <div className="rounded-xl border border-dashed border-slate-300 p-5 text-center">
               <p className="text-sm font-medium text-slate-700">PAN Card</p>
+              <Input placeholder="PAN number (optional)" value={form.panNumber} maxLength={10} onChange={(e) => setForm({ ...form, panNumber: e.target.value.toUpperCase().slice(0, 10) })} />
               {!files.pan ? (
                 <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 transition">
                   <Upload className="h-4 w-4" />
@@ -292,6 +316,22 @@ export default function ProviderOnboardingPage() {
                   <button type="button" onClick={() => removeFile('pan')} className="text-red-500 hover:text-red-700">
                     <X className="h-4 w-4" />
                   </button>
+                </div>
+              )}
+            </div>
+
+
+            <div className="rounded-xl border border-dashed border-slate-300 p-5 text-center">
+              <p className="text-sm font-medium text-slate-700">Shop Photo</p>
+              {!files.shopPhoto ? (
+                <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700">
+                  <Upload className="h-4 w-4" /> Choose Shop Photo
+                  <input type="file" className="hidden" accept=".jpg,.jpeg,.png,.webp" onChange={(e) => handleFileChange('shopPhoto', e)} />
+                </label>
+              ) : (
+                <div className="mt-3 flex items-center justify-center gap-2">
+                  <span className="text-sm text-slate-700">{files.shopPhoto.name}</span>
+                  <button type="button" onClick={() => removeFile('shopPhoto')} className="text-red-500"><X className="h-4 w-4" /></button>
                 </div>
               )}
             </div>
