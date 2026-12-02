@@ -32,6 +32,7 @@ export const registerProvider = catchAsync(async (req, res) => {
     shopPhoto,
     profilePhoto,
     maxServiceRadius = 20,
+    travelRatePerKm = 0,
   } = req.body;
 
   // Validation
@@ -43,6 +44,11 @@ export const registerProvider = catchAsync(async (req, res) => {
   }
   if (!shopName || !shopAddress || !city || !state || !pincode) {
     throw new AppError('Shop details are required.', 400);
+  }
+
+  const travelRate = Number(travelRatePerKm);
+  if (!Number.isFinite(travelRate) || travelRate < 0 || travelRate > 1000) {
+    throw new AppError('Travel rate must be between ₹0 and ₹1000 per km.', 400);
   }
 
   // Build KYC documents array
@@ -76,6 +82,7 @@ export const registerProvider = catchAsync(async (req, res) => {
     verificationStatus: 'pending_verification',
     rejectionReason: '',
     serviceRadiusKm: Math.min(20, Math.max(1, Number(maxServiceRadius) || 20)),
+    travelRatePerKm: travelRate,
     shopAddress: {
       line1: shopAddress || '',
       city: city || '',
@@ -114,12 +121,20 @@ export const updateProvider = catchAsync(async (req, res) => {
   const allowedFields = [
     'fullName', 'shopName', 'phone', 'profilePicture', 'categories',
     'bio', 'skills', 'experienceYears', 'bankDetails', 'availability',
-    'shopAddress', 'shopPhoto',
+    'shopAddress', 'shopPhoto', 'travelRatePerKm',
   ];
   const update = {};
   allowedFields.forEach((f) => {
     if (req.body[f] !== undefined) update[f] = req.body[f];
   });
+
+  if (req.body.travelRatePerKm !== undefined) {
+    const rate = Number(req.body.travelRatePerKm);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 1000) {
+      throw new AppError('Travel rate must be between ₹0 and ₹1000 per km.', 400);
+    }
+    update.travelRatePerKm = rate;
+  }
 
   // Handle KYC document updates
   if (req.body.kycDocuments && Array.isArray(req.body.kycDocuments)) {
@@ -210,6 +225,7 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
         profilePicture: 1,
         shopPhoto: 1,
         serviceRadiusKm: 1,
+        travelRatePerKm: 1,
         distance: { $round: [{ $divide: ['$distance', 1000] }, 1] }, // km rounded
         user: 1,
       },
