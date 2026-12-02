@@ -59,7 +59,7 @@ const createPayuOrderForBooking = async (booking, user) => {
 export const createBooking = catchAsync(async (req, res) => {
   const { serviceId, providerId, scheduledAt, timeSlot, time, address, customerNotes, paymentMethod = 'payu' } = req.body;
   if (!providerId) throw new AppError('Select a nearby available provider.', 400);
-  if (!scheduledAt || !Number.isFinite(new Date(scheduledAt).getTime())) throw new AppError('Valid date and time are required.', 400);
+  if (!scheduledAt || !Number.isFinite(new Date(scheduledAt).getTime()) || new Date(scheduledAt).getTime() <= Date.now()) throw new AppError('A future date and time are required.', 400);
   if (!address?.line1 || address.lat == null || address.lng == null) throw new AppError('Service address and live location are required.', 400);
   const customerLat = Number(address.lat), customerLng = Number(address.lng);
   if (!Number.isFinite(customerLat) || !Number.isFinite(customerLng) || customerLat < -90 || customerLat > 90 || customerLng < -180 || customerLng > 180) throw new AppError('Invalid customer coordinates.', 400);
@@ -191,6 +191,12 @@ export const acceptBooking = catchAsync(async (req, res) => {
   }
 
   booking.status = 'upcoming';
+  const [providerLng, providerLat] = provider.currentLocation?.coordinates || [];
+  if (Number.isFinite(providerLat) && Number.isFinite(providerLng)) {
+    booking.providerLocation = { lat: providerLat, lng: providerLng, updatedAt: provider.locationUpdatedAt || new Date() };
+    const customerLat = Number(booking.address?.lat), customerLng = Number(booking.address?.lng);
+    if (Number.isFinite(customerLat) && Number.isFinite(customerLng)) booking.etaMinutes = Math.max(1, Math.ceil((distanceKm({ lat: providerLat, lng: providerLng }, { lat: customerLat, lng: customerLng }) / 25) * 60));
+  }
   pushTimeline(booking, 'upcoming', 'Provider accepted the booking');
   await booking.save();
 
