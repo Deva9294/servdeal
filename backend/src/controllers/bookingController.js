@@ -7,6 +7,7 @@ import Notification from '../models/Notification.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import { buildPayuPayload, isPayuConfigured } from '../services/paymentService.js';
+import { cloudinary } from '../config/cloudinary.js';
 
 const distanceKm = (a, b) => {
   const toRad = (v) => (v * Math.PI) / 180;
@@ -306,6 +307,29 @@ export const updateJobLocation = catchAsync(async (req, res) => {
   res.json({ success: true, data: booking.providerLocation });
 });
 
+export const uploadWorkPhoto = catchAsync(async (req, res) => {
+  if (!req.file) throw new AppError('Choose a JPG, PNG or WEBP photo (max 8 MB).', 400);
+  if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+    throw new AppError('Work photo uploads are temporarily unavailable. Cloudinary is not configured.', 503);
+  }
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider not found', 404);
+  const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id, status: 'in_progress' });
+  if (!booking) throw new AppError('Only the assigned provider can upload proof during active work.', 404);
+  if ((booking.workPhotos || []).length >= 10) throw new AppError('Maximum 10 work photos allowed.', 400);
+
+  const uploaded = await new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { folder: 'servdeal/work-proof', resource_type: 'image', transformation: [{ width: 1600, height: 1600, crop: 'limit' }] },
+      (error, result) => error ? reject(error) : resolve(result)
+    );
+    stream.end(req.file.buffer);
+  });
+  booking.workPhotos.push(uploaded.secure_url);
+  await booking.save();
+  res.status(201).json({ success: true, data: { url: uploaded.secure_url, workPhotos: booking.workPhotos } });
+});
+
 export const completeJob = catchAsync(async (req, res) => {
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider not found', 404);
@@ -314,9 +338,8 @@ export const completeJob = catchAsync(async (req, res) => {
   if (!booking) throw new AppError('Booking not found', 404);
   if (booking.status !== 'in_progress') throw new AppError('Job not in progress', 400);
 
-  const workPhotos = Array.isArray(req.body.workPhotos) ? req.body.workPhotos.filter((url) => typeof url === 'string' && /^https:\/\//i.test(url)).slice(0, 10) : [];
+  const workPhotos = (booking.workPhotos || []).filter((url) => typeof url === 'string' && /^https:\/\//i.test(url)).slice(0, 10);
   if (!workPhotos.length) throw new AppError('Upload at least one work completion photo before completing the job.', 400);
-  booking.workPhotos = workPhotos;
   if (req.body.providerNotes) booking.providerNotes = String(req.body.providerNotes).slice(0, 1000);
   booking.status = 'completed';
   booking.finalAmount = booking.estimatedAmount;
