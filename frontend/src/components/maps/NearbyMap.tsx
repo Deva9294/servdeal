@@ -1,22 +1,16 @@
 'use client';
 
-import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
+import { MapContainer, TileLayer, CircleMarker, Circle, Popup } from 'react-leaflet';
 
-type MapPoint = {
-  id: string;
-  label: string;
-  lat: number;
-  lng: number;
-  meta?: string;
-};
+type MapPoint = { id: string; label: string; lat: number; lng: number; meta?: string };
 
 export function NearbyMap({
   points,
-  center = [25.5941, 85.1376],
+  center,
   zoom = 12,
 }: {
   points: MapPoint[];
-  center?: [number, number];
+  center: [number, number];
   zoom?: number;
 }) {
   return (
@@ -26,8 +20,12 @@ export function NearbyMap({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
+        <Circle center={center} radius={20000} pathOptions={{ color: '#2563eb', fillOpacity: 0.035, weight: 1 }} />
+        <CircleMarker center={center} radius={9} pathOptions={{ color: '#2563eb', fillColor: '#2563eb', fillOpacity: 1 }}>
+          <Popup>Your service location</Popup>
+        </CircleMarker>
         {points.map((point) => (
-          <CircleMarker key={point.id} center={[point.lat, point.lng]} radius={8} pathOptions={{ color: '#ff7a00' }}>
+          <CircleMarker key={point.id} center={[point.lat, point.lng]} radius={8} pathOptions={{ color: '#f97316', fillColor: '#f97316', fillOpacity: 1 }}>
             <Popup>
               <p className="font-semibold">{point.label}</p>
               {point.meta ? <p className="text-xs text-slate-600">{point.meta}</p> : null}
