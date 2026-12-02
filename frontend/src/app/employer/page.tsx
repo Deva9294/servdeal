@@ -207,7 +207,7 @@ export default function EmployerPage() {
           </Button>
         </div>
         <div className="mb-4">
-          <NearbyMap points={workerMapPoints} />
+          <NearbyMap points={workerMapPoints} center={[25.5941, 85.1376]} />
         </div>
         <div className="space-y-3">
           {workers.map((worker) => (
@@ -233,4 +233,3 @@ export default function EmployerPage() {
     </div>
   );
 }
-
