@@ -63,6 +63,12 @@ export default function ProviderBookingsPage() {
 
   useEffect(() => () => stopTracking(), []);
 
+  useEffect(() => {
+    const active = (bookings || []).find((item) => ['on_the_way', 'arrived', 'in_progress'].includes(item.status));
+    if (active && activeTrackingId !== active._id) startLocationTracking(active._id);
+    if (!active && activeTrackingId) stopTracking();
+  }, [bookings, activeTrackingId]);
+
   const acceptMutation = useMutation({
     mutationFn: (id: string) => api.post(`/bookings/${id}/accept`),
     onSuccess: () => {
