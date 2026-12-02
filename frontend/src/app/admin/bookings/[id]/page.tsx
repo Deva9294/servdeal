@@ -1,14 +1,17 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { TrackingMap } from '@/components/maps/TrackingMap';
 import api from '@/lib/api';
+import { getSocket } from '@/lib/socket';
 
 export default function AdminBookingDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const queryClient = useQueryClient();
   const { data: booking } = useQuery({
     queryKey: ['admin-booking', id],
     queryFn: async () => (await api.get(`/bookings/${id}`)).data.data,
@@ -20,6 +23,18 @@ export default function AdminBookingDetailPage() {
     enabled: Boolean(booking && ['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status)),
     refetchInterval: 5000,
   });
+
+  useEffect(() => {
+    const socket = getSocket();
+    socket.connect();
+    const refresh = () => { queryClient.invalidateQueries({ queryKey: ['admin-booking', id] }); queryClient.invalidateQueries({ queryKey: ['admin-booking-tracking', id] }); };
+    socket.on('booking:location', (payload: { bookingId: string; lat: number; lng: number; etaMinutes?: number }) => {
+      if (payload.bookingId !== id) return;
+      queryClient.setQueryData(['admin-booking-tracking', id], (old: Record<string, unknown> | undefined) => ({ ...(old || {}), providerLocation: { lat: payload.lat, lng: payload.lng }, etaMinutes: payload.etaMinutes }));
+    });
+    ['booking:accepted', 'booking:started', 'booking:arrived', 'booking:work_started', 'booking:completed'].forEach((event) => socket.on(event, refresh));
+    return () => { socket.off('booking:location'); ['booking:accepted', 'booking:started', 'booking:arrived', 'booking:work_started', 'booking:completed'].forEach((event) => socket.off(event, refresh)); };
+  }, [id, queryClient]);
 
   if (!booking) return <div className="p-8">Loading booking audit…</div>;
   const center: [number, number] = [booking.address?.lat ?? 0, booking.address?.lng ?? 0];
