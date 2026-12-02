@@ -153,6 +153,7 @@ export default function ProviderRegisterPage() {
       }));
       await api.post('/providers/profile', {
         bio: form.skills,
+        shopName: form.shopName,
         skills,
         address: { line1: form.shopAddress, city: form.city, state: form.state, pincode: form.pincode, lat: form.shopLocation.lat, lng: form.shopLocation.lng },
         shopAddress: { line1: form.shopAddress, city: form.city, state: form.state, pincode: form.pincode },
