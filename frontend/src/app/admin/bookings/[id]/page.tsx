@@ -1,11 +1,12 @@
 'use client';
 
 import { useParams } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import { TrackingMap } from '@/components/maps/TrackingMap';
+const TrackingMap = dynamic(() => import('@/components/maps/TrackingMap').then((mod) => mod.TrackingMap), { ssr: false });
 import api from '@/lib/api';
 import { getSocket } from '@/lib/socket';
 
@@ -27,6 +28,7 @@ export default function AdminBookingDetailPage() {
   useEffect(() => {
     const socket = getSocket();
     socket.connect();
+    socket.emit('join:booking', id);
     const refresh = () => { queryClient.invalidateQueries({ queryKey: ['admin-booking', id] }); queryClient.invalidateQueries({ queryKey: ['admin-booking-tracking', id] }); };
     socket.on('booking:location', (payload: { bookingId: string; lat: number; lng: number; etaMinutes?: number }) => {
       if (payload.bookingId !== id) return;
