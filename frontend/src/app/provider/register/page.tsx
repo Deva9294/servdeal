@@ -129,8 +129,8 @@ export default function ProviderRegisterPage() {
     try {
       if (form.selectedServices.length === 0) throw new Error('Please select at least one service');
       if (!form.shopLocation.lat || !form.shopLocation.lng) throw new Error('Please capture your shop GPS location');
-      if (!/^\\d{10}$/.test(form.phone)) throw new Error('Enter a valid 10-digit mobile number');
-      if (!/^\\d{6}$/.test(form.pincode)) throw new Error('Enter a valid 6-digit PIN code');
+      if (!/^\d{10}$/.test(form.phone)) throw new Error('Enter a valid 10-digit mobile number');
+      if (!/^\d{6}$/.test(form.pincode)) throw new Error('Enter a valid 6-digit PIN code');
 
       const registerRes = await api.post('/auth/register', {
         name: form.name, phone: form.phone, email: form.email, password: form.password, role: 'provider',
