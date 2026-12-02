@@ -237,6 +237,7 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
         completedJobs: 1,
         profilePicture: 1,
         shopPhoto: 1,
+        currentLocation: 1,
         serviceRadiusKm: 1,
         travelRatePerKm: 1,
         labourCharge: 1,
