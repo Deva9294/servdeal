@@ -92,7 +92,7 @@ export default function BookingDetailPage() {
         <p className="font-medium">{booking.address?.line1}, {booking.address?.city}</p>
       </Card>
 
-      {['upcoming', 'in_progress'].includes(booking.status) && (
+      {['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && booking.address?.lat != null && booking.address?.lng != null && (
         <TrackingMap center={customerCenter} providerPosition={providerPos} etaMinutes={tracking?.etaMinutes} status={booking.status} height="450px" />
       )}
       {booking.workPhotos?.length > 0 && <Card className="p-5"><h3 className="mb-3 font-semibold">Work Completion Photos</h3><div className="grid grid-cols-2 gap-3">{booking.workPhotos.map((url: string) => <a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt="Completed work" className="h-36 w-full rounded-lg object-cover" /></a>)}</div></Card>}
