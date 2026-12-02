@@ -63,7 +63,7 @@ export default function BookingDetailPage() {
       if (payload.bookingId !== id) return;
       queryClient.setQueryData(['booking-tracking', id], (old: Record<string, unknown> | undefined) => ({ ...(old || {}), providerLocation: { lat: payload.lat, lng: payload.lng, updatedAt: new Date().toISOString() }, etaMinutes: payload.etaMinutes }));
     });
-    ['booking:accepted', 'booking:started', 'booking:arrived', 'booking:work_started', 'booking:completed'].forEach((event) => socket.on(event, refresh));
+    ['booking:accepted', 'booking:rejected', 'booking:started', 'booking:arrived', 'booking:work_started', 'booking:completed'].forEach((event) => socket.on(event, refresh));
     return () => {
       socket.off('booking:location');
       ['booking:accepted', 'booking:started', 'booking:arrived', 'booking:work_started', 'booking:completed'].forEach((event) => socket.off(event, refresh));
