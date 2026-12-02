@@ -59,7 +59,8 @@ export const upsertProfile = catchAsync(async (req, res) => {
 
   const providerData = {
     user: userId,
-    businessName: profile.bio?.slice(0, 50) || user.name,
+    businessName: profile.shopName || profile.bio?.slice(0, 50) || user.name,
+    shopName: profile.shopName || '',
     bio: profile.bio || '',
     experienceYears: (profile.skills || []).reduce((sum, s) => sum + (s.experienceYears || 0), 0) / (profile.skills?.length || 1),
     services: serviceIds,
