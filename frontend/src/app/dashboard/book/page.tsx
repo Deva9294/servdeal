@@ -48,7 +48,7 @@ function BookForm() {
 
   const price = service.basePrice;
 
-  const requestCoords = () => {
+  const requestCoords = useCallback(() => {
     if (!navigator.geolocation) {
       toast.error('Location not supported on this device');
       return;
@@ -58,7 +58,7 @@ function BookForm() {
       () => toast.error('Enable live location to find nearby providers within 20 km'),
       { enableHighAccuracy: true, timeout: 10000 }
     );
-  };
+  }, []);
 
   const loadProviders = useCallback(async (lat: number, lng: number) => {
     try {
@@ -76,7 +76,7 @@ function BookForm() {
     if (coords) loadProviders(coords.lat, coords.lng);
   }, [coords, slug, loadProviders]);
 
-  useEffect(() => { requestCoords(); }, []);
+  useEffect(() => { requestCoords(); }, [requestCoords]);
 
   const handleBook = async () => {
     if (!date || !time || !address || !city.trim()) {
