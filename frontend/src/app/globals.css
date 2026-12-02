@@ -66,3 +66,23 @@ body {
 .animate-spin-sweep-reverse {
   animation: spin-sweep-reverse 1.8s linear infinite;
 }
+
+
+/* Refined service marketplace surfaces */
+:root {
+  --surface-border: rgba(11, 31, 77, 0.08);
+}
+.card-shadow {
+  box-shadow: 0 12px 34px rgba(11, 31, 77, 0.07), 0 2px 8px rgba(11, 31, 77, 0.035);
+}
+button, a, input, textarea, select {
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 3px solid rgba(255, 122, 0, 0.28);
+  outline-offset: 2px;
+}
+::selection {
+  background: rgba(255, 122, 0, 0.2);
+  color: #0b1f4d;
+}
