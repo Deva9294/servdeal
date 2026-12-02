@@ -46,6 +46,12 @@ const bookingSchema = new mongoose.Schema(
     estimatedPartsAmount: { type: Number, default: 0 },
     advanceAmount: { type: Number, default: 0 },
     pricingBreakdown: { type: mongoose.Schema.Types.Mixed, default: {} },
+    partsActualAmount: { type: Number, min: 0 },
+    partsBillUrl: { type: String, default: '' },
+    partsBillNote: { type: String, maxlength: 1000, default: '' },
+    partsApproved: { type: Boolean, default: false },
+    partsApprovedAt: Date,
+    partsCashConfirmedAt: Date,
     finalAmount: { type: Number },
     providerNotes: { type: String, maxlength: 1000 },
 
