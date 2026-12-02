@@ -15,6 +15,7 @@ export default function AdminBookingsPage() {
       const res = await api.get('/admin/bookings');
       return res.data.data;
     },
+    refetchInterval: 10000,
   });
 
   return (
