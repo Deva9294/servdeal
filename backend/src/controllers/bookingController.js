@@ -184,7 +184,7 @@ export const acceptBooking = catchAsync(async (req, res) => {
   const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id });
   if (!booking) throw new AppError('Booking not found', 404);
   if (booking.status !== 'pending') throw new AppError('Booking already responded', 400);
-  if (booking.paymentMethod === 'payu' && booking.paymentStatus !== 'paid') {
+  if (booking.paymentStatus !== 'paid') {
     throw new AppError('Customer payment pending. Cannot accept yet.', 400);
   }
 
@@ -279,6 +279,10 @@ export const completeJob = catchAsync(async (req, res) => {
   const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id });
   if (!booking) throw new AppError('Booking not found', 404);
   if (booking.status !== 'in_progress') throw new AppError('Job not in progress', 400);
+  if (booking.paymentStatus !== 'paid') throw new AppError('Online travel and labour advance must be paid before completion.', 400);
+  if (booking.paymentMethod === 'cod' && booking.estimatedPartsAmount > 0 && (!booking.partsApproved || !booking.partsCashConfirmedAt)) {
+    throw new AppError('Customer must approve the parts bill and acknowledge COD cash payment before completion.', 400);
+  }
 
   booking.status = 'completed';
   booking.finalAmount = booking.estimatedAmount;
@@ -291,6 +295,53 @@ export const completeJob = catchAsync(async (req, res) => {
   const io = req.app.get('io');
   io?.to(`user:${booking.customer}`).emit('booking:completed', { bookingId: booking._id });
 
+  res.json({ success: true, data: booking });
+});
+
+
+export const submitPartsBill = catchAsync(async (req, res) => {
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider not found', 404);
+  const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id });
+  if (!booking) throw new AppError('Booking not found', 404);
+  if (booking.status !== 'in_progress') throw new AppError('Parts bill can be submitted only while work is in progress.', 400);
+  const amount = Number(req.body.amount);
+  const billUrl = String(req.body.billUrl || '').trim();
+  if (!Number.isFinite(amount) || amount < 0 || amount > 1000000) throw new AppError('Enter a valid parts amount.', 400);
+  if (!billUrl || !/^https:\/\//i.test(billUrl)) throw new AppError('A secure HTTPS parts bill/photo URL is required.', 400);
+  booking.partsActualAmount = amount;
+  booking.partsBillUrl = billUrl;
+  booking.partsBillNote = String(req.body.note || '').slice(0, 1000);
+  booking.partsApproved = false;
+  booking.partsApprovedAt = undefined;
+  pushTimeline(booking, 'parts_submitted', 'Provider submitted parts bill; awaiting customer approval');
+  await booking.save();
+  await Notification.create({ user: booking.customer, title: 'Parts bill needs approval', message: `Provider submitted a ₹${amount} parts bill for booking ${booking.bookingId}.`, type: 'booking' });
+  res.json({ success: true, data: booking });
+});
+
+export const approvePartsBill = catchAsync(async (req, res) => {
+  const booking = await Booking.findOne({ _id: req.params.id, customer: req.user._id });
+  if (!booking) throw new AppError('Booking not found', 404);
+  if (booking.paymentMethod !== 'cod') throw new AppError('This approval endpoint is only for COD parts.', 400);
+  if (booking.status !== 'in_progress' || booking.partsActualAmount == null || !booking.partsBillUrl) throw new AppError('No parts bill is awaiting approval.', 400);
+  if (booking.partsApproved) throw new AppError('Parts bill already approved.', 400);
+  booking.partsApproved = true;
+  booking.partsApprovedAt = new Date();
+  pushTimeline(booking, 'parts_approved', 'Customer approved the parts bill');
+  await booking.save();
+  res.json({ success: true, data: booking });
+});
+
+export const confirmCodPartsCash = catchAsync(async (req, res) => {
+  const booking = await Booking.findOne({ _id: req.params.id, customer: req.user._id });
+  if (!booking) throw new AppError('Booking not found', 404);
+  if (booking.paymentMethod !== 'cod' || booking.status !== 'in_progress') throw new AppError('COD parts confirmation is not available for this booking.', 400);
+  if (!booking.partsApproved || booking.partsActualAmount == null) throw new AppError('Approve the provider parts bill first.', 400);
+  if (booking.partsCashConfirmedAt) throw new AppError('Cash payment already acknowledged.', 400);
+  booking.partsCashConfirmedAt = new Date();
+  pushTimeline(booking, 'parts_cash_confirmed', 'Customer acknowledged cash payment for approved parts');
+  await booking.save();
   res.json({ success: true, data: booking });
 });
 
