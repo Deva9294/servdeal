@@ -27,7 +27,7 @@ export default function ProviderBookingsPage() {
   const qc = useQueryClient();
   const locationWatchRef = useRef<number | null>(null);
   const [activeTrackingId, setActiveTrackingId] = useState<string | null>(null);
-  const [proofUrls, setProofUrls] = useState<Record<string, string>>({});
+  const [uploadingPhotoId, setUploadingPhotoId] = useState<string | null>(null);
 
   const { data: bookings, isLoading } = useQuery({
     queryKey: ['provider-bookings'],
@@ -131,8 +131,25 @@ export default function ProviderBookingsPage() {
     onError: () => toast.error('Could not start work'),
   });
 
+  const uploadWorkPhoto = async (bookingId: string, file?: File) => {
+    if (!file) return;
+    const form = new FormData();
+    form.append('photo', file);
+    setUploadingPhotoId(bookingId);
+    try {
+      await api.post(`/bookings/${bookingId}/work-photos`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+      toast.success('Work photo uploaded');
+      qc.invalidateQueries({ queryKey: ['provider-bookings'] });
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { message?: string } } };
+      toast.error(e?.response?.data?.message || 'Photo upload failed');
+    } finally {
+      setUploadingPhotoId(null);
+    }
+  };
+
   const completeMutation = useMutation({
-    mutationFn: (id: string) => api.post(`/bookings/${id}/complete`, { workPhotos: (proofUrls[id] || '').split(/\\s*,\\s*/).filter(Boolean) }),
+    mutationFn: (id: string) => api.post(`/bookings/${id}/complete`),
     onSuccess: (_res, id) => {
       toast.success('Service marked complete');
       if (activeTrackingId === id) stopTracking();
@@ -183,8 +200,9 @@ export default function ProviderBookingsPage() {
               {b.status === 'in_progress' && (
                 <>
                   <span className="text-xs text-green-600">Live location sharing</span>
-                  <input className="w-full rounded-md border p-2 text-xs" placeholder="Work photo URL(s), comma separated" value={proofUrls[b._id] || ''} onChange={(e) => setProofUrls((old) => ({ ...old, [b._id]: e.target.value }))} />
-                  <Button size="sm" onClick={() => completeMutation.mutate(b._id)} disabled={completeMutation.isPending || !(proofUrls[b._id] || '').trim()}>
+                  <label className="block w-full text-xs text-slate-600">Upload work photo (JPG/PNG/WEBP, max 8 MB)<input type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block w-full text-xs" disabled={uploadingPhotoId === b._id} onChange={(e) => uploadWorkPhoto(b._id, e.target.files?.[0])} /></label>
+                  <span className="text-xs text-slate-500">{b.workPhotos?.length || 0}/10 photos uploaded</span>
+                  <Button size="sm" onClick={() => completeMutation.mutate(b._id)} disabled={completeMutation.isPending || !(b.workPhotos?.length)}>
                     Mark Complete
                   </Button>
                 </>
