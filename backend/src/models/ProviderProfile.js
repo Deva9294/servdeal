@@ -61,6 +61,7 @@ const providerProfileSchema = new mongoose.Schema({
     lng: Number,
   },
   primaryServiceArea: { type: String, default: '' },
+  shopName: { type: String, trim: true, default: '' },
   maxTravelDistanceKm: { type: Number, default: 10 },
 
   // Skills & Services
