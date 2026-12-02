@@ -28,6 +28,7 @@ type NearbyProvider = {
   rating?: number;
   experienceYears?: number;
   profilePicture?: string;
+  currentLocation?: { coordinates?: [number, number] };
 };
 
 function BookForm() {
@@ -39,7 +40,7 @@ function BookForm() {
   const [date, setDate] = useState('');
   const [time, setTime] = useState('10:00');
   const [address, setAddress] = useState('');
-  const [city, setCity] = useState('Patna');
+  const [city, setCity] = useState('');
   const [loading, setLoading] = useState(false);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [providers, setProviders] = useState<NearbyProvider[]>([]);
@@ -75,8 +76,10 @@ function BookForm() {
     if (coords) loadProviders(coords.lat, coords.lng);
   }, [coords, slug, loadProviders]);
 
+  useEffect(() => { requestCoords(); }, []);
+
   const handleBook = async () => {
-    if (!date || !address) {
+    if (!date || !time || !address || !city.trim()) {
       toast.error('Please select date and address');
       return;
     }
@@ -92,6 +95,7 @@ function BookForm() {
     setLoading(true);
     try {
       const scheduledAt = new Date(`${date}T${time}:00`);
+      if (scheduledAt.getTime() <= Date.now()) { toast.error('Choose a future date and time'); return; }
       const { data } = await api.post('/bookings', {
         serviceId: slug,
         providerId: selectedProvider,
@@ -102,8 +106,8 @@ function BookForm() {
         address: {
           line1: address,
           city,
-          state: 'Bihar',
-          pincode: '800001',
+          state: '',
+          pincode: '',
           lat: coords.lat,
           lng: coords.lng,
         },
