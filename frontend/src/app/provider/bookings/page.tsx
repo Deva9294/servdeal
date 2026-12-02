@@ -144,7 +144,7 @@ export default function ProviderBookingsPage() {
     form.append('photo', file);
     setUploadingPhotoId(bookingId);
     try {
-      await api.post(`/bookings/${bookingId}/work-photos`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+      await api.post(`/bookings/${bookingId}/work-photos`, form);
       toast.success('Work photo uploaded');
       qc.invalidateQueries({ queryKey: ['provider-bookings'] });
     } catch (err: unknown) {
