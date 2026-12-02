@@ -16,6 +16,8 @@ router.get('/:id', ctrl.getBooking);
 router.post('/:id/accept', restrictTo('provider'), ctrl.acceptBooking);
 router.post('/:id/reject', restrictTo('provider'), ctrl.rejectBooking);
 router.post('/:id/start', restrictTo('provider'), ctrl.startJob);
+router.post('/:id/arrived', restrictTo('provider'), ctrl.markArrived);
+router.post('/:id/work/start', restrictTo('provider'), ctrl.startWork);
 router.patch('/:id/location', restrictTo('provider'), ctrl.updateJobLocation);
 router.post('/:id/complete', restrictTo('provider'), ctrl.completeJob);
 
