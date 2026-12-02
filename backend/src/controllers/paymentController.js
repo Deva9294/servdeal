@@ -27,7 +27,10 @@ export const createOrder = catchAsync(async (req, res) => {
     throw new AppError('Booking is cancelled', 400);
   }
 
-  const payAmount = booking.finalAmount || booking.estimatedAmount || 0;
+  const isBalance = booking.status === 'in_progress' && booking.partsApproved && booking.paymentStatus === 'paid';
+  const payAmount = isBalance ? Number(booking.balanceAmount || 0) : Number(booking.advanceAmount || booking.estimatedAmount || 0);
+  if (isBalance && booking.paymentMethod === 'cod') throw new AppError('COD bookings settle the approved remaining bill in cash.', 400);
+  if (isBalance && booking.balancePaymentStatus !== 'pending') throw new AppError('No online balance is due for this booking.', 400);
   if (!payAmount || payAmount < 1) throw new AppError('Invalid amount', 400);
   if (!isPayuConfigured()) {
     throw new AppError('PayU is not configured', 503);
@@ -42,13 +45,13 @@ export const createOrder = catchAsync(async (req, res) => {
     gatewayOrderId,
     status: 'created',
     invoiceNumber: `INV-${Date.now()}`,
-    metadata: { purpose: 'booking', bookingId: String(booking._id) },
+    metadata: { purpose: isBalance ? 'booking_balance' : 'booking_advance', bookingId: String(booking._id) },
   });
 
   const payuPayload = buildPayuPayload({
     amount: payAmount,
     txnid: gatewayOrderId,
-    productinfo: `Booking ${booking.bookingId}`,
+    productinfo: `Booking ${booking.bookingId} ${isBalance ? 'final balance' : 'advance'}`,
     firstname: req.user.name || 'Customer',
     email: req.user.email || '',
     phone: req.user.phone || '',
@@ -86,14 +89,21 @@ export const verifyPayment = catchAsync(async (req, res) => {
     return res.json({ success: false, status, payment });
   }
 
-  const booking = await Booking.findByIdAndUpdate(
-    payment.metadata?.bookingId,
-    { paymentStatus: 'paid', payuTxnId: String(mihpayid) },
-    { new: true }
-  );
+  const booking = await Booking.findById(payment.metadata?.bookingId);
+  if (booking) {
+    if (payment.metadata?.purpose === 'booking_balance') {
+      if (Number(payment.amount) !== Number(booking.balanceAmount)) throw new AppError('Payment amount does not match the approved final bill.', 400);
+      booking.balancePaymentStatus = 'paid';
+      booking.balancePaymentId = payment._id;
+    } else {
+      booking.paymentStatus = 'paid';
+    }
+    booking.payuTxnId = String(mihpayid);
+    await booking.save();
+  }
   if (!booking) throw new AppError('Booking not found', 404);
 
-  booking.timeline.push({ status: 'paid', note: 'Payment received via PayU' });
+  booking.timeline.push({ status: payment.metadata?.purpose === 'booking_balance' ? 'balance_paid' : 'paid', note: payment.metadata?.purpose === 'booking_balance' ? 'Final service balance paid via PayU' : 'Travel and labour advance paid via PayU' });
   await booking.save();
 
   if (booking.status === 'pending') {
@@ -142,11 +152,18 @@ export const payuCallback = catchAsync(async (req, res) => {
   }
 
   if (status === 'success') {
-    const booking = await Booking.findByIdAndUpdate(
-      payment.metadata?.bookingId,
-      { paymentStatus: 'paid', payuTxnId: String(mihpayid) },
-      { new: true }
-    );
+    const booking = await Booking.findById(payment.metadata?.bookingId);
+    if (booking) {
+      if (payment.metadata?.purpose === 'booking_balance') {
+        if (Number(payment.amount) !== Number(booking.balanceAmount)) return res.redirect(`${clientUrl}/dashboard?payment=failed`);
+        booking.balancePaymentStatus = 'paid';
+        booking.balancePaymentId = payment._id;
+      } else {
+        booking.paymentStatus = 'paid';
+      }
+      booking.payuTxnId = String(mihpayid);
+      await booking.save();
+    }
     if (booking) {
       if (booking.status === 'pending') {
         const provider = await Provider.findById(booking.provider);
@@ -156,7 +173,7 @@ export const payuCallback = catchAsync(async (req, res) => {
           await Notification.create({ user: provider.user, title: 'New Paid Booking Request', message: `New booking ${booking.bookingId} for ${booking.category}`, type: 'booking' });
         }
       }
-      booking.timeline.push({ status: 'paid', note: 'Payment received via PayU callback' });
+      booking.timeline.push({ status: payment.metadata?.purpose === 'booking_balance' ? 'balance_paid' : 'paid', note: payment.metadata?.purpose === 'booking_balance' ? 'Final service balance paid via PayU callback' : 'Travel and labour advance paid via PayU callback' });
       await booking.save();
       await Notification.create({
         user: payment.user,
