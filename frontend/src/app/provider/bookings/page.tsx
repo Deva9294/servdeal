@@ -19,12 +19,15 @@ interface Booking {
   estimatedAmount: number;
   paymentStatus?: string;
   address?: { line1?: string; city?: string };
+  workPhotos?: string[];
+  etaMinutes?: number;
 }
 
 export default function ProviderBookingsPage() {
   const qc = useQueryClient();
   const locationWatchRef = useRef<number | null>(null);
   const [activeTrackingId, setActiveTrackingId] = useState<string | null>(null);
+  const [proofUrls, setProofUrls] = useState<Record<string, string>>({});
 
   const { data: bookings, isLoading } = useQuery({
     queryKey: ['provider-bookings'],
@@ -100,7 +103,7 @@ export default function ProviderBookingsPage() {
         );
       }),
     onSuccess: (_res, id) => {
-      toast.success('Job started. Customer can track your live location.');
+      toast.success('Provider is on the way. Customer can track your live location.');
       startLocationTracking(String(id));
       qc.invalidateQueries({ queryKey: ['provider-bookings'] });
     },
@@ -110,8 +113,20 @@ export default function ProviderBookingsPage() {
     },
   });
 
+  const arrivedMutation = useMutation({
+    mutationFn: (id: string) => api.post(`/bookings/${id}/arrived`),
+    onSuccess: () => { toast.success('Arrival confirmed'); qc.invalidateQueries({ queryKey: ['provider-bookings'] }); },
+    onError: () => toast.error('Could not update arrival status'),
+  });
+
+  const workStartMutation = useMutation({
+    mutationFn: (id: string) => api.post(`/bookings/${id}/work/start`),
+    onSuccess: () => { toast.success('Work started'); qc.invalidateQueries({ queryKey: ['provider-bookings'] }); },
+    onError: () => toast.error('Could not start work'),
+  });
+
   const completeMutation = useMutation({
-    mutationFn: (id: string) => api.post(`/bookings/${id}/complete`),
+    mutationFn: (id: string) => api.post(`/bookings/${id}/complete`, { workPhotos: (proofUrls[id] || '').split(/\\s*,\\s*/).filter(Boolean) }),
     onSuccess: (_res, id) => {
       toast.success('Service marked complete');
       if (activeTrackingId === id) stopTracking();
@@ -157,10 +172,13 @@ export default function ProviderBookingsPage() {
                   Start & Go to Customer
                 </Button>
               )}
+              {b.status === 'on_the_way' && <Button size="sm" onClick={() => arrivedMutation.mutate(b._id)} disabled={arrivedMutation.isPending}>Mark Arrived</Button>}
+              {b.status === 'arrived' && <Button size="sm" onClick={() => workStartMutation.mutate(b._id)} disabled={workStartMutation.isPending}>Start Work</Button>}
               {b.status === 'in_progress' && (
                 <>
                   <span className="text-xs text-green-600">Live location sharing</span>
-                  <Button size="sm" onClick={() => completeMutation.mutate(b._id)} disabled={completeMutation.isPending}>
+                  <input className="w-full rounded-md border p-2 text-xs" placeholder="Work photo URL(s), comma separated" value={proofUrls[b._id] || ''} onChange={(e) => setProofUrls((old) => ({ ...old, [b._id]: e.target.value }))} />
+                  <Button size="sm" onClick={() => completeMutation.mutate(b._id)} disabled={completeMutation.isPending || !(proofUrls[b._id] || '').trim()}>
                     Mark Complete
                   </Button>
                 </>
