@@ -110,81 +110,79 @@ export default function ProviderRegisterPage() {
 
   const uploadFile = async (file: File, type: string) => {
     const fd = new FormData();
-    fd.append('file', file);
-    fd.append('type', type);
-    const res = await api.post('/upload', fd, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    if (type === 'shopPhoto' || type === 'profilePhoto') {
+      fd.append('image', file);
+      fd.append('type', type === 'profilePhoto' ? 'profilePicture' : 'shopPhoto');
+      const res = await api.post('/providers/image', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      return res.data.url;
+    }
+    fd.append('document', file);
+    fd.append('docType', type);
+    const res = await api.post('/providers/document', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
     return res.data.url;
   };
 
   const submit = async () => {
     setLoading(true);
     try {
-      // Validation
-      if (form.selectedServices.length === 0) {
-        toast.error('Please select at least one service');
-        setLoading(false);
-        return;
-      }
+      if (form.selectedServices.length === 0) throw new Error('Please select at least one service');
+      if (!form.shopLocation.lat || !form.shopLocation.lng) throw new Error('Please capture your shop GPS location');
+      if (!/^\\d{10}$/.test(form.phone)) throw new Error('Enter a valid 10-digit mobile number');
+      if (!/^\\d{6}$/.test(form.pincode)) throw new Error('Enter a valid 6-digit PIN code');
 
-      // Register user
       const registerRes = await api.post('/auth/register', {
-        name: form.name,
-        phone: form.phone,
-        email: form.email,
-        password: form.password,
-        role: 'provider',
+        name: form.name, phone: form.phone, email: form.email, password: form.password, role: 'provider',
       });
       const token = registerRes.data.token;
       localStorage.setItem('token', token);
+      const authHeaders = { headers: { Authorization: `Bearer ${token}` } };
 
-      // Upload documents
       let aadhaarUrl = '', panUrl = '', certificateUrl = '', shopPhotoUrl = '', profilePhotoUrl = '';
-      
       if (form.aadhaarFile) aadhaarUrl = await uploadFile(form.aadhaarFile, 'aadhaar');
       if (form.panFile) panUrl = await uploadFile(form.panFile, 'pan');
       if (form.certificateFile) certificateUrl = await uploadFile(form.certificateFile, 'certificate');
       if (form.shopPhoto) shopPhotoUrl = await uploadFile(form.shopPhoto, 'shopPhoto');
       if (form.profilePhoto) profilePhotoUrl = await uploadFile(form.profilePhoto, 'profilePhoto');
 
-      // Create provider profile
+      const skills = form.selectedServices.map((slug) => ({
+        name: slug, experienceYears: Number(form.experienceYears) || 0, description: form.skills,
+      }));
       await api.post('/providers/profile', {
-        shopName: form.shopName,
-        shopAddress: form.shopAddress,
-        city: form.city,
-        state: form.state,
-        pincode: form.pincode,
-        location: form.shopLocation,
-        services: form.selectedServices,
-        experienceYears: parseInt(form.experienceYears) || 0,
-        skills: form.skills,
+        bio: form.skills,
+        skills,
+        address: { line1: form.shopAddress, city: form.city, state: form.state, pincode: form.pincode, lat: form.shopLocation.lat, lng: form.shopLocation.lng },
+        shopAddress: { line1: form.shopAddress, city: form.city, state: form.state, pincode: form.pincode },
+        shopLocation: form.shopLocation,
+        primaryServiceArea: form.city,
+        maxTravelDistanceKm: 20,
         aadhaarNumber: form.aadhaarNumber,
         panNumber: form.panNumber,
         bankDetails: {
-          accountHolderName: form.accountHolderName,
-          accountNumber: form.accountNumber,
-          ifscCode: form.ifscCode,
-          bankName: form.bankName,
-          upiId: form.upiId,
-        },
-        documents: {
-          aadhaar: aadhaarUrl,
-          pan: panUrl,
-          certificate: certificateUrl,
+          accountHolderName: form.accountHolderName, accountNumber: form.accountNumber,
+          ifscCode: form.ifscCode, bankName: form.bankName, upiId: form.upiId,
         },
         shopPhoto: shopPhotoUrl,
-        profilePhoto: profilePhotoUrl,
-        maxServiceRadius: 20, // 20km radius
-      }, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+        profilePicture: profilePhotoUrl,
+        requestVerification: true,
+      }, authHeaders);
 
-      toast.success('Registration successful! Your profile is under review.');
+      await api.post('/providers/register', {
+        name: form.name, shopName: form.shopName, shopAddress: form.shopAddress,
+        city: form.city, state: form.state, pincode: form.pincode,
+        location: form.shopLocation, services: form.selectedServices,
+        experienceYears: Number(form.experienceYears) || 0, skills: form.skills,
+        aadhaarNumber: form.aadhaarNumber, panNumber: form.panNumber,
+        bankDetails: { accountName: form.accountHolderName, accountNumber: form.accountNumber, ifsc: form.ifscCode, upiId: form.upiId },
+        documents: { aadhaar: aadhaarUrl, pan: panUrl, certificate: certificateUrl },
+        shopPhoto: shopPhotoUrl, profilePhoto: profilePhotoUrl,
+        requestVerification: true,
+      }, authHeaders);
+
+      toast.success('Registration submitted. Your KYC is pending admin verification.');
       router.push('/provider/dashboard');
     } catch (err: unknown) {
       const apiError = err as AxiosError<{ message?: string }>;
-      const msg = apiError.response?.data?.message || apiError.message || 'Registration failed';
+      const msg = apiError.response?.data?.message || (err instanceof Error ? err.message : '') || 'Registration failed';
       toast.error(msg);
     } finally {
       setLoading(false);
