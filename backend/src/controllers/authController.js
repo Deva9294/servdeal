@@ -63,7 +63,7 @@ export const register = catchAsync(async (req, res) => {
   if (selectedRole === 'provider') {
     await Provider.create({
       user: user._id,
-      verificationStatus: 'pending',
+      verificationStatus: 'pending_verification',
       city: '',
     });
     await ProviderProfile.create({

@@ -59,7 +59,8 @@ export const upsertProfile = catchAsync(async (req, res) => {
 
   const providerData = {
     user: userId,
-    businessName: profile.bio?.slice(0, 50) || user.name,
+    businessName: profile.shopName || profile.bio?.slice(0, 50) || user.name,
+    shopName: profile.shopName || '',
     bio: profile.bio || '',
     experienceYears: (profile.skills || []).reduce((sum, s) => sum + (s.experienceYears || 0), 0) / (profile.skills?.length || 1),
     services: serviceIds,
@@ -158,7 +159,7 @@ export const uploadDocument = catchAsync(async (req, res) => {
   if (!req.file) throw new AppError('No file uploaded', 400);
 
   const { docType } = req.body;
-  const allowedTypes = ['aadhaar', 'pan', 'driving_license', 'certificate', 'skill_proof'];
+  const allowedTypes = ['aadhaar', 'pan', 'driving_license', 'certificate', 'skill_proof', 'udyam', 'shop_license'];
   if (!allowedTypes.includes(docType)) throw new AppError('Invalid document type', 400);
 
   const result = await uploadToCloudinary(req.file.buffer, `providers/${req.user._id}/${docType}`);
@@ -171,6 +172,10 @@ export const uploadDocument = catchAsync(async (req, res) => {
     profile.aadhaarDoc = { url: result.secure_url, publicId: result.public_id, type: docType };
   } else if (docType === 'pan') {
     profile.panDoc = { url: result.secure_url, publicId: result.public_id, type: docType };
+  } else if (docType === 'udyam') {
+    profile.udyamDoc = { url: result.secure_url, publicId: result.public_id, type: docType };
+  } else if (docType === 'shop_license') {
+    profile.shopLicenseDoc = { url: result.secure_url, publicId: result.public_id, type: docType };
   } else {
     profile.skills.forEach((skill) => {
       skill.certificates.push({ url: result.secure_url, publicId: result.public_id, type: docType });

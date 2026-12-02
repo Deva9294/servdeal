@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
 const documentSchema = new mongoose.Schema({
-  type: { type: String, enum: ['aadhaar', 'pan', 'driving_license', 'certificate', 'skill_proof'] },
+  type: { type: String, enum: ['aadhaar', 'pan', 'driving_license', 'certificate', 'skill_proof', 'udyam', 'shop_license'] },
   url: { type: String, required: true },
   publicId: { type: String },
   verified: { type: Boolean, default: false },
@@ -61,6 +61,7 @@ const providerProfileSchema = new mongoose.Schema({
     lng: Number,
   },
   primaryServiceArea: { type: String, default: '' },
+  shopName: { type: String, trim: true, default: '' },
   maxTravelDistanceKm: { type: Number, default: 10 },
 
   // Skills & Services
