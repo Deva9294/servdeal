@@ -61,6 +61,8 @@ export default function ProviderRegisterPage() {
     aadhaarFile: null as File | null,
     panFile: null as File | null,
     certificateFile: null as File | null,
+    udyamFile: null as File | null,
+    shopLicenseFile: null as File | null,
     shopPhoto: null as File | null,
     profilePhoto: null as File | null,
   });
@@ -137,10 +139,12 @@ export default function ProviderRegisterPage() {
       localStorage.setItem('token', token);
       const authHeaders = { headers: { Authorization: `Bearer ${token}` } };
 
-      let aadhaarUrl = '', panUrl = '', certificateUrl = '', shopPhotoUrl = '', profilePhotoUrl = '';
+      let aadhaarUrl = '', panUrl = '', certificateUrl = '', udyamUrl = '', shopLicenseUrl = '', shopPhotoUrl = '', profilePhotoUrl = '';
       if (form.aadhaarFile) aadhaarUrl = await uploadFile(form.aadhaarFile, 'aadhaar');
       if (form.panFile) panUrl = await uploadFile(form.panFile, 'pan');
       if (form.certificateFile) certificateUrl = await uploadFile(form.certificateFile, 'certificate');
+      if (form.udyamFile) udyamUrl = await uploadFile(form.udyamFile, 'udyam');
+      if (form.shopLicenseFile) shopLicenseUrl = await uploadFile(form.shopLicenseFile, 'shop_license');
       if (form.shopPhoto) shopPhotoUrl = await uploadFile(form.shopPhoto, 'shopPhoto');
       if (form.profilePhoto) profilePhotoUrl = await uploadFile(form.profilePhoto, 'profilePhoto');
 
@@ -173,7 +177,7 @@ export default function ProviderRegisterPage() {
         experienceYears: Number(form.experienceYears) || 0, skills: form.skills,
         aadhaarNumber: form.aadhaarNumber, panNumber: form.panNumber,
         bankDetails: { accountName: form.accountHolderName, accountNumber: form.accountNumber, ifsc: form.ifscCode, upiId: form.upiId },
-        documents: { aadhaar: aadhaarUrl, pan: panUrl, certificate: certificateUrl },
+        documents: { aadhaar: aadhaarUrl, pan: panUrl, certificate: certificateUrl, udyam: udyamUrl, shopLicense: shopLicenseUrl },
         shopPhoto: shopPhotoUrl, profilePhoto: profilePhotoUrl,
         requestVerification: true,
       }, authHeaders);
@@ -317,6 +321,15 @@ export default function ProviderRegisterPage() {
               <p className="text-sm font-medium text-slate-700">Skill Certificate (Optional)</p>
               <input type="file" accept="image/*,.pdf" className="w-full text-sm" onChange={(e) => update('certificateFile', e.target.files?.[0] || null)} />
             </div>
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-slate-700">Udyam Registration (Optional)</p>
+              <input type="file" accept="image/*,.pdf" className="w-full text-sm" onChange={(e) => update('udyamFile', e.target.files?.[0] || null)} />
+            </div>
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-slate-700">Shop Licence / Gumasta (Optional)</p>
+              <input type="file" accept="image/*,.pdf" className="w-full text-sm" onChange={(e) => update('shopLicenseFile', e.target.files?.[0] || null)} />
+            </div>
+
             <div className="space-y-2">
               <p className="text-sm font-medium text-slate-700">Profile Photo</p>
               <input type="file" accept="image/*" className="w-full text-sm" onChange={(e) => update('profilePhoto', e.target.files?.[0] || null)} />
