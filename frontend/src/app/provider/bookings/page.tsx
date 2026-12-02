@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -8,6 +9,8 @@ import { formatCurrency } from '@/lib/utils';
 import api from '@/lib/api';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+
+const TrackingMap = dynamic(() => import('@/components/maps/TrackingMap').then((mod) => mod.TrackingMap), { ssr: false });
 
 interface Booking {
   _id: string;
@@ -18,13 +21,17 @@ interface Booking {
   scheduledAt: string;
   estimatedAmount: number;
   paymentStatus?: string;
-  address?: { line1?: string; city?: string };
+  address?: { line1?: string; city?: string; lat?: number; lng?: number };
+  providerLocation?: { lat?: number; lng?: number; updatedAt?: string };
+  workPhotos?: string[];
+  etaMinutes?: number;
 }
 
 export default function ProviderBookingsPage() {
   const qc = useQueryClient();
   const locationWatchRef = useRef<number | null>(null);
   const [activeTrackingId, setActiveTrackingId] = useState<string | null>(null);
+  const [uploadingPhotoId, setUploadingPhotoId] = useState<string | null>(null);
 
   const { data: bookings, isLoading } = useQuery({
     queryKey: ['provider-bookings'],
@@ -32,17 +39,18 @@ export default function ProviderBookingsPage() {
       const res = await api.get('/bookings/provider');
       return res.data.data as Booking[];
     },
+    refetchInterval: 5000,
   });
 
-  const stopTracking = () => {
+  const stopTracking = useCallback(() => {
     if (locationWatchRef.current != null) {
       navigator.geolocation.clearWatch(locationWatchRef.current);
       locationWatchRef.current = null;
     }
     setActiveTrackingId(null);
-  };
+  }, []);
 
-  const startLocationTracking = (bookingId: string) => {
+  const startLocationTracking = useCallback((bookingId: string) => {
     if (!navigator.geolocation) return;
     stopTracking();
     setActiveTrackingId(bookingId);
@@ -56,9 +64,17 @@ export default function ProviderBookingsPage() {
       () => toast.error('Could not share live location'),
       { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
     );
-  };
+  }, [stopTracking]);
 
-  useEffect(() => () => stopTracking(), []);
+  useEffect(() => () => {
+    if (locationWatchRef.current != null) navigator.geolocation.clearWatch(locationWatchRef.current);
+  }, []);
+
+  useEffect(() => {
+    const active = (bookings || []).find((item) => ['on_the_way', 'arrived', 'in_progress'].includes(item.status));
+    if (active && activeTrackingId !== active._id) startLocationTracking(active._id);
+    if (!active && activeTrackingId) stopTracking();
+  }, [bookings, activeTrackingId, startLocationTracking, stopTracking]);
 
   const acceptMutation = useMutation({
     mutationFn: (id: string) => api.post(`/bookings/${id}/accept`),
@@ -100,7 +116,7 @@ export default function ProviderBookingsPage() {
         );
       }),
     onSuccess: (_res, id) => {
-      toast.success('Job started. Customer can track your live location.');
+      toast.success('Provider is on the way. Customer can track your live location.');
       startLocationTracking(String(id));
       qc.invalidateQueries({ queryKey: ['provider-bookings'] });
     },
@@ -109,6 +125,35 @@ export default function ProviderBookingsPage() {
       toast.error(msg);
     },
   });
+
+  const arrivedMutation = useMutation({
+    mutationFn: (id: string) => api.post(`/bookings/${id}/arrived`),
+    onSuccess: () => { toast.success('Arrival confirmed'); qc.invalidateQueries({ queryKey: ['provider-bookings'] }); },
+    onError: () => toast.error('Could not update arrival status'),
+  });
+
+  const workStartMutation = useMutation({
+    mutationFn: (id: string) => api.post(`/bookings/${id}/work/start`),
+    onSuccess: () => { toast.success('Work started'); qc.invalidateQueries({ queryKey: ['provider-bookings'] }); },
+    onError: () => toast.error('Could not start work'),
+  });
+
+  const uploadWorkPhoto = async (bookingId: string, file?: File) => {
+    if (!file) return;
+    const form = new FormData();
+    form.append('photo', file);
+    setUploadingPhotoId(bookingId);
+    try {
+      await api.post(`/bookings/${bookingId}/work-photos`, form);
+      toast.success('Work photo uploaded');
+      qc.invalidateQueries({ queryKey: ['provider-bookings'] });
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { message?: string } } };
+      toast.error(e?.response?.data?.message || 'Photo upload failed');
+    } finally {
+      setUploadingPhotoId(null);
+    }
+  };
 
   const completeMutation = useMutation({
     mutationFn: (id: string) => api.post(`/bookings/${id}/complete`),
@@ -140,6 +185,9 @@ export default function ProviderBookingsPage() {
               <p className="text-xs text-slate-400">{b.address?.line1}, {b.address?.city}</p>
             </div>
             <Badge status={b.status}>{b.status}</Badge>
+            {b.address?.lat != null && b.address?.lng != null && ['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(b.status) && (
+              <div className="w-full"><TrackingMap center={[b.address.lat, b.address.lng]} providerPosition={b.providerLocation?.lat != null && b.providerLocation?.lng != null ? [b.providerLocation.lat, b.providerLocation.lng] : undefined} etaMinutes={b.etaMinutes} status={b.status} height="260px" /></div>
+            )}
             <p className="font-bold">{formatCurrency(b.estimatedAmount)}</p>
             <div className="flex flex-wrap gap-2 items-center">
               {b.status === 'pending' && (
@@ -157,10 +205,14 @@ export default function ProviderBookingsPage() {
                   Start & Go to Customer
                 </Button>
               )}
+              {b.status === 'on_the_way' && <Button size="sm" onClick={() => arrivedMutation.mutate(b._id)} disabled={arrivedMutation.isPending}>Mark Arrived</Button>}
+              {b.status === 'arrived' && <Button size="sm" onClick={() => workStartMutation.mutate(b._id)} disabled={workStartMutation.isPending}>Start Work</Button>}
               {b.status === 'in_progress' && (
                 <>
                   <span className="text-xs text-green-600">Live location sharing</span>
-                  <Button size="sm" onClick={() => completeMutation.mutate(b._id)} disabled={completeMutation.isPending}>
+                  <label className="block w-full text-xs text-slate-600">Upload work photo (JPG/PNG/WEBP, max 8 MB)<input type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block w-full text-xs" disabled={uploadingPhotoId === b._id} onChange={(e) => uploadWorkPhoto(b._id, e.target.files?.[0])} /></label>
+                  <span className="text-xs text-slate-500">{b.workPhotos?.length || 0}/10 photos uploaded</span>
+                  <Button size="sm" onClick={() => completeMutation.mutate(b._id)} disabled={completeMutation.isPending || !(b.workPhotos?.length)}>
                     Mark Complete
                   </Button>
                 </>

@@ -7,6 +7,7 @@ import Notification from '../models/Notification.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import { buildPayuPayload, isPayuConfigured } from '../services/paymentService.js';
+import { cloudinary } from '../config/cloudinary.js';
 
 const distanceKm = (a, b) => {
   const toRad = (v) => (v * Math.PI) / 180;
@@ -58,7 +59,7 @@ const createPayuOrderForBooking = async (booking, user) => {
 export const createBooking = catchAsync(async (req, res) => {
   const { serviceId, providerId, scheduledAt, timeSlot, time, address, customerNotes, paymentMethod = 'payu' } = req.body;
   if (!providerId) throw new AppError('Select a nearby available provider.', 400);
-  if (!scheduledAt || !Number.isFinite(new Date(scheduledAt).getTime())) throw new AppError('Valid date and time are required.', 400);
+  if (!scheduledAt || !Number.isFinite(new Date(scheduledAt).getTime()) || new Date(scheduledAt).getTime() <= Date.now()) throw new AppError('A future date and time are required.', 400);
   if (!address?.line1 || address.lat == null || address.lng == null) throw new AppError('Service address and live location are required.', 400);
   const customerLat = Number(address.lat), customerLng = Number(address.lng);
   if (!Number.isFinite(customerLat) || !Number.isFinite(customerLng) || customerLat < -90 || customerLat > 90 || customerLng < -180 || customerLng > 180) throw new AppError('Invalid customer coordinates.', 400);
@@ -72,7 +73,7 @@ export const createBooking = catchAsync(async (req, res) => {
 
   const [providerLng, providerLat] = provider.currentLocation.coordinates;
   const km = distanceKm({ lat: customerLat, lng: customerLng }, { lat: providerLat, lng: providerLng });
-  const allowedKm = Math.min(20, Number(provider.serviceRadiusKm || 20));
+  const allowedKm = 20;
   if (km > allowedKm) throw new AppError('Provider is outside the allowed service radius.', 400);
 
   const travelCharge = Math.round(km * Number(provider.travelRatePerKm || 0) * 100) / 100;
@@ -145,7 +146,7 @@ export const getBookingTracking = catchAsync(async (req, res) => {
     throw new AppError('Not authorized', 403);
   }
 
-  if (!['upcoming', 'in_progress'].includes(booking.status)) {
+  if (!['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status)) {
     throw new AppError('Live tracking is available only when provider is assigned or en route.', 400);
   }
 
@@ -166,7 +167,8 @@ export const getProviderBookings = catchAsync(async (req, res) => {
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider profile not found', 404);
 
-  const filter = { provider: provider._id };
+  // Unpaid booking drafts must never be visible to providers.
+  const filter = { provider: provider._id, paymentStatus: 'paid' };
   if (req.query.status) filter.status = req.query.status;
 
   const bookings = await Booking.find(filter)
@@ -184,16 +186,24 @@ export const acceptBooking = catchAsync(async (req, res) => {
   const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id });
   if (!booking) throw new AppError('Booking not found', 404);
   if (booking.status !== 'pending') throw new AppError('Booking already responded', 400);
-  if (booking.paymentMethod === 'payu' && booking.paymentStatus !== 'paid') {
+  if (booking.paymentStatus !== 'paid') {
     throw new AppError('Customer payment pending. Cannot accept yet.', 400);
   }
 
   booking.status = 'upcoming';
+  const [providerLng, providerLat] = provider.currentLocation?.coordinates || [];
+  if (Number.isFinite(providerLat) && Number.isFinite(providerLng)) {
+    booking.providerLocation = { lat: providerLat, lng: providerLng, updatedAt: provider.locationUpdatedAt || new Date() };
+    const customerLat = Number(booking.address?.lat), customerLng = Number(booking.address?.lng);
+    if (Number.isFinite(customerLat) && Number.isFinite(customerLng)) booking.etaMinutes = Math.max(1, Math.ceil((distanceKm({ lat: providerLat, lng: providerLng }, { lat: customerLat, lng: customerLng }) / 25) * 60));
+  }
   pushTimeline(booking, 'upcoming', 'Provider accepted the booking');
   await booking.save();
 
   const io = req.app.get('io');
-  io?.to(`user:${booking.customer}`).emit('booking:accepted', { bookingId: booking._id });
+  const acceptedPayload = { bookingId: booking._id, status: 'upcoming' };
+  io?.to(`user:${booking.customer}`).emit('booking:accepted', acceptedPayload);
+  io?.to(`booking:${booking._id}`).emit('booking:accepted', acceptedPayload);
   await Notification.create({
     user: booking.customer,
     title: 'Booking Accepted',
@@ -217,7 +227,9 @@ export const rejectBooking = catchAsync(async (req, res) => {
   await booking.save();
 
   const io = req.app.get('io');
-  io?.to(`user:${booking.customer}`).emit('booking:rejected', { bookingId: booking._id });
+  const rejectedPayload = { bookingId: booking._id, status: 'cancelled' };
+  io?.to(`user:${booking.customer}`).emit('booking:rejected', rejectedPayload);
+  io?.to(`booking:${booking._id}`).emit('booking:rejected', rejectedPayload);
 
   res.json({ success: true, data: booking });
 });
@@ -231,30 +243,70 @@ export const startJob = catchAsync(async (req, res) => {
   if (booking.status !== 'upcoming') throw new AppError('Booking not ready to start', 400);
 
   const { lat, lng } = req.body;
-  booking.status = 'in_progress';
+  booking.status = 'on_the_way';
   if (lat != null && lng != null) {
     booking.providerLocation = { lat, lng, updatedAt: new Date() };
   }
-  pushTimeline(booking, 'in_progress', 'Provider started and is on the way');
+  pushTimeline(booking, 'on_the_way', 'Provider is on the way to your location');
   await booking.save();
 
   const io = req.app.get('io');
-  io?.to(`user:${booking.customer}`).emit('booking:started', { bookingId: booking._id });
+  const startedPayload = { bookingId: booking._id, status: 'on_the_way' };
+  io?.to(`user:${booking.customer}`).emit('booking:started', startedPayload);
+  io?.to(`booking:${booking._id}`).emit('booking:started', startedPayload);
 
   res.json({ success: true, data: booking });
 });
 
+export const markArrived = catchAsync(async (req, res) => {
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider not found', 404);
+  const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id, status: 'on_the_way' });
+  if (!booking) throw new AppError('Booking not found or provider is not en route', 404);
+  booking.status = 'arrived';
+  booking.etaMinutes = 0;
+  pushTimeline(booking, 'arrived', 'Provider has arrived at the service location');
+  await booking.save();
+  const io = req.app.get('io');
+  const payload = { bookingId: booking._id, status: 'arrived' };
+  io?.to(`user:${booking.customer}`).emit('booking:arrived', payload);
+  io?.to(`booking:${booking._id}`).emit('booking:arrived', payload);
+  res.json({ success: true, data: booking });
+});
+
+export const startWork = catchAsync(async (req, res) => {
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider not found', 404);
+  const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id, status: 'arrived' });
+  if (!booking) throw new AppError('Provider must mark arrival before starting work', 400);
+  booking.status = 'in_progress';
+  pushTimeline(booking, 'in_progress', 'Service work started');
+  await booking.save();
+  const io = req.app.get('io');
+  const payload = { bookingId: booking._id, status: 'in_progress' };
+  io?.to(`user:${booking.customer}`).emit('booking:work_started', payload);
+  io?.to(`booking:${booking._id}`).emit('booking:work_started', payload);
+  res.json({ success: true, data: booking });
+});
+
 export const updateJobLocation = catchAsync(async (req, res) => {
-  const { lat, lng } = req.body;
-  if (lat == null || lng == null) throw new AppError('lat and lng are required', 400);
+  const lat = Number(req.body.lat);
+  const lng = Number(req.body.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) throw new AppError('Valid GPS latitude and longitude are required.', 400);
 
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider not found', 404);
 
-  const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id, status: 'in_progress' });
+  const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id, status: { $in: ['on_the_way', 'arrived', 'in_progress'] } });
   if (!booking) throw new AppError('Active booking not found', 404);
 
+  const customerLat = Number(booking.address?.lat);
+  const customerLng = Number(booking.address?.lng);
+  const remainingKm = Number.isFinite(customerLat) && Number.isFinite(customerLng)
+    ? distanceKm({ lat, lng }, { lat: customerLat, lng: customerLng }) : null;
   booking.providerLocation = { lat, lng, updatedAt: new Date() };
+  if (booking.status === 'arrived' || booking.status === 'in_progress') booking.etaMinutes = 0;
+  else if (remainingKm != null) booking.etaMinutes = Math.max(1, Math.ceil((remainingKm / 25) * 60));
   await provider.updateOne({
     currentLocation: { type: 'Point', coordinates: [lng, lat] },
     locationUpdatedAt: new Date(),
@@ -262,14 +314,34 @@ export const updateJobLocation = catchAsync(async (req, res) => {
   await booking.save();
 
   const io = req.app.get('io');
-  io?.to(`user:${booking.customer}`).emit('booking:location', {
-    bookingId: booking._id,
-    lat,
-    lng,
-    updatedAt: booking.providerLocation.updatedAt,
-  });
+  const locationPayload = { bookingId: booking._id, lat, lng, etaMinutes: booking.etaMinutes, updatedAt: booking.providerLocation.updatedAt };
+  io?.to(`user:${booking.customer}`).emit('booking:location', locationPayload);
+  io?.to(`booking:${booking._id}`).emit('booking:location', locationPayload);
 
   res.json({ success: true, data: booking.providerLocation });
+});
+
+export const uploadWorkPhoto = catchAsync(async (req, res) => {
+  if (!req.file) throw new AppError('Choose a JPG, PNG or WEBP photo (max 8 MB).', 400);
+  if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+    throw new AppError('Work photo uploads are temporarily unavailable. Cloudinary is not configured.', 503);
+  }
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider not found', 404);
+  const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id, status: 'in_progress' });
+  if (!booking) throw new AppError('Only the assigned provider can upload proof during active work.', 404);
+  if ((booking.workPhotos || []).length >= 10) throw new AppError('Maximum 10 work photos allowed.', 400);
+
+  const uploaded = await new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { folder: 'servdeal/work-proof', resource_type: 'image', transformation: [{ width: 1600, height: 1600, crop: 'limit' }] },
+      (error, result) => error ? reject(error) : resolve(result)
+    );
+    stream.end(req.file.buffer);
+  });
+  booking.workPhotos.push(uploaded.secure_url);
+  await booking.save();
+  res.status(201).json({ success: true, data: { url: uploaded.secure_url, workPhotos: booking.workPhotos } });
 });
 
 export const completeJob = catchAsync(async (req, res) => {
@@ -280,6 +352,9 @@ export const completeJob = catchAsync(async (req, res) => {
   if (!booking) throw new AppError('Booking not found', 404);
   if (booking.status !== 'in_progress') throw new AppError('Job not in progress', 400);
 
+  const workPhotos = (booking.workPhotos || []).filter((url) => typeof url === 'string' && /^https:\/\//i.test(url)).slice(0, 10);
+  if (!workPhotos.length) throw new AppError('Upload at least one work completion photo before completing the job.', 400);
+  if (req.body.providerNotes) booking.providerNotes = String(req.body.providerNotes).slice(0, 1000);
   booking.status = 'completed';
   booking.finalAmount = booking.estimatedAmount;
   pushTimeline(booking, 'completed', 'Service completed successfully');
@@ -290,6 +365,7 @@ export const completeJob = catchAsync(async (req, res) => {
 
   const io = req.app.get('io');
   io?.to(`user:${booking.customer}`).emit('booking:completed', { bookingId: booking._id });
+  io?.to(`booking:${booking._id}`).emit('booking:completed', { bookingId: booking._id });
 
   res.json({ success: true, data: booking });
 });

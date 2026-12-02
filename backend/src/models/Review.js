@@ -24,4 +24,6 @@ const reviewSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+reviewSchema.index({ booking: 1 }, { unique: true });
+
 export default mongoose.model('Review', reviewSchema);

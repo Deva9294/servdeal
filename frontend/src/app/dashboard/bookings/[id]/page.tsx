@@ -1,26 +1,36 @@
 'use client';
 
 import { useParams } from 'next/navigation';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import dynamic from 'next/dynamic';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { TrackingMap } from '@/components/maps/TrackingMap';
+const TrackingMap = dynamic(() => import('@/components/maps/TrackingMap').then((mod) => mod.TrackingMap), { ssr: false });
 import { formatCurrency } from '@/lib/utils';
 import api from '@/lib/api';
+import { getSocket } from '@/lib/socket';
 import { CheckCircle, Circle } from 'lucide-react';
 
 const timeline = [
   { status: 'pending', label: 'Booking Placed' },
   { status: 'upcoming', label: 'Provider Accepted' },
-  { status: 'in_progress', label: 'Provider En Route' },
+  { status: 'on_the_way', label: 'Provider On The Way' },
+  { status: 'arrived', label: 'Provider Arrived' },
+  { status: 'in_progress', label: 'Work In Progress' },
   { status: 'completed', label: 'Service Completed' },
 ];
 
 export default function BookingDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const queryClient = useQueryClient();
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewSubmitted, setReviewSubmitted] = useState(false);
 
   const { data: booking, isLoading } = useQuery({
     queryKey: ['booking', id],
@@ -37,9 +47,28 @@ export default function BookingDetailPage() {
       const res = await api.get(`/bookings/${id}/tracking`);
       return res.data.data;
     },
-    enabled: Boolean(booking && ['upcoming', 'in_progress'].includes(booking.status)),
+    enabled: Boolean(booking && ['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status)),
     refetchInterval: 5000,
   });
+
+  useEffect(() => {
+    const socket = getSocket();
+    socket.connect();
+    socket.emit('join:booking', id);
+    const refresh = () => {
+      queryClient.invalidateQueries({ queryKey: ['booking', id] });
+      queryClient.invalidateQueries({ queryKey: ['booking-tracking', id] });
+    };
+    socket.on('booking:location', (payload: { bookingId: string; lat: number; lng: number; etaMinutes?: number }) => {
+      if (payload.bookingId !== id) return;
+      queryClient.setQueryData(['booking-tracking', id], (old: Record<string, unknown> | undefined) => ({ ...(old || {}), providerLocation: { lat: payload.lat, lng: payload.lng, updatedAt: new Date().toISOString() }, etaMinutes: payload.etaMinutes }));
+    });
+    ['booking:accepted', 'booking:rejected', 'booking:started', 'booking:arrived', 'booking:work_started', 'booking:completed'].forEach((event) => socket.on(event, refresh));
+    return () => {
+      socket.off('booking:location');
+      ['booking:accepted', 'booking:started', 'booking:arrived', 'booking:work_started', 'booking:completed'].forEach((event) => socket.off(event, refresh));
+    };
+  }, [id, queryClient]);
 
   if (isLoading || !booking) return <div className="p-8 text-center text-slate-500">Loading booking...</div>;
 
@@ -47,9 +76,9 @@ export default function BookingDetailPage() {
   const providerPos = tracking?.providerLocation
     ? [tracking.providerLocation.lat, tracking.providerLocation.lng] as [number, number]
     : undefined;
-  const customerCenter = booking.address?.lat && booking.address?.lng
+  const customerCenter = booking.address?.lat != null && booking.address?.lng != null
     ? [booking.address.lat, booking.address.lng] as [number, number]
-    : [25.5941, 85.1376] as [number, number];
+    : [0, 0] as [number, number];
 
   return (
     <div className="space-y-6">
@@ -58,7 +87,7 @@ export default function BookingDetailPage() {
       <div className="flex flex-wrap items-center gap-4">
         <Badge status={booking.status}>{booking.status}</Badge>
         <span className="text-xl font-bold">{formatCurrency(booking.estimatedAmount || booking.finalAmount)}</span>
-        {['upcoming', 'in_progress'].includes(booking.status) && (
+        {['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && customerCenter[0] !== 0 && (
           <Link href={`/dashboard/bookings/track?id=${booking._id}`}>
             <Button size="sm">Live Track</Button>
           </Link>
@@ -90,9 +119,26 @@ export default function BookingDetailPage() {
         <p className="font-medium">{booking.address?.line1}, {booking.address?.city}</p>
       </Card>
 
-      {['upcoming', 'in_progress'].includes(booking.status) && (
-        <TrackingMap center={customerCenter} providerPosition={providerPos} height="450px" />
+      {['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && booking.address?.lat != null && booking.address?.lng != null && (
+        <TrackingMap center={customerCenter} providerPosition={providerPos} etaMinutes={tracking?.etaMinutes} status={booking.status} height="450px" />
       )}
+      {booking.status === 'completed' && !booking.customerRating && !reviewSubmitted && (
+        <Card className="space-y-3 p-5">
+          <h3 className="font-semibold">Rate your service</h3>
+          <select className="w-full rounded-lg border p-2" value={reviewRating} onChange={(e) => setReviewRating(Number(e.target.value))}>
+            <option value={5}>★★★★★ — Excellent</option><option value={4}>★★★★ — Good</option><option value={3}>★★★ — Average</option><option value={2}>★★ — Poor</option><option value={1}>★ — Very poor</option>
+          </select>
+          <textarea className="w-full rounded-lg border p-3 text-sm" rows={3} placeholder="Share your experience (optional)" value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} />
+          <Button disabled={reviewSubmitting} onClick={async () => {
+            setReviewSubmitting(true);
+            try { await api.post('/reviews', { booking: booking._id, rating: reviewRating, comment: reviewComment }); setReviewSubmitted(true); }
+            catch (error: unknown) { const e = error as { response?: { data?: { message?: string } } }; alert(e.response?.data?.message || 'Could not submit review'); }
+            finally { setReviewSubmitting(false); }
+          }}>{reviewSubmitting ? 'Submitting…' : 'Submit Review'}</Button>
+        </Card>
+      )}
+      {(booking.customerRating || reviewSubmitted) && <p className="text-sm font-medium text-green-700">Thank you for reviewing this service.</p>}
+      {booking.workPhotos?.length > 0 && <Card className="p-5"><h3 className="mb-3 font-semibold">Work Completion Photos</h3><div className="grid grid-cols-2 gap-3">{booking.workPhotos.map((url: string) => <a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt="Completed work" className="h-36 w-full rounded-lg object-cover" /></a>)}</div></Card>}
     </div>
   );
 }

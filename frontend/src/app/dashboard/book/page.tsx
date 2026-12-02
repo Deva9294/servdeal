@@ -28,6 +28,7 @@ type NearbyProvider = {
   rating?: number;
   experienceYears?: number;
   profilePicture?: string;
+  currentLocation?: { coordinates?: [number, number] };
 };
 
 function BookForm() {
@@ -39,7 +40,7 @@ function BookForm() {
   const [date, setDate] = useState('');
   const [time, setTime] = useState('10:00');
   const [address, setAddress] = useState('');
-  const [city, setCity] = useState('Patna');
+  const [city, setCity] = useState('');
   const [loading, setLoading] = useState(false);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [providers, setProviders] = useState<NearbyProvider[]>([]);
@@ -47,7 +48,7 @@ function BookForm() {
 
   const price = service.basePrice;
 
-  const requestCoords = () => {
+  const requestCoords = useCallback(() => {
     if (!navigator.geolocation) {
       toast.error('Location not supported on this device');
       return;
@@ -57,7 +58,7 @@ function BookForm() {
       () => toast.error('Enable live location to find nearby providers within 20 km'),
       { enableHighAccuracy: true, timeout: 10000 }
     );
-  };
+  }, []);
 
   const loadProviders = useCallback(async (lat: number, lng: number) => {
     try {
@@ -75,8 +76,10 @@ function BookForm() {
     if (coords) loadProviders(coords.lat, coords.lng);
   }, [coords, slug, loadProviders]);
 
+  useEffect(() => { requestCoords(); }, [requestCoords]);
+
   const handleBook = async () => {
-    if (!date || !address) {
+    if (!date || !time || !address || !city.trim()) {
       toast.error('Please select date and address');
       return;
     }
@@ -92,6 +95,7 @@ function BookForm() {
     setLoading(true);
     try {
       const scheduledAt = new Date(`${date}T${time}:00`);
+      if (scheduledAt.getTime() <= Date.now()) { toast.error('Choose a future date and time'); return; }
       const { data } = await api.post('/bookings', {
         serviceId: slug,
         providerId: selectedProvider,
@@ -102,8 +106,8 @@ function BookForm() {
         address: {
           line1: address,
           city,
-          state: 'Bihar',
-          pincode: '800001',
+          state: '',
+          pincode: '',
           lat: coords.lat,
           lng: coords.lng,
         },
@@ -132,11 +136,11 @@ function BookForm() {
   };
 
   const mapPoints = coords
-    ? providers.slice(0, 20).map((p, i) => ({
+    ? providers.filter((p) => p.currentLocation?.coordinates?.length === 2).slice(0, 20).map((p) => ({
       id: p._id,
       label: p.shopName || p.fullName || 'Provider',
-      lat: coords!.lat + (i * 0.002),
-      lng: coords!.lng + (i * 0.002),
+      lat: p.currentLocation!.coordinates![1],
+      lng: p.currentLocation!.coordinates![0],
       meta: `${p.distance || '?'} km · ★ ${p.rating || 0}`,
     }))
     : [];
