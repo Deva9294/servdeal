@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -8,6 +9,8 @@ import { formatCurrency } from '@/lib/utils';
 import api from '@/lib/api';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+
+const TrackingMap = dynamic(() => import('@/components/maps/TrackingMap').then((mod) => mod.TrackingMap), { ssr: false });
 
 interface Booking {
   _id: string;
@@ -18,7 +21,8 @@ interface Booking {
   scheduledAt: string;
   estimatedAmount: number;
   paymentStatus?: string;
-  address?: { line1?: string; city?: string };
+  address?: { line1?: string; city?: string; lat?: number; lng?: number };
+  providerLocation?: { lat?: number; lng?: number; updatedAt?: string };
   workPhotos?: string[];
   etaMinutes?: number;
 }
@@ -35,6 +39,7 @@ export default function ProviderBookingsPage() {
       const res = await api.get('/bookings/provider');
       return res.data.data as Booking[];
     },
+    refetchInterval: 5000,
   });
 
   const stopTracking = () => {
@@ -178,6 +183,9 @@ export default function ProviderBookingsPage() {
               <p className="text-xs text-slate-400">{b.address?.line1}, {b.address?.city}</p>
             </div>
             <Badge status={b.status}>{b.status}</Badge>
+            {b.address?.lat != null && b.address?.lng != null && ['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(b.status) && (
+              <div className="w-full"><TrackingMap center={[b.address.lat, b.address.lng]} providerPosition={b.providerLocation?.lat != null && b.providerLocation?.lng != null ? [b.providerLocation.lat, b.providerLocation.lng] : undefined} etaMinutes={b.etaMinutes} status={b.status} height="260px" /></div>
+            )}
             <p className="font-bold">{formatCurrency(b.estimatedAmount)}</p>
             <div className="flex flex-wrap gap-2 items-center">
               {b.status === 'pending' && (
