@@ -280,12 +280,13 @@ export const completeJob = catchAsync(async (req, res) => {
   if (!booking) throw new AppError('Booking not found', 404);
   if (booking.status !== 'in_progress') throw new AppError('Job not in progress', 400);
   if (booking.paymentStatus !== 'paid') throw new AppError('Online travel and labour advance must be paid before completion.', 400);
-  if (booking.paymentMethod === 'cod' && booking.estimatedPartsAmount > 0 && (!booking.partsApproved || !booking.partsCashConfirmedAt)) {
-    throw new AppError('Customer must approve the parts bill and acknowledge COD cash payment before completion.', 400);
+  if (booking.balanceAmount > 0 && !['paid', 'cash_confirmed'].includes(booking.balancePaymentStatus)) {
+    throw new AppError('The final service balance must be settled before completion.', 400);
   }
+  if (!booking.customerCompletionApprovedAt) throw new AppError('Customer completion approval is required.', 400);
 
   booking.status = 'completed';
-  booking.finalAmount = booking.estimatedAmount;
+  booking.finalAmount = Number(booking.advanceAmount || 0) + Number(booking.balanceAmount || 0);
   pushTimeline(booking, 'completed', 'Service completed successfully');
   await booking.save();
 
@@ -314,6 +315,9 @@ export const submitPartsBill = catchAsync(async (req, res) => {
   booking.partsBillNote = String(req.body.note || '').slice(0, 1000);
   booking.partsApproved = false;
   booking.partsApprovedAt = undefined;
+  booking.balanceAmount = amount;
+  booking.balancePaymentStatus = amount > 0 ? 'pending' : 'paid';
+  booking.partsCashConfirmedAt = undefined;
   pushTimeline(booking, 'parts_submitted', 'Provider submitted parts bill; awaiting customer approval');
   await booking.save();
   await Notification.create({ user: booking.customer, title: 'Parts bill needs approval', message: `Provider submitted a ₹${amount} parts bill for booking ${booking.bookingId}.`, type: 'booking' });
@@ -323,7 +327,7 @@ export const submitPartsBill = catchAsync(async (req, res) => {
 export const approvePartsBill = catchAsync(async (req, res) => {
   const booking = await Booking.findOne({ _id: req.params.id, customer: req.user._id });
   if (!booking) throw new AppError('Booking not found', 404);
-  if (booking.paymentMethod !== 'cod') throw new AppError('This approval endpoint is only for COD parts.', 400);
+  if (!['payu', 'cod'].includes(booking.paymentMethod)) throw new AppError('Unsupported payment method.', 400);
   if (booking.status !== 'in_progress' || booking.partsActualAmount == null || !booking.partsBillUrl) throw new AppError('No parts bill is awaiting approval.', 400);
   if (booking.partsApproved) throw new AppError('Parts bill already approved.', 400);
   booking.partsApproved = true;
@@ -339,9 +343,27 @@ export const confirmCodPartsCash = catchAsync(async (req, res) => {
   if (booking.paymentMethod !== 'cod' || booking.status !== 'in_progress') throw new AppError('COD parts confirmation is not available for this booking.', 400);
   if (!booking.partsApproved || booking.partsActualAmount == null) throw new AppError('Approve the provider parts bill first.', 400);
   if (booking.partsCashConfirmedAt) throw new AppError('Cash payment already acknowledged.', 400);
+  if (booking.paymentMethod !== 'cod') throw new AppError('Cash settlement is available only for COD bookings.', 400);
   booking.partsCashConfirmedAt = new Date();
-  pushTimeline(booking, 'parts_cash_confirmed', 'Customer acknowledged cash payment for approved parts');
+  booking.balancePaymentStatus = 'cash_confirmed';
+  pushTimeline(booking, 'parts_cash_confirmed', 'Customer acknowledged cash payment for approved final bill');
   await booking.save();
+  res.json({ success: true, data: booking });
+});
+
+
+export const approveServiceCompletion = catchAsync(async (req, res) => {
+  const booking = await Booking.findOne({ _id: req.params.id, customer: req.user._id });
+  if (!booking) throw new AppError('Booking not found', 404);
+  if (booking.status !== 'in_progress') throw new AppError('Service is not awaiting completion approval.', 400);
+  if (booking.balanceAmount > 0 && !['paid', 'cash_confirmed'].includes(booking.balancePaymentStatus)) {
+    throw new AppError('Please settle the final bill before approving completion.', 400);
+  }
+  booking.customerCompletionApprovedAt = new Date();
+  pushTimeline(booking, 'customer_approved', 'Customer approved completed service');
+  await booking.save();
+  const provider = await Provider.findById(booking.provider);
+  if (provider) await Notification.create({ user: provider.user, title: 'Completion approved', message: `Customer approved booking ${booking.bookingId} completion.`, type: 'booking' });
   res.json({ success: true, data: booking });
 });
 
