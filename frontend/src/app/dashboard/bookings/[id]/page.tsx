@@ -15,7 +15,9 @@ import { CheckCircle, Circle } from 'lucide-react';
 const timeline = [
   { status: 'pending', label: 'Booking Placed' },
   { status: 'upcoming', label: 'Provider Accepted' },
-  { status: 'in_progress', label: 'Provider En Route' },
+  { status: 'on_the_way', label: 'Provider On The Way' },
+  { status: 'arrived', label: 'Provider Arrived' },
+  { status: 'in_progress', label: 'Work In Progress' },
   { status: 'completed', label: 'Service Completed' },
 ];
 
@@ -37,7 +39,7 @@ export default function BookingDetailPage() {
       const res = await api.get(`/bookings/${id}/tracking`);
       return res.data.data;
     },
-    enabled: Boolean(booking && ['upcoming', 'in_progress'].includes(booking.status)),
+    enabled: Boolean(booking && ['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status)),
     refetchInterval: 5000,
   });
 
@@ -47,9 +49,9 @@ export default function BookingDetailPage() {
   const providerPos = tracking?.providerLocation
     ? [tracking.providerLocation.lat, tracking.providerLocation.lng] as [number, number]
     : undefined;
-  const customerCenter = booking.address?.lat && booking.address?.lng
+  const customerCenter = booking.address?.lat != null && booking.address?.lng != null
     ? [booking.address.lat, booking.address.lng] as [number, number]
-    : [25.5941, 85.1376] as [number, number];
+    : [0, 0] as [number, number];
 
   return (
     <div className="space-y-6">
@@ -58,7 +60,7 @@ export default function BookingDetailPage() {
       <div className="flex flex-wrap items-center gap-4">
         <Badge status={booking.status}>{booking.status}</Badge>
         <span className="text-xl font-bold">{formatCurrency(booking.estimatedAmount || booking.finalAmount)}</span>
-        {['upcoming', 'in_progress'].includes(booking.status) && (
+        {['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && customerCenter[0] !== 0 && (
           <Link href={`/dashboard/bookings/track?id=${booking._id}`}>
             <Button size="sm">Live Track</Button>
           </Link>
@@ -91,8 +93,9 @@ export default function BookingDetailPage() {
       </Card>
 
       {['upcoming', 'in_progress'].includes(booking.status) && (
-        <TrackingMap center={customerCenter} providerPosition={providerPos} height="450px" />
+        <TrackingMap center={customerCenter} providerPosition={providerPos} etaMinutes={tracking?.etaMinutes} status={booking.status} height="450px" />
       )}
+      {booking.workPhotos?.length > 0 && <Card className="p-5"><h3 className="mb-3 font-semibold">Work Completion Photos</h3><div className="grid grid-cols-2 gap-3">{booking.workPhotos.map((url: string) => <a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt="Completed work" className="h-36 w-full rounded-lg object-cover" /></a>)}</div></Card>}
     </div>
   );
 }
