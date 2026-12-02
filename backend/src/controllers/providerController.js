@@ -33,6 +33,7 @@ export const registerProvider = catchAsync(async (req, res) => {
     profilePhoto,
     maxServiceRadius = 20,
     travelRatePerKm = 0,
+    labourCharge = 0,
   } = req.body;
 
   // Validation
@@ -49,6 +50,11 @@ export const registerProvider = catchAsync(async (req, res) => {
   const travelRate = Number(travelRatePerKm);
   if (!Number.isFinite(travelRate) || travelRate < 0 || travelRate > 1000) {
     throw new AppError('Travel rate must be between ₹0 and ₹1000 per km.', 400);
+  }
+
+  const labourRate = Number(labourCharge);
+  if (!Number.isFinite(labourRate) || labourRate < 0 || labourRate > 100000) {
+    throw new AppError('Labour charge must be between ₹0 and ₹100000.', 400);
   }
 
   // Build KYC documents array
@@ -83,6 +89,7 @@ export const registerProvider = catchAsync(async (req, res) => {
     rejectionReason: '',
     serviceRadiusKm: Math.min(20, Math.max(1, Number(maxServiceRadius) || 20)),
     travelRatePerKm: travelRate,
+    labourCharge: labourRate,
     shopAddress: {
       line1: shopAddress || '',
       city: city || '',
