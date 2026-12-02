@@ -18,6 +18,8 @@ interface Booking {
   scheduledAt: string;
   estimatedAmount: number;
   paymentStatus?: string;
+  balanceAmount?: number;
+  customerCompletionApprovedAt?: string;
   address?: { line1?: string; city?: string };
 }
 
@@ -25,6 +27,7 @@ export default function ProviderBookingsPage() {
   const qc = useQueryClient();
   const locationWatchRef = useRef<number | null>(null);
   const [activeTrackingId, setActiveTrackingId] = useState<string | null>(null);
+  const [billDraft, setBillDraft] = useState<{ bookingId: string; amount: string; billUrl: string; note: string } | null>(null);
 
   const { data: bookings, isLoading } = useQuery({
     queryKey: ['provider-bookings'],
@@ -110,6 +113,12 @@ export default function ProviderBookingsPage() {
     },
   });
 
+  const billMutation = useMutation({
+    mutationFn: (draft: { bookingId: string; amount: string; billUrl: string; note: string }) => api.post(`/bookings/${draft.bookingId}/parts-bill`, { amount: Number(draft.amount), billUrl: draft.billUrl, note: draft.note }),
+    onSuccess: () => { toast.success('Final bill sent to customer for approval'); setBillDraft(null); qc.invalidateQueries({ queryKey: ['provider-bookings'] }); },
+    onError: (err: unknown) => { const e = err as { response?: { data?: { message?: string } } }; toast.error(e?.response?.data?.message || 'Could not submit bill'); },
+  });
+
   const completeMutation = useMutation({
     mutationFn: (id: string) => api.post(`/bookings/${id}/complete`),
     onSuccess: (_res, id) => {
@@ -160,8 +169,9 @@ export default function ProviderBookingsPage() {
               {b.status === 'in_progress' && (
                 <>
                   <span className="text-xs text-green-600">Live location sharing</span>
-                  <Button size="sm" onClick={() => completeMutation.mutate(b._id)} disabled={completeMutation.isPending}>
-                    Mark Complete
+                  <Button size="sm" variant="outline" onClick={() => setBillDraft({ bookingId: b._id, amount: String(b.balanceAmount || ''), billUrl: '', note: '' })}>Submit final bill</Button>
+                  <Button size="sm" onClick={() => completeMutation.mutate(b._id)} disabled={completeMutation.isPending || !b.customerCompletionApprovedAt}>
+                    {b.customerCompletionApprovedAt ? 'Mark Complete' : 'Await customer approval'}
                   </Button>
                 </>
               )}
@@ -169,6 +179,14 @@ export default function ProviderBookingsPage() {
           </Card>
         ))}
       </div>
+      {billDraft && <Card className="space-y-3 border-brand-orange/30 p-5">
+        <h2 className="font-semibold text-brand-navy">Final service bill</h2>
+        <p className="text-xs text-slate-500">Enter the actual parts and additional work amount. Customer review and approval is required.</p>
+        <input className="w-full rounded-xl border p-3 text-sm" type="number" min="0" step="0.01" placeholder="Actual parts / extra work amount (₹)" value={billDraft.amount} onChange={e => setBillDraft({ ...billDraft, amount: e.target.value })} />
+        <input className="w-full rounded-xl border p-3 text-sm" type="url" placeholder="HTTPS bill/photo URL" value={billDraft.billUrl} onChange={e => setBillDraft({ ...billDraft, billUrl: e.target.value })} />
+        <textarea className="w-full rounded-xl border p-3 text-sm" rows={3} placeholder="Work done, parts replaced and notes" value={billDraft.note} onChange={e => setBillDraft({ ...billDraft, note: e.target.value })} />
+        <div className="flex gap-2"><Button onClick={() => billMutation.mutate(billDraft)} disabled={billMutation.isPending || !billDraft.amount || !billDraft.billUrl}>Send bill to customer</Button><Button variant="outline" onClick={() => setBillDraft(null)}>Cancel</Button></div>
+      </Card>}
     </div>
   );
 }
