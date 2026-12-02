@@ -166,7 +166,8 @@ export const getProviderBookings = catchAsync(async (req, res) => {
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider profile not found', 404);
 
-  const filter = { provider: provider._id };
+  // Unpaid booking drafts must never be visible to providers.
+  const filter = { provider: provider._id, $or: [{ paymentStatus: 'paid' }, { paymentMethod: 'cod', paymentStatus: 'pending' }] };
   if (req.query.status) filter.status = req.query.status;
 
   const bookings = await Booking.find(filter)
