@@ -29,7 +29,7 @@ const bookingSchema = new mongoose.Schema(
     // Status flow: pending -> upcoming -> in_progress -> completed -> paid
     status: {
       type: String,
-      enum: ['pending', 'upcoming', 'in_progress', 'completed', 'paid', 'cancelled'],
+      enum: ['pending', 'upcoming', 'on_the_way', 'arrived', 'in_progress', 'completed', 'paid', 'cancelled'],
       default: 'pending',
     },
 
@@ -48,6 +48,7 @@ const bookingSchema = new mongoose.Schema(
     pricingBreakdown: { type: mongoose.Schema.Types.Mixed, default: {} },
     finalAmount: { type: Number },
     providerNotes: { type: String, maxlength: 1000 },
+    workPhotos: [{ type: String, trim: true }],
 
     // Payment (post-service via PayU)
     paymentMethod: {
