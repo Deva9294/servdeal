@@ -136,11 +136,11 @@ function BookForm() {
   };
 
   const mapPoints = coords
-    ? providers.slice(0, 20).map((p, i) => ({
+    ? providers.filter((p) => p.currentLocation?.coordinates?.length === 2).slice(0, 20).map((p) => ({
       id: p._id,
       label: p.shopName || p.fullName || 'Provider',
-      lat: coords!.lat + (i * 0.002),
-      lng: coords!.lng + (i * 0.002),
+      lat: p.currentLocation!.coordinates![1],
+      lng: p.currentLocation!.coordinates![0],
       meta: `${p.distance || '?'} km · ★ ${p.rating || 0}`,
     }))
     : [];
