@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/Badge';
 import { formatCurrency } from '@/lib/utils';
 import api from '@/lib/api';
 import { Skeleton } from '@/components/ui/Skeleton';
+import Link from 'next/link';
 
 export default function AdminBookingsPage() {
   const { data: bookings, isLoading } = useQuery({
@@ -27,7 +28,7 @@ export default function AdminBookingsPage() {
           <tbody>
             {(bookings || []).map((b: { bookingId: string; service: { name: string }; customer: { name: string }; status: string; amount: number; address?: { lat?: number; lng?: number; line1?: string; city?: string }; providerLocation?: { lat?: number; lng?: number }; etaMinutes?: number; workPhotos?: string[]; paymentStatus?: string }, i: number) => (
               <tr key={i} className="border-b">
-                <td className="p-3">#{b.bookingId}</td>
+                <td className="p-3"><Link className="text-brand-orange underline" href={`/admin/bookings/${b._id}`}>#{b.bookingId}</Link></td>
                 <td>{b.service?.name}</td>
                 <td>{b.customer?.name}</td>
                 <td><Badge status={b.status}>{b.status}</Badge></td>
