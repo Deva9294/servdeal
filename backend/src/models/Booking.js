@@ -52,6 +52,10 @@ const bookingSchema = new mongoose.Schema(
     partsApproved: { type: Boolean, default: false },
     partsApprovedAt: Date,
     partsCashConfirmedAt: Date,
+    balanceAmount: { type: Number, default: 0, min: 0 },
+    balancePaymentStatus: { type: String, enum: ['not_due', 'pending', 'paid', 'cash_confirmed'], default: 'not_due' },
+    balancePaymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment' },
+    customerCompletionApprovedAt: Date,
     finalAmount: { type: Number },
     providerNotes: { type: String, maxlength: 1000 },
 
