@@ -75,7 +75,7 @@ export const registerProvider = catchAsync(async (req, res) => {
     locationUpdatedAt: new Date(),
     verificationStatus: 'pending_verification',
     rejectionReason: '',
-    serviceRadiusKm: maxServiceRadius,
+    serviceRadiusKm: Math.min(20, Math.max(1, Number(maxServiceRadius) || 20)),
     shopAddress: {
       line1: shopAddress || '',
       city: city || '',
@@ -151,16 +151,24 @@ export const toggleOnline = catchAsync(async (req, res) => {
 });
 
 export const getNearbyProviders = catchAsync(async (req, res) => {
-  const { lat, lng, category, maxRadius } = req.query;
-  if (!lat || !lng || isNaN(Number(lat)) || isNaN(Number(lng))) {
-    throw new AppError('Customer location (lat, lng) is required.', 400);
+  const { lat, lng, category } = req.query;
+  const latitude = Number(lat);
+  const longitude = Number(lng);
+  if (lat == null || lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    throw new AppError('A valid customer location (lat, lng) is required.', 400);
   }
 
-  const customerCoords = [Number(lng), Number(lat)];
-  // Use provided maxRadius or default to 20km
-  const maxDistanceMeters = (maxRadius ? Number(maxRadius) : 20) * 1000;
+  const customerCoords = [longitude, latitude];
+  // Platform hard cap: clients cannot expand the matching radius beyond 20 km.
+  const maxDistanceMeters = 20_000;
+  const freshLocationSince = new Date(Date.now() - 10 * 60 * 1000);
 
-  const matchStage = { verificationStatus: 'verified', isOnline: true };
+  const matchStage = {
+    verificationStatus: 'verified',
+    isOnline: true,
+    locationUpdatedAt: { $gte: freshLocationSince },
+    serviceRadiusKm: { $gt: 0, $lte: 20 },
+  };
   if (category) {
     matchStage.categories = { $in: [category] };
   }
@@ -175,6 +183,8 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
         query: matchStage,
       },
     },
+    // Also honour a provider's smaller configured radius, never exceeding the platform's 20 km cap.
+    { $match: { $expr: { $lte: ['$distance', { $multiply: ['$serviceRadiusKm', 1000] }] } } },
     { $sort: { distance: 1 } },
     { $limit: 50 },
     {
