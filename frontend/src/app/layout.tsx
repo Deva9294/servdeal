@@ -15,6 +15,9 @@ export const metadata: Metadata = {
   description:
     'Book trusted home service professionals — AC repair, electrician, plumbing, cleaning and more. Fixing Problems, Delivering Trust.',
   keywords: ['home services', 'AC repair', 'electrician', 'plumber', 'ServDeal', 'Patna'],
+  verification: {
+    google: 'pk5_eaVyybHjzd-Z80vsqn1W_KQkGD0h5igmLeioSV0',
+  },
   openGraph: {
     type: 'website',
     locale: 'en_IN',
