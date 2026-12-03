@@ -2,8 +2,11 @@ import mongoose from 'mongoose';
 
 const documentSchema = new mongoose.Schema({
   type: { type: String, enum: ['aadhaar', 'pan', 'driving_license', 'certificate', 'skill_proof', 'udyam', 'shop_license'] },
-  url: { type: String, required: true },
+  url: { type: String, default: '' },
   publicId: { type: String },
+  resourceType: { type: String, enum: ['image', 'video', 'raw'] },
+  format: { type: String },
+  deliveryType: { type: String, enum: ['upload', 'private', 'authenticated'], default: 'upload' },
   verified: { type: Boolean, default: false },
   uploadedAt: { type: Date, default: Date.now },
 });
