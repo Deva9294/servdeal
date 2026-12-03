@@ -179,6 +179,10 @@ export const updateProvider = catchAsync(async (req, res) => {
 
 export const toggleOnline = catchAsync(async (req, res) => {
   const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider profile not found', 404);
+  if (provider.verificationStatus !== 'verified') {
+    throw new AppError('Your provider profile must be verified before going online.', 403);
+  }
   provider.isOnline = !provider.isOnline;
   await provider.save();
   res.json({ success: true, data: { isOnline: provider.isOnline } });
@@ -258,13 +262,15 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
 // Update live GPS location (no manual address input)
 export const updateLocation = catchAsync(async (req, res) => {
   const { lat, lng } = req.body;
-  if (lat == null || lng == null) {
-    throw new AppError('lat and lng are required.', 400);
+  const latitude = Number(lat);
+  const longitude = Number(lng);
+  if (lat == null || lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    throw new AppError('Valid latitude and longitude are required.', 400);
   }
   const provider = await Provider.findOneAndUpdate(
     { user: req.user._id },
     {
-      currentLocation: { type: 'Point', coordinates: [lng, lat] },
+      currentLocation: { type: 'Point', coordinates: [longitude, latitude] },
       locationUpdatedAt: new Date(),
     },
     { new: true }
