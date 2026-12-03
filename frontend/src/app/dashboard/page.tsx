@@ -143,7 +143,7 @@ export default function CustomerDashboard() {
     return true;
   });
 
-  const lastCompleted = (bookings || []).find((b: { status: string }) => ['completed', 'paid'].includes(b.status));
+  const lastCompleted = (bookings || []).find((b: { status: string }) => b.status === 'completed');
   const matchingServices = serviceSearch.trim().length >= 2
     ? SERVICES.filter((service) => service.name.toLowerCase().includes(serviceSearch.trim().toLowerCase()) || service.description.toLowerCase().includes(serviceSearch.trim().toLowerCase())).slice(0, 6)
     : [];
