@@ -54,11 +54,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       : item
   );
 
+  // Client-side role routing improves navigation; backend restrictTo checks remain authoritative.
   useEffect(() => {
     if (!isInitializing && !isLoggedIn) router.replace('/login?redirect=/admin');
-  }, [isLoggedIn, isInitializing, router]);
+    else if (!isInitializing && isLoggedIn && !['admin', 'superadmin'].includes(user?.role || '')) {
+      router.replace(user?.role === 'provider' ? '/provider' : '/dashboard');
+    }
+  }, [isLoggedIn, isInitializing, router, user?.role]);
 
-  if (isInitializing || !isLoggedIn) return null;
+  if (isInitializing || !isLoggedIn || !['admin', 'superadmin'].includes(user?.role || '')) return null;
 
   const firstLetter = user?.name?.charAt(0).toUpperCase() || 'A';
   const displayName = user?.name || 'Admin';
