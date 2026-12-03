@@ -10,18 +10,19 @@ export function NearbyMap({
   zoom = 12,
 }: {
   points: MapPoint[];
-  center: [number, number];
+  center?: [number, number];
   zoom?: number;
 }) {
+  const mapCenter: [number, number] = center ?? (points.length ? [points[0].lat, points[0].lng] : [25.5941, 85.1376]);
   return (
     <div className="h-72 overflow-hidden rounded-xl border border-slate-200">
-      <MapContainer center={center} zoom={zoom} scrollWheelZoom className="h-full w-full">
+      <MapContainer center={mapCenter} zoom={zoom} scrollWheelZoom className="h-full w-full">
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <Circle center={center} radius={20000} pathOptions={{ color: '#2563eb', fillOpacity: 0.035, weight: 1 }} />
-        <CircleMarker center={center} radius={9} pathOptions={{ color: '#2563eb', fillColor: '#2563eb', fillOpacity: 1 }}>
+        <Circle center={mapCenter} radius={20000} pathOptions={{ color: '#2563eb', fillOpacity: 0.035, weight: 1 }} />
+        <CircleMarker center={mapCenter} radius={9} pathOptions={{ color: '#2563eb', fillColor: '#2563eb', fillOpacity: 1 }}>
           <Popup>Your service location</Popup>
         </CircleMarker>
         {points.map((point) => (

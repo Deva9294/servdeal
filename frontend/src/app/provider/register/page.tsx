@@ -69,7 +69,7 @@ export default function ProviderRegisterPage() {
 
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
 
-  const update = (key: string, val: string | number | boolean | object) => {
+  const update = (key: string, val: string | number | boolean | object | null) => {
     setForm((f) => ({ ...f, [key]: val }));
   };
 
