@@ -24,6 +24,7 @@ export default function ProviderRegisterPage() {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [registrationToken, setRegistrationToken] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
 
   const [form, setForm] = useState({
@@ -132,11 +133,16 @@ export default function ProviderRegisterPage() {
       if (!/^\d{10}$/.test(form.phone)) throw new Error('Enter a valid 10-digit mobile number');
       if (!/^\d{6}$/.test(form.pincode)) throw new Error('Enter a valid 6-digit PIN code');
 
-      const registerRes = await api.post('/auth/register', {
-        name: form.name, phone: form.phone, email: form.email, password: form.password, role: 'provider',
-      });
-      const token = registerRes.data.token;
-      localStorage.setItem('token', token);
+      let token = registrationToken;
+      if (!token) {
+        const registerRes = await api.post('/auth/register', {
+          name: form.name, phone: form.phone, email: form.email, password: form.password, role: 'provider',
+        });
+        token = registerRes.data.token;
+        if (!token) throw new Error('Registration succeeded but no login token was returned. Please sign in to continue.');
+        setRegistrationToken(token);
+        localStorage.setItem('token', token);
+      }
       const authHeaders = { headers: { Authorization: `Bearer ${token}` } };
 
       const skills = form.selectedServices.map((slug) => ({
