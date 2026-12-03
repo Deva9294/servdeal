@@ -83,12 +83,7 @@ export default function AdminDashboard() {
           <Card key={s.label} className="p-5">
             <div className="flex justify-between">
               <div className={`rounded-xl p-2 ${s.color}`}><s.icon className="h-5 w-5" /></div>
-              {s.trend !== null && (
-                <span className={`flex items-center gap-1 text-xs ${s.up ? 'text-green-600' : 'text-red-600'}`}>
-                  {s.up ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                  {s.trend}
-                </span>
-              )}
+
             </div>
             <p className="mt-3 text-2xl font-bold">{s.value}</p>
             <p className="text-sm text-slate-500">{s.label}</p>
