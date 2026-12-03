@@ -2,6 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import * as ctrl from '../controllers/adminController.js';
 import * as booking from '../controllers/bookingController.js';
+import * as wallet from '../controllers/walletController.js';
 import { protect, restrictTo } from '../middleware/auth.js';
 
 const router = Router();
@@ -23,5 +24,9 @@ router.get('/providers/pending', ctrl.getPendingVerifications);
 router.patch('/providers/:id/verify', ctrl.verifyProvider);
 router.get('/bookings', booking.getAllBookings);
 router.get('/analytics/retention', ctrl.getCustomerRetentionAnalytics);
+router.get('/wallet/stats', wallet.getWalletStats);
+router.get('/wallet/transactions', wallet.getAllWalletTransactions);
+router.get('/wallet/payment-logs', wallet.getPaymentLogs);
+router.get('/wallet/failed-payments', wallet.getFailedPayments);
 
 export default router;
