@@ -24,6 +24,7 @@ export default function ProviderRegisterPage() {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [registrationToken, setRegistrationToken] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
 
   const [form, setForm] = useState({
@@ -132,25 +133,24 @@ export default function ProviderRegisterPage() {
       if (!/^\d{10}$/.test(form.phone)) throw new Error('Enter a valid 10-digit mobile number');
       if (!/^\d{6}$/.test(form.pincode)) throw new Error('Enter a valid 6-digit PIN code');
 
-      const registerRes = await api.post('/auth/register', {
-        name: form.name, phone: form.phone, email: form.email, password: form.password, role: 'provider',
-      });
-      const token = registerRes.data.token;
-      localStorage.setItem('token', token);
+      // Reuse the account token on retry so a partial upload does not attempt duplicate registration.
+      let token = registrationToken;
+      if (!token) {
+        const registerRes = await api.post('/auth/register', {
+          name: form.name, phone: form.phone, email: form.email, password: form.password, role: 'provider',
+        });
+        token = registerRes.data.token;
+        if (!token) throw new Error('Registration succeeded but no login token was returned. Please sign in to continue.');
+        setRegistrationToken(token);
+        localStorage.setItem('token', token);
+      }
       const authHeaders = { headers: { Authorization: `Bearer ${token}` } };
-
-      let aadhaarUrl = '', panUrl = '', certificateUrl = '', udyamUrl = '', shopLicenseUrl = '', shopPhotoUrl = '', profilePhotoUrl = '';
-      if (form.aadhaarFile) aadhaarUrl = await uploadFile(form.aadhaarFile, 'aadhaar');
-      if (form.panFile) panUrl = await uploadFile(form.panFile, 'pan');
-      if (form.certificateFile) certificateUrl = await uploadFile(form.certificateFile, 'certificate');
-      if (form.udyamFile) udyamUrl = await uploadFile(form.udyamFile, 'udyam');
-      if (form.shopLicenseFile) shopLicenseUrl = await uploadFile(form.shopLicenseFile, 'shop_license');
-      if (form.shopPhoto) shopPhotoUrl = await uploadFile(form.shopPhoto, 'shopPhoto');
-      if (form.profilePhoto) profilePhotoUrl = await uploadFile(form.profilePhoto, 'profilePhoto');
 
       const skills = form.selectedServices.map((slug) => ({
         name: slug, experienceYears: Number(form.experienceYears) || 0, description: form.skills,
       }));
+
+      // Create the profile first: document/image upload endpoints require an existing profile.
       await api.post('/providers/profile', {
         bio: form.skills,
         shopName: form.shopName,
@@ -166,9 +166,22 @@ export default function ProviderRegisterPage() {
           accountHolderName: form.accountHolderName, accountNumber: form.accountNumber,
           ifscCode: form.ifscCode, bankName: form.bankName, upiId: form.upiId,
         },
+        requestVerification: true,
+      }, authHeaders);
+
+      let aadhaarUrl = '', panUrl = '', certificateUrl = '', udyamUrl = '', shopLicenseUrl = '', shopPhotoUrl = '', profilePhotoUrl = '';
+      if (form.aadhaarFile) aadhaarUrl = await uploadFile(form.aadhaarFile, 'aadhaar');
+      if (form.panFile) panUrl = await uploadFile(form.panFile, 'pan');
+      if (form.certificateFile) certificateUrl = await uploadFile(form.certificateFile, 'certificate');
+      if (form.udyamFile) udyamUrl = await uploadFile(form.udyamFile, 'udyam');
+      if (form.shopLicenseFile) shopLicenseUrl = await uploadFile(form.shopLicenseFile, 'shop_license');
+      if (form.shopPhoto) shopPhotoUrl = await uploadFile(form.shopPhoto, 'shopPhoto');
+      if (form.profilePhoto) profilePhotoUrl = await uploadFile(form.profilePhoto, 'profilePhoto');
+
+      // Sync uploaded shop/profile images to the matching provider record.
+      await api.post('/providers/profile', {
         shopPhoto: shopPhotoUrl,
         profilePicture: profilePhotoUrl,
-        requestVerification: true,
       }, authHeaders);
 
       await api.post('/providers/register', {
