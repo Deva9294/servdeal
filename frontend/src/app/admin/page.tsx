@@ -169,12 +169,11 @@ export default function AdminDashboard() {
                 <th className="pb-3 font-medium">Provider</th>
                 <th className="pb-3 font-medium">Bookings</th>
                 <th className="pb-3 font-medium">Rating</th>
-                <th className="pb-3 font-medium">Earnings</th>
                 <th className="pb-3 font-medium">Status</th>
               </tr>
             </thead>
             <tbody>
-              {(stats.topProviders || []).map((p: { user: { name: string }; completedJobs: number; rating: number; totalEarnings: number }, i: number) => (
+              {(stats.topProviders || []).map((p: { user: { name: string }; completedJobs: number; rating: number }, i: number) => (
                 <tr key={i} className="border-b last:border-0">
                   <td className="py-3 text-slate-500">{i + 1}</td>
                   <td className="py-3">
@@ -189,7 +188,6 @@ export default function AdminDashboard() {
                   <td className="py-3 flex items-center gap-1">
                     <span className="text-amber-500">★</span> {p.rating}
                   </td>
-                  <td className="py-3 font-medium">{formatCurrency(p.totalEarnings)}</td>
                   <td className="py-3"><Badge status="active" className="text-xs">Verified</Badge></td>
                 </tr>
               ))}
