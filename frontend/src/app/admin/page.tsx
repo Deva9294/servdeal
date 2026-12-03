@@ -8,8 +8,9 @@ import api from '@/lib/api';
 import {
   AreaChart, Area, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from 'recharts';
-import { Users, Wrench, Calendar, DollarSign, Clock, TrendingUp, TrendingDown, ShieldCheck, Eye, CheckCircle, XCircle, Wallet, AlertTriangle } from 'lucide-react';
+import { Users, Wrench, Calendar, DollarSign, Clock, ShieldCheck, CheckCircle, XCircle, AlertTriangle } from 'lucide-react';
 import { Skeleton } from '@/components/ui/Skeleton';
+import Link from 'next/link';
 
 const COLORS = ['#ff7a00', '#0b1f4d', '#94a3b8', '#22c55e'];
 
@@ -41,34 +42,34 @@ export default function AdminDashboard() {
   }
 
   const statCards = [
-    { label: 'Total Users', value: stats.totalUsers?.toLocaleString('en-IN'), trend: '+18.5%', up: true, icon: Users, color: 'bg-blue-100 text-blue-600' },
-    { label: 'Total Providers', value: stats.totalProviders?.toLocaleString('en-IN'), trend: '+14.3%', up: true, icon: Wrench, color: 'bg-green-100 text-green-600' },
-    { label: 'Total Bookings', value: stats.totalBookings?.toLocaleString('en-IN'), trend: '+20.8%', up: true, icon: Calendar, color: 'bg-purple-100 text-purple-600' },
-    { label: 'Total Earnings', value: formatCurrency(stats.totalEarnings || 0), trend: '+22.5%', up: true, icon: DollarSign, color: 'bg-orange-100 text-orange-600' },
-    { label: 'Pending Bookings', value: stats.pendingBookings, trend: '-8.4%', up: false, icon: Clock, color: 'bg-red-100 text-red-600' },
+    { label: 'Total Users', value: stats.totalUsers?.toLocaleString('en-IN'), trend: null, up: true, icon: Users, color: 'bg-blue-100 text-blue-600' },
+    { label: 'Total Providers', value: stats.totalProviders?.toLocaleString('en-IN'), trend: null, up: true, icon: Wrench, color: 'bg-green-100 text-green-600' },
+    { label: 'Total Bookings', value: stats.totalBookings?.toLocaleString('en-IN'), trend: null, up: true, icon: Calendar, color: 'bg-purple-100 text-purple-600' },
+    { label: 'Total Paid Payments', value: formatCurrency(stats.totalEarnings || 0), trend: null, up: true, icon: DollarSign, color: 'bg-orange-100 text-orange-600' },
+    { label: 'Pending Bookings', value: stats.pendingBookings, trend: null, up: false, icon: Clock, color: 'bg-red-100 text-red-600' },
     { label: 'Pending Verifications', value: stats.pendingVerifications || 0, trend: null, up: null, icon: ShieldCheck, color: 'bg-amber-100 text-amber-600' },
-    { label: 'Wallet Credited', value: formatCurrency(stats.walletStats?.totalCredited || 0), trend: null, up: null, icon: Wallet, color: 'bg-emerald-100 text-emerald-600' },
-    { label: 'Failed Today', value: stats.walletStats?.failedPaymentsToday || 0, trend: null, up: null, icon: AlertTriangle, color: 'bg-red-100 text-red-600' },
+    { label: 'Failed Payments Today', value: stats.failedPaymentsToday || 0, trend: null, up: null, icon: AlertTriangle, color: 'bg-red-100 text-red-600' },
   ];
 
   const userPie = [
-    { name: 'Customers', value: stats.userStats?.customers || 80 },
-    { name: 'Providers', value: stats.userStats?.providers || 13 },
-    { name: 'Blocked', value: stats.userStats?.blocked || 7 },
+    { name: 'Customers', value: stats.userStats?.customers || 0 },
+    { name: 'Providers', value: stats.userStats?.providers || 0 },
+    { name: 'Blocked', value: stats.userStats?.blocked || 0 },
   ];
 
   const bookingPie = [
-    { name: 'Completed', value: stats.bookingStats?.completed || 77 },
-    { name: 'Confirmed', value: stats.bookingStats?.confirmed || 16 },
-    { name: 'Pending', value: stats.bookingStats?.pending || 2 },
-    { name: 'Cancelled', value: stats.bookingStats?.cancelled || 5 },
+    { name: 'Completed', value: stats.bookingStats?.completed || 0 },
+    { name: 'Upcoming', value: stats.bookingStats?.upcoming || 0 },
+    { name: 'In Progress', value: stats.bookingStats?.inProgress || 0 },
+    { name: 'Pending', value: stats.bookingStats?.pending || 0 },
+    { name: 'Cancelled', value: stats.bookingStats?.cancelled || 0 },
   ];
 
   const subStats = [
     { label: 'Completed Bookings', value: stats.bookingStats?.completed?.toLocaleString('en-IN') || '0', icon: CheckCircle, color: 'bg-green-50 text-green-600' },
     { label: 'Cancelled Bookings', value: stats.bookingStats?.cancelled?.toLocaleString('en-IN') || '0', icon: XCircle, color: 'bg-red-50 text-red-600' },
-    { label: 'Total Revenue', value: `₹${((stats.totalEarnings || 0) / 100000).toFixed(2)}L`, icon: DollarSign, color: 'bg-blue-50 text-blue-600' },
-    { label: 'This Month Revenue', value: `₹${((stats.totalEarnings || 0) / 100000 / 12).toFixed(2)}L`, icon: DollarSign, color: 'bg-purple-50 text-purple-600' },
+    { label: 'Total Paid Volume', value: `₹${((stats.totalEarnings || 0) / 100000).toFixed(2)}L`, icon: DollarSign, color: 'bg-blue-50 text-blue-600' },
+    { label: 'This Month Paid', value: formatCurrency(stats.monthlyRevenue || 0), icon: DollarSign, color: 'bg-purple-50 text-purple-600' },
   ];
 
   const getInitials = (name: string) => name?.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2) || 'U';
@@ -82,12 +83,7 @@ export default function AdminDashboard() {
           <Card key={s.label} className="p-5">
             <div className="flex justify-between">
               <div className={`rounded-xl p-2 ${s.color}`}><s.icon className="h-5 w-5" /></div>
-              {s.trend !== null && (
-                <span className={`flex items-center gap-1 text-xs ${s.up ? 'text-green-600' : 'text-red-600'}`}>
-                  {s.up ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                  {s.trend}
-                </span>
-              )}
+
             </div>
             <p className="mt-3 text-2xl font-bold">{s.value}</p>
             <p className="text-sm text-slate-500">{s.label}</p>
@@ -122,11 +118,11 @@ export default function AdminDashboard() {
           <h3 className="font-semibold">Recent Bookings</h3>
           <div className="mt-4 space-y-3">
             {(stats.recentBookings || []).length === 0 && <p className="text-sm text-slate-500">No recent bookings.</p>}
-            {(stats.recentBookings || []).slice(0, 5).map((b: { bookingId: string; service: { name: string }; customer: { name: string; avatar?: string }; status: string; amount: number }) => (
-              <div key={b.bookingId} className="flex items-center justify-between border-b pb-3">
+            {(stats.recentBookings || []).slice(0, 5).map((b: { _id: string; bookingId: string; service?: { name?: string }; customer?: { name?: string; avatar?: string }; status: string; estimatedAmount?: number }) => (
+              <Link href={'/admin/bookings/' + b._id} key={b._id} className="flex items-center justify-between border-b pb-3">
                 <div className="flex items-center gap-3">
                   <div className={`flex h-9 w-9 items-center justify-center rounded-full text-white text-xs font-bold ${avatarColors[b.bookingId?.length % avatarColors.length]}`}>
-                    {getInitials(b.customer?.name)}
+                    {getInitials(b.customer?.name || '')}
                   </div>
                   <div>
                     <p className="font-medium text-sm">{b.customer?.name}</p>
@@ -135,9 +131,9 @@ export default function AdminDashboard() {
                 </div>
                 <div className="text-right">
                   <Badge status={b.status} className="text-xs">{b.status}</Badge>
-                  <p className="text-sm font-bold">{formatCurrency(b.amount)}</p>
+                  <p className="text-sm font-bold">{formatCurrency(b.estimatedAmount || 0)}</p>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </Card>
@@ -175,7 +171,6 @@ export default function AdminDashboard() {
                 <th className="pb-3 font-medium">Rating</th>
                 <th className="pb-3 font-medium">Earnings</th>
                 <th className="pb-3 font-medium">Status</th>
-                <th className="pb-3 font-medium">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -195,12 +190,7 @@ export default function AdminDashboard() {
                     <span className="text-amber-500">★</span> {p.rating}
                   </td>
                   <td className="py-3 font-medium">{formatCurrency(p.totalEarnings)}</td>
-                  <td className="py-3"><Badge status="active" className="text-xs">Active</Badge></td>
-                  <td className="py-3">
-                    <button className="rounded-lg p-1.5 hover:bg-slate-100 text-slate-500">
-                      <Eye className="h-4 w-4" />
-                    </button>
-                  </td>
+                  <td className="py-3"><Badge status="active" className="text-xs">Verified</Badge></td>
                 </tr>
               ))}
             </tbody>

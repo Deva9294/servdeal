@@ -8,22 +8,26 @@ import { AppError } from '../utils/AppError.js';
 export const getDashboardStats = catchAsync(async (req, res) => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
 
-  const [totalUsers, totalProviders, totalBookings, payments, pendingBookings, pendingVerifications] =
+  const [totalUsers, totalProviders, totalBookings, payments, pendingBookings, pendingVerifications, monthlyPayments, failedPaymentsToday, recentBookings] =
     await Promise.all([
-      User.countDocuments({ role: 'customer' }),
+      User.countDocuments({ role: { $in: ['customer', 'provider'] } }),
       User.countDocuments({ role: 'provider' }),
       Booking.countDocuments(),
       Payment.aggregate([{ $match: { status: 'paid' } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
       Booking.countDocuments({ status: 'pending' }),
       Provider.countDocuments({ verificationStatus: 'pending_verification' }),
+      Payment.aggregate([{ $match: { status: 'paid', updatedAt: { $gte: monthStart } } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
+      Payment.countDocuments({ status: 'failed', updatedAt: { $gte: today } }),
+      Booking.find().populate('service', 'name').populate('customer', 'name avatar').sort('-createdAt').limit(5).lean(),
     ]);
 
   const completed = await Booking.countDocuments({ status: { $in: ['completed', 'paid'] } });
   const cancelled = await Booking.countDocuments({ status: 'cancelled' });
 
   const monthlyBookings = await Booking.aggregate([
-    { $match: { createdAt: { $gte: new Date(new Date().setDate(1)) } } },
+    { $match: { createdAt: { $gte: monthStart } } },
     { $group: { _id: { $dayOfMonth: '$createdAt' }, count: { $sum: 1 } } },
     { $sort: { _id: 1 } },
   ]);
@@ -40,6 +44,9 @@ export const getDashboardStats = catchAsync(async (req, res) => {
       totalProviders,
       totalBookings,
       totalEarnings: payments[0]?.total || 0,
+      monthlyRevenue: monthlyPayments[0]?.total || 0,
+      failedPaymentsToday,
+      recentBookings,
       pendingBookings,
       pendingVerifications,
       completed,
