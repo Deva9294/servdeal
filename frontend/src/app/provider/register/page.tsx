@@ -133,6 +133,7 @@ export default function ProviderRegisterPage() {
       if (!/^\d{10}$/.test(form.phone)) throw new Error('Enter a valid 10-digit mobile number');
       if (!/^\d{6}$/.test(form.pincode)) throw new Error('Enter a valid 6-digit PIN code');
 
+      // Reuse the account token on retry so a partial upload does not attempt duplicate registration.
       let token = registrationToken;
       if (!token) {
         const registerRes = await api.post('/auth/register', {
