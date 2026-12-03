@@ -274,7 +274,9 @@ export const verifyProvider = catchAsync(async (req, res) => {
       ? 'verified'
       : status === 'rejected'
         ? 'rejected'
-        : providerDoc.verificationStatus;
+        : status === 'suspended'
+          ? 'suspended'
+          : 'pending_verification';
     providerDoc.shopPhoto = profile.shopPhoto || providerDoc.shopPhoto;
     providerDoc.profilePicture = profile.profilePicture || providerDoc.profilePicture;
     providerDoc.shopLocation = profile.shopLocation?.lat && profile.shopLocation?.lng
@@ -283,7 +285,7 @@ export const verifyProvider = catchAsync(async (req, res) => {
     providerDoc.shopAddress = profile.shopAddress || providerDoc.shopAddress;
     providerDoc.city = profile.address?.city || profile.primaryServiceArea || providerDoc.city || '';
     providerDoc.skills = (profile.skills || []).map((s) => s.name);
-    if (status === 'rejected' || status === 'suspended') providerDoc.isOnline = false;
+    if (status !== 'approved') providerDoc.isOnline = false;
     await providerDoc.save();
   } else if (status === 'approved') {
     // Auto-create Provider document if missing
