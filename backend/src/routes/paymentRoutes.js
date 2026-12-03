@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import * as ctrl from '../controllers/paymentController.js';
+import * as wallet from '../controllers/walletController.js';
 import { protect } from '../middleware/auth.js';
 
 const router = Router();
@@ -17,6 +18,8 @@ router.get('/config', ctrl.getConfig);
 router.post('/payu/callback', protect, ctrl.payuCallback);
 
 router.use(protect);
+router.get('/wallet', wallet.getWallet);
+router.get('/wallet/transactions', wallet.getWalletTransactions);
 router.post('/order', paymentLimiter, ctrl.createOrder);
 router.post('/verify', paymentLimiter, ctrl.verifyPayment);
 
