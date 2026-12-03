@@ -66,16 +66,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Trigger Render staging deployment
+      - name: Trigger Render staging backend deployment
         env:
-          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK }}
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_STAGING_BACKEND_DEPLOY_HOOK }}
         run: |
           if [ -z "$RENDER_DEPLOY_HOOK" ]; then
-            echo "::error::Missing RENDER_STAGING_DEPLOY_HOOK GitHub secret."
+            echo "::error::Missing RENDER_STAGING_BACKEND_DEPLOY_HOOK GitHub secret."
             exit 1
           fi
           curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK"
-          echo "Render accepted the staging deploy request. Confirm completion in the Render dashboard." >> "$GITHUB_STEP_SUMMARY"
+      - name: Trigger Render staging frontend deployment
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_STAGING_FRONTEND_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "::error::Missing RENDER_STAGING_FRONTEND_DEPLOY_HOOK GitHub secret."
+            exit 1
+          fi
+          curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK"
+          echo "Render accepted both staging deploy requests. Confirm completion in the Render dashboard." >> "$GITHUB_STEP_SUMMARY"
 
   deploy-production:
     needs: [lint-and-build, security-scan]
@@ -86,13 +95,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Trigger Render production deployment
+      - name: Trigger Render backend production deployment
         env:
-          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_PROD_DEPLOY_HOOK }}
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_BACKEND_DEPLOY_HOOK }}
         run: |
           if [ -z "$RENDER_DEPLOY_HOOK" ]; then
-            echo "::error::Missing RENDER_PROD_DEPLOY_HOOK GitHub secret."
+            echo "::error::Missing RENDER_BACKEND_DEPLOY_HOOK GitHub secret."
             exit 1
           fi
           curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK"
-          echo "Render accepted the production deploy request. Confirm completion in the Render dashboard." >> "$GITHUB_STEP_SUMMARY"
+      - name: Trigger Render frontend production deployment
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_FRONTEND_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "::error::Missing RENDER_FRONTEND_DEPLOY_HOOK GitHub secret."
+            exit 1
+          fi
+          curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK"
+          echo "Render accepted both production deploy requests. Confirm service health in the Render dashboard." >> "$GITHUB_STEP_SUMMARY"
