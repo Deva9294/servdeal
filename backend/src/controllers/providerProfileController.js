@@ -202,7 +202,7 @@ export const uploadDocument = catchAsync(async (req, res) => {
   if (docType === 'aadhaar') {
     profile.aadhaarDoc = { url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType };
   } else if (docType === 'pan') {
-    profile.panDoc = { url: result.secure_url, publicId: result.public_id, type: docType };
+    profile.panDoc = { url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType };
   } else if (docType === 'udyam') {
     profile.udyamDoc = { url: result.secure_url, publicId: result.public_id, type: docType };
   } else if (docType === 'shop_license') {
