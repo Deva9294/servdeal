@@ -122,7 +122,7 @@ export default function AdminDashboard() {
               <Link href={'/admin/bookings/' + b._id} key={b._id} className="flex items-center justify-between border-b pb-3">
                 <div className="flex items-center gap-3">
                   <div className={`flex h-9 w-9 items-center justify-center rounded-full text-white text-xs font-bold ${avatarColors[b.bookingId?.length % avatarColors.length]}`}>
-                    {getInitials(b.customer?.name)}
+                    {getInitials(b.customer?.name || '')}
                   </div>
                   <div>
                     <p className="font-medium text-sm">{b.customer?.name}</p>
