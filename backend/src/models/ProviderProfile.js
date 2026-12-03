@@ -50,6 +50,7 @@ const providerProfileSchema = new mongoose.Schema({
   aadhaarDoc: documentSchema,
   panNumber: { type: String, trim: true, uppercase: true, sparse: true },
   panDoc: documentSchema,
+  drivingLicenseDoc: documentSchema,
 
   // Personal Details
   dateOfBirth: Date,
