@@ -9,8 +9,6 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Bell as BellIcon } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import api from '@/lib/api';
-import toast from 'react-hot-toast';
 
 const navItems = [
   { href: '/provider', label: 'Dashboard', icon: LayoutDashboard },
@@ -23,28 +21,10 @@ const navItems = [
 export default function ProviderLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { user, logout, isLoggedIn, isInitializing } = useAuth();
-  const [isOnline, setIsOnline] = useState(false);
 
   useEffect(() => {
     if (!isInitializing && !isLoggedIn) router.replace('/login?redirect=/provider');
   }, [isLoggedIn, isInitializing, router]);
-
-  useEffect(() => {
-    if (!isLoggedIn) return;
-    api.get('/providers/me')
-      .then(({ data }) => setIsOnline(Boolean(data.data?.isOnline)))
-      .catch(() => undefined);
-  }, [isLoggedIn]);
-
-  const toggleOnline = async () => {
-    try {
-      const { data } = await api.patch('/providers/online');
-      setIsOnline(Boolean(data.data?.isOnline));
-      toast.success(data.data?.isOnline ? 'You are now online' : 'You are offline');
-    } catch {
-      toast.error('Could not update availability');
-    }
-  };
 
   if (isInitializing || !isLoggedIn) return null;
 
@@ -60,7 +40,6 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
           name: displayName,
           role: 'Service Provider',
           avatar: user?.avatar,
-          isOnline,
         }}
       />
       <div className="flex flex-1 flex-col">
@@ -73,9 +52,6 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
             <button className="relative rounded-lg p-2 hover:bg-slate-100">
               <BellIcon className="h-5 w-5" />
             </button>
-            <Button variant={isOnline ? 'secondary' : 'outline'} size="sm" onClick={toggleOnline}>
-              {isOnline ? 'Go Offline' : 'Go Online'}
-            </Button>
             <button onClick={logout} className="rounded-lg p-2 hover:bg-slate-100" title="Logout">
               <LogOut className="h-5 w-5 text-slate-600" />
             </button>
