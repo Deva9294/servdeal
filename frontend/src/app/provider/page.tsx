@@ -83,7 +83,7 @@ export default function ProviderDashboard() {
 
   const totalBookings = bookings?.length || 0;
   const completed = bookings?.filter((b: { status: string }) => b.status === 'completed').length || 0;
-  const pending = bookings?.filter((b: { status: string }) => b.status === 'pending' || b.status === 'confirmed').length || 0;
+  const pending = bookings?.filter((b: { status: string }) => b.status === 'pending' || b.status === 'upcoming').length || 0;
   const totalEarnings = wallet?.totalEarnings || 0;
   const walletBalance = wallet?.balance || 0;
   const upcomingBookings = (bookings || []).filter((b: { status: string }) => b.status === 'confirmed' || b.status === 'pending');
