@@ -63,8 +63,9 @@ export default function ProviderDashboard() {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        api.patch('/users/me', {
-          location: { lat: pos.coords.latitude, lng: pos.coords.longitude },
+        api.patch('/providers/location', {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
         }).then(() => {
           toast.success('Live location updated');
           qc.invalidateQueries({ queryKey: ['provider-profile'] });
