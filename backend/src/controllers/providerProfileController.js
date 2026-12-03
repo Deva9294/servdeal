@@ -6,8 +6,35 @@ import Notification from '../models/Notification.js';
 import { AppError } from '../utils/AppError.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { uploadToCloudinary } from '../utils/cloudinaryUpload.js';
+import { cloudinary } from '../config/cloudinary.js';
 
 // Create or update provider profile
+const signKycDocument = (document) => {
+  if (!document) return document;
+  const value = document.toObject ? document.toObject() : { ...document };
+  value.isPrivate = value.deliveryType === 'authenticated';
+  if (value.isPrivate && value.publicId && value.resourceType && value.format) {
+    value.url = cloudinary.utils.private_download_url(value.publicId, value.format, {
+      resource_type: value.resourceType,
+      type: 'authenticated',
+      expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
+    });
+  }
+  return value;
+};
+
+const profileWithSignedDocuments = (profile) => {
+  const value = profile.toObject ? profile.toObject() : { ...profile };
+  for (const field of ['aadhaarDoc', 'panDoc', 'udyamDoc', 'shopLicenseDoc']) {
+    value[field] = signKycDocument(value[field]);
+  }
+  value.skills = (value.skills || []).map((skill) => ({
+    ...skill,
+    certificates: (skill.certificates || []).map(signKycDocument),
+  }));
+  return value;
+};
+
 export const upsertProfile = catchAsync(async (req, res) => {
   const userId = req.user._id;
   let profile = await ProviderProfile.findOne({ user: userId });
@@ -98,7 +125,7 @@ export const upsertProfile = catchAsync(async (req, res) => {
     await Provider.create(providerData);
   }
 
-  res.json({ success: true, message: requestVerification ? 'Profile submitted for review' : 'Profile saved', profile });
+  res.json({ success: true, message: requestVerification ? 'Profile submitted for review' : 'Profile saved', profile: profileWithSignedDocuments(profile) });
 });
 
 // Get my provider profile
@@ -108,7 +135,7 @@ export const getMyProfile = catchAsync(async (req, res) => {
     .populate('primaryCategory', 'name slug');
 
   if (!profile) throw new AppError('Provider profile not found', 404);
-  res.json({ success: true, profile });
+  res.json({ success: true, profile: profileWithSignedDocuments(profile) });
 });
 
 // Toggle availability
@@ -166,28 +193,29 @@ export const uploadDocument = catchAsync(async (req, res) => {
   const allowedTypes = ['aadhaar', 'pan', 'driving_license', 'certificate', 'skill_proof', 'udyam', 'shop_license'];
   if (!allowedTypes.includes(docType)) throw new AppError('Invalid document type', 400);
 
-  const result = await uploadToCloudinary(req.file.buffer, `providers/${req.user._id}/${docType}`);
+  const result = await uploadToCloudinary(req.file.buffer, `providers/${req.user._id}/${docType}`, { type: 'authenticated' });
 
   const profile = await ProviderProfile.findOne({ user: req.user._id });
   if (!profile) throw new AppError('Provider profile not found', 404);
 
   // Update specific doc field
   if (docType === 'aadhaar') {
-    profile.aadhaarDoc = { url: result.secure_url, publicId: result.public_id, type: docType };
+    profile.aadhaarDoc = { url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType };
   } else if (docType === 'pan') {
-    profile.panDoc = { url: result.secure_url, publicId: result.public_id, type: docType };
+    profile.panDoc = { url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType };
   } else if (docType === 'udyam') {
-    profile.udyamDoc = { url: result.secure_url, publicId: result.public_id, type: docType };
+    profile.udyamDoc = { url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType };
   } else if (docType === 'shop_license') {
-    profile.shopLicenseDoc = { url: result.secure_url, publicId: result.public_id, type: docType };
+    profile.shopLicenseDoc = { url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType };
   } else {
     profile.skills.forEach((skill) => {
-      skill.certificates.push({ url: result.secure_url, publicId: result.public_id, type: docType });
+      skill.certificates.push({ url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType });
     });
   }
 
   await profile.save();
-  res.json({ success: true, message: 'Document uploaded', url: result.secure_url });
+  const signedUrl = cloudinary.utils.private_download_url(result.public_id, result.format, { resource_type: result.resource_type, type: 'authenticated', expires_at: Math.floor(Date.now() / 1000) + 60 * 60 });
+  res.json({ success: true, message: 'Document uploaded', url: signedUrl, isPrivate: true });
 });
 
 // Update bank details
@@ -230,7 +258,7 @@ export const listProviders = catchAsync(async (req, res) => {
 
   const total = await ProviderProfile.countDocuments(filter);
 
-  res.json({ success: true, profiles, pagination: { page: +page, limit: +limit, total, pages: Math.ceil(total / +limit) } });
+  res.json({ success: true, profiles: profiles.map(profileWithSignedDocuments), pagination: { page: +page, limit: +limit, total, pages: Math.ceil(total / +limit) } });
 });
 
 // Get single provider (admin)
@@ -240,7 +268,7 @@ export const getProviderById = catchAsync(async (req, res) => {
     .populate('skills.category', 'name slug')
     .populate('primaryCategory', 'name slug');
   if (!profile) throw new AppError('Provider not found', 404);
-  res.json({ success: true, profile });
+  res.json({ success: true, profile: profileWithSignedDocuments(profile) });
 });
 
 // Verify/reject provider (admin)

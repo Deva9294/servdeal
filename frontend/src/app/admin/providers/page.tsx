@@ -20,10 +20,10 @@ interface ProviderProfile {
   rating: number;
   completedJobs: number;
   skills: Array<{ name: string }>;
-  aadhaarDoc?: { url: string };
-  panDoc?: { url: string };
-  udyamDoc?: { url: string };
-  shopLicenseDoc?: { url: string };
+  aadhaarDoc?: { url: string; isPrivate?: boolean };
+  panDoc?: { url: string; isPrivate?: boolean };
+  udyamDoc?: { url: string; isPrivate?: boolean };
+  shopLicenseDoc?: { url: string; isPrivate?: boolean };
   shopName?: string;
   bankDetails?: { accountHolderName?: string; accountNumber?: string; ifscCode?: string; upiId?: string };
   adminNotes?: string;
@@ -251,16 +251,16 @@ export default function AdminProvidersPage() {
                 <div className="space-y-2 pt-2">
                   <p className="font-medium">Documents:</p>
                   {selected.aadhaarDoc?.url && (
-                    <a href={selected.aadhaarDoc.url} target="_blank" rel="noreferrer" className="block text-brand-orange underline">View Aadhaar</a>
+                    <a href={selected.aadhaarDoc.url} target="_blank" rel="noreferrer" className="block text-brand-orange underline">View Aadhaar {selected.aadhaarDoc.isPrivate ? '(secure link)' : '(legacy public)'}</a>
                   )}
                   {selected.panDoc?.url && (
-                    <a href={selected.panDoc.url} target="_blank" rel="noreferrer" className="block text-brand-orange underline">View PAN</a>
+                    <a href={selected.panDoc.url} target="_blank" rel="noreferrer" className="block text-brand-orange underline">View PAN {selected.panDoc.isPrivate ? '(secure link)' : '(legacy public)'}</a>
                   )}
                   {selected.udyamDoc?.url && (
-                    <a href={selected.udyamDoc.url} target="_blank" rel="noreferrer" className="block text-brand-orange underline">View Udyam Registration</a>
+                    <a href={selected.udyamDoc.url} target="_blank" rel="noreferrer" className="block text-brand-orange underline">View Udyam Registration {selected.udyamDoc.isPrivate ? '(secure link)' : '(legacy public)'}</a>
                   )}
                   {selected.shopLicenseDoc?.url && (
-                    <a href={selected.shopLicenseDoc.url} target="_blank" rel="noreferrer" className="block text-brand-orange underline">View Shop Licence / Gumasta</a>
+                    <a href={selected.shopLicenseDoc.url} target="_blank" rel="noreferrer" className="block text-brand-orange underline">View Shop Licence / Gumasta {selected.shopLicenseDoc.isPrivate ? '(secure link)' : '(legacy public)'}</a>
                   )}
                 </div>
               )}

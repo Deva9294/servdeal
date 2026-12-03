@@ -14,9 +14,11 @@ interface ProviderProfile {
   rating: number;
   reviewCount: number;
   bio?: string;
-  aadhaarDoc?: { url: string };
-  panDoc?: { url: string };
-  skills: Array<{ name: string; certificates?: Array<{ url: string }> }>;
+  panDoc?: { url: string; isPrivate?: boolean };
+  aadhaarDoc?: { url: string; isPrivate?: boolean };
+  udyamDoc?: { url: string; isPrivate?: boolean };
+  shopLicenseDoc?: { url: string; isPrivate?: boolean };
+  skills: Array<{ name: string; certificates?: Array<{ url: string; isPrivate?: boolean }> }>;
 }
 
 export default function ProviderProfilePage() {
@@ -153,12 +155,17 @@ export default function ProviderProfilePage() {
 
   const hasAadhaar = Boolean(profile?.aadhaarDoc?.url);
   const hasPan = Boolean(profile?.panDoc?.url);
+  const hasUdyam = Boolean(profile?.udyamDoc?.url);
+  const hasShopLicense = Boolean(profile?.shopLicenseDoc?.url);
   const hasCert = profile?.skills?.some((s) => s.certificates && s.certificates.length > 0);
+  const certsArePrivate = !profile?.skills?.some((s) => s.certificates?.some((doc) => doc.isPrivate === false));
 
   const docCards = [
-    { key: 'aadhaar', label: 'Aadhaar', has: hasAadhaar },
-    { key: 'pan', label: 'PAN', has: hasPan },
-    { key: 'certificate', label: 'Skill Certificate', has: hasCert },
+    { key: 'aadhaar', label: 'Aadhaar', has: hasAadhaar, isPrivate: profile?.aadhaarDoc?.isPrivate },
+    { key: 'pan', label: 'PAN', has: hasPan, isPrivate: profile?.panDoc?.isPrivate },
+    { key: 'udyam', label: 'Udyam Registration', has: hasUdyam, isPrivate: profile?.udyamDoc?.isPrivate },
+    { key: 'shop_license', label: 'Shop Licence / Gumasta', has: hasShopLicense, isPrivate: profile?.shopLicenseDoc?.isPrivate },
+    { key: 'certificate', label: 'Skill Certificate', has: hasCert, isPrivate: certsArePrivate },
   ];
 
   return (
@@ -250,7 +257,7 @@ export default function ProviderProfilePage() {
                 {d.has ? <CheckCircle className="h-4 w-4 text-green-500" /> : <FileText className="h-4 w-4 text-slate-400" />}
                 {d.label}
               </p>
-              {d.has && <p className="mt-1 text-xs text-green-600">Uploaded</p>}
+              {d.has && <p className={`mt-1 text-xs ${d.isPrivate === false ? 'text-amber-700' : 'text-green-600'}`}>{d.isPrivate === false ? 'Legacy file — re-upload to secure' : 'Uploaded securely'}</p>}
               <input
                 ref={(el) => { fileRefs.current[d.key] = el; }}
                 type="file"
