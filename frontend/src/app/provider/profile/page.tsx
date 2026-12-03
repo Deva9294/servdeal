@@ -162,7 +162,6 @@ export default function ProviderProfilePage() {
   const hasUdyam = Boolean(profile?.udyamDoc?.url);
   const hasShopLicense = Boolean(profile?.shopLicenseDoc?.url);
   const hasCert = profile?.skills?.some((s) => s.certificates && s.certificates.length > 0);
-  const certsArePrivate = !profile?.skills?.some((s) => s.certificates?.some((doc) => doc.isPrivate === false));
 
   const docCards = [
     { key: 'aadhaar', label: 'Aadhaar', has: hasAadhaar, isPrivate: profile?.aadhaarDoc?.isPrivate },
