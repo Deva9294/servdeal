@@ -123,8 +123,8 @@ export default function AdminDashboard() {
           <h3 className="font-semibold">Recent Bookings</h3>
           <div className="mt-4 space-y-3">
             {(stats.recentBookings || []).length === 0 && <p className="text-sm text-slate-500">No recent bookings.</p>}
-            {(stats.recentBookings || []).slice(0, 5).map((b: { bookingId: string; service: { name: string }; customer: { name: string; avatar?: string }; status: string; amount: number }) => (
-              <div key={b.bookingId} className="flex items-center justify-between border-b pb-3">
+            {(stats.recentBookings || []).slice(0, 5).map((b: { _id: string; bookingId: string; service?: { name?: string }; customer?: { name?: string; avatar?: string }; status: string; estimatedAmount?: number }) => (
+              <Link href={'/admin/bookings/' + b._id} key={b._id} className="flex items-center justify-between border-b pb-3">
                 <div className="flex items-center gap-3">
                   <div className={`flex h-9 w-9 items-center justify-center rounded-full text-white text-xs font-bold ${avatarColors[b.bookingId?.length % avatarColors.length]}`}>
                     {getInitials(b.customer?.name)}
