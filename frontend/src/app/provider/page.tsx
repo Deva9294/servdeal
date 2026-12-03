@@ -4,26 +4,14 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { formatCurrency } from '@/lib/utils';
-import { Calendar, CheckCircle, Clock, Wallet, ChevronRight, MapPin, Car, TrendingUp, Star, Award } from 'lucide-react';
+import { Calendar, CheckCircle, Clock, Wallet, ChevronRight, MapPin, Car, Star, Award } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { Skeleton } from '@/components/ui/Skeleton';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
 import Link from 'next/link';
-import {
-  AreaChart, Area, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip,
-} from 'recharts';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
-
-function generateEarningsData(total: number) {
-  const days = ['1 May', '6 May', '11 May', '16 May', '21 May', '26 May', '31 May'];
-  const base = total / 7;
-  return days.map((day, i) => ({
-    day,
-    amount: Math.max(100, Math.round(base * (0.5 + Math.sin(i * 0.8) * 0.5 + i * 0.15))),
-  }));
-}
 
 export default function ProviderDashboard() {
   const qc = useQueryClient();
@@ -61,8 +49,9 @@ export default function ProviderDashboard() {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        api.patch('/users/me', {
-          location: { lat: pos.coords.latitude, lng: pos.coords.longitude },
+        api.patch('/providers/location', {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
         }).then(() => {
           toast.success('Live location updated');
           qc.invalidateQueries({ queryKey: ['provider-profile'] });
@@ -82,7 +71,6 @@ export default function ProviderDashboard() {
   const completed = bookings?.filter((b: { status: string }) => b.status === 'completed').length || 0;
   const pending = bookings?.filter((b: { status: string }) => b.status === 'pending' || b.status === 'confirmed').length || 0;
   const walletBalance = wallet?.balance || 0;
-  const earningsData = generateEarningsData(totalEarnings);
   const upcomingBookings = (bookings || []).filter((b: { status: string }) => b.status === 'confirmed' || b.status === 'pending');
 
   return (
@@ -140,41 +128,13 @@ export default function ProviderDashboard() {
       {/* Earnings + Upcoming Bookings */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-brand-navy">Earnings Overview</h3>
-            <span className="text-xs text-slate-500 border rounded-lg px-2 py-1">This Month</span>
+          <h3 className="font-semibold text-brand-navy">Wallet Overview</h3>
+          <p className="mt-2 text-xs text-slate-500">Recorded wallet figures; these are not a job payout statement.</p>
+          <div className="mt-5 grid grid-cols-2 gap-4 border-t pt-4 text-sm">
+            <div><p className="text-xs text-slate-500">Wallet Balance</p><p className="font-bold text-brand-navy">{formatCurrency(walletBalance)}</p></div>
+            <div><p className="text-xs text-slate-500">Total Credited</p><p className="font-bold text-green-600">{formatCurrency(wallet?.totalCredited || 0)}</p></div>
           </div>
-          <div className="mt-4 h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={earningsData}>
-                <defs>
-                  <linearGradient id="earnGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#ff7a00" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#ff7a00" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="day" tick={{fontSize: 12}} />
-                <YAxis tick={{fontSize: 12}} />
-                <Tooltip formatter={(value) => [`₹${Number(value || 0).toLocaleString('en-IN')}`, 'Earnings']} />
-                <Area type="monotone" dataKey="amount" stroke="#ff7a00" strokeWidth={2} fill="url(#earnGrad)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-4 grid grid-cols-3 gap-4 border-t pt-4 text-sm">
-            <div>
-              <p className="text-xs text-slate-500">Total Earnings</p>
-              <p className="font-bold text-brand-navy">{formatCurrency(totalEarnings)}</p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">Service Charges</p>
-              <p className="font-bold text-brand-navy">{formatCurrency(Math.round(totalEarnings * 0.1))}</p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">Net Earnings</p>
-              <p className="font-bold text-green-600">{formatCurrency(Math.round(totalEarnings * 0.9))}</p>
-            </div>
-          </div>
+          <Link href="/provider/earnings" className="mt-3 inline-block text-sm text-brand-orange">View Wallet Transactions</Link>
         </Card>
 
         <Card className="p-5">
