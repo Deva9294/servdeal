@@ -164,7 +164,7 @@ export default function ProviderProfilePage() {
     { key: 'pan', label: 'PAN', has: hasPan, isPrivate: profile?.panDoc?.isPrivate },
     { key: 'udyam', label: 'Udyam Registration', has: hasUdyam, isPrivate: profile?.udyamDoc?.isPrivate },
     { key: 'shop_license', label: 'Shop Licence / Gumasta', has: hasShopLicense, isPrivate: profile?.shopLicenseDoc?.isPrivate },
-    { key: 'certificate', label: 'Skill Certificate', has: hasCert },
+    { key: 'certificate', label: 'Skill Certificate', has: hasCert, isPrivate: undefined },
   ];
 
   return (
