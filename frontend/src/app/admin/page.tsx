@@ -45,7 +45,7 @@ export default function AdminDashboard() {
     { label: 'Total Users', value: stats.totalUsers?.toLocaleString('en-IN'), trend: null, up: true, icon: Users, color: 'bg-blue-100 text-blue-600' },
     { label: 'Total Providers', value: stats.totalProviders?.toLocaleString('en-IN'), trend: null, up: true, icon: Wrench, color: 'bg-green-100 text-green-600' },
     { label: 'Total Bookings', value: stats.totalBookings?.toLocaleString('en-IN'), trend: null, up: true, icon: Calendar, color: 'bg-purple-100 text-purple-600' },
-    { label: 'Total Earnings', value: formatCurrency(stats.totalEarnings || 0), trend: null, up: true, icon: DollarSign, color: 'bg-orange-100 text-orange-600' },
+    { label: 'Total Paid Payments', value: formatCurrency(stats.totalEarnings || 0), trend: null, up: true, icon: DollarSign, color: 'bg-orange-100 text-orange-600' },
     { label: 'Pending Bookings', value: stats.pendingBookings, trend: null, up: false, icon: Clock, color: 'bg-red-100 text-red-600' },
     { label: 'Pending Verifications', value: stats.pendingVerifications || 0, trend: null, up: null, icon: ShieldCheck, color: 'bg-amber-100 text-amber-600' },
     { label: 'Failed Payments Today', value: stats.failedPaymentsToday || 0, trend: null, up: null, icon: AlertTriangle, color: 'bg-red-100 text-red-600' },
@@ -68,8 +68,8 @@ export default function AdminDashboard() {
   const subStats = [
     { label: 'Completed Bookings', value: stats.bookingStats?.completed?.toLocaleString('en-IN') || '0', icon: CheckCircle, color: 'bg-green-50 text-green-600' },
     { label: 'Cancelled Bookings', value: stats.bookingStats?.cancelled?.toLocaleString('en-IN') || '0', icon: XCircle, color: 'bg-red-50 text-red-600' },
-    { label: 'Total Revenue', value: `₹${((stats.totalEarnings || 0) / 100000).toFixed(2)}L`, icon: DollarSign, color: 'bg-blue-50 text-blue-600' },
-    { label: 'This Month Revenue', value: formatCurrency(stats.monthlyRevenue || 0), icon: DollarSign, color: 'bg-purple-50 text-purple-600' },
+    { label: 'Total Paid Volume', value: `₹${((stats.totalEarnings || 0) / 100000).toFixed(2)}L`, icon: DollarSign, color: 'bg-blue-50 text-blue-600' },
+    { label: 'This Month Paid', value: formatCurrency(stats.monthlyRevenue || 0), icon: DollarSign, color: 'bg-purple-50 text-purple-600' },
   ];
 
   const getInitials = (name: string) => name?.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2) || 'U';
