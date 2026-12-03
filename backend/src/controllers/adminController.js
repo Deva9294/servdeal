@@ -9,7 +9,9 @@ export const getDashboardStats = catchAsync(async (req, res) => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const [totalUsers, totalProviders, totalBookings, payments, pendingBookings, pendingVerifications] =
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+
+  const [totalUsers, totalProviders, totalBookings, payments, pendingBookings, pendingVerifications, monthlyPayments, failedPaymentsToday, recentBookings] =
     await Promise.all([
       User.countDocuments({ role: 'customer' }),
       User.countDocuments({ role: 'provider' }),
@@ -17,6 +19,9 @@ export const getDashboardStats = catchAsync(async (req, res) => {
       Payment.aggregate([{ $match: { status: 'paid' } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
       Booking.countDocuments({ status: 'pending' }),
       Provider.countDocuments({ verificationStatus: 'pending_verification' }),
+      Payment.aggregate([{ $match: { status: 'paid', createdAt: { $gte: monthStart } } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
+      Payment.countDocuments({ status: 'failed', createdAt: { $gte: today } }),
+      Booking.find().populate('service', 'name').populate('customer', 'name avatar').sort('-createdAt').limit(5).lean(),
     ]);
 
   const completed = await Booking.countDocuments({ status: { $in: ['completed', 'paid'] } });
@@ -40,6 +45,9 @@ export const getDashboardStats = catchAsync(async (req, res) => {
       totalProviders,
       totalBookings,
       totalEarnings: payments[0]?.total || 0,
+      monthlyRevenue: monthlyPayments[0]?.total || 0,
+      failedPaymentsToday,
+      recentBookings,
       pendingBookings,
       pendingVerifications,
       completed,
