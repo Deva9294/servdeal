@@ -74,6 +74,7 @@ export default function CustomerDashboard() {
   const { user } = useAuth();
   const displayName = user?.name || 'there';
   const [activeTab, setActiveTab] = useState<string>('All');
+  const [serviceSearch, setServiceSearch] = useState('');
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [requestingLoc, setRequestingLoc] = useState(false);
@@ -135,14 +136,17 @@ export default function CustomerDashboard() {
 
   const filteredBookings = (bookings || []).filter((b: { status: string }) => {
     if (activeTab === 'All') return true;
-    if (activeTab === 'Upcoming') return b.status === 'confirmed';
-    if (activeTab === 'Ongoing') return b.status === 'ongoing';
-    if (activeTab === 'Completed') return b.status === 'completed';
+    if (activeTab === 'Upcoming') return ['pending', 'upcoming'].includes(b.status);
+    if (activeTab === 'Ongoing') return ['on_the_way', 'arrived', 'in_progress'].includes(b.status);
+    if (activeTab === 'Completed') return ['completed', 'paid'].includes(b.status);
     if (activeTab === 'Cancelled') return b.status === 'cancelled';
     return true;
   });
 
-  const lastCompleted = (bookings || []).find((b: { status: string }) => b.status === 'completed');
+  const lastCompleted = (bookings || []).find((b: { status: string }) => ['completed', 'paid'].includes(b.status));
+  const matchingServices = serviceSearch.trim().length >= 2
+    ? SERVICES.filter((service) => service.name.toLowerCase().includes(serviceSearch.trim().toLowerCase()) || service.description.toLowerCase().includes(serviceSearch.trim().toLowerCase())).slice(0, 6)
+    : [];
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
@@ -154,7 +158,17 @@ export default function CustomerDashboard() {
               <h1 className="text-2xl font-bold text-brand-navy">Hi {displayName}, How can we help you today?</h1>
               <div className="relative mt-4 max-w-xl">
                 <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                <Input placeholder="Search for a service..." className="pl-10" />
+                <Input placeholder="Search for a service..." value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} className="pl-10" />
+                {serviceSearch.trim().length >= 2 && (
+                  <div className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-xl border bg-white shadow-lg">
+                    {matchingServices.length ? matchingServices.map((service) => (
+                      <Link key={service.slug} href={'/services/' + service.slug} onClick={() => setServiceSearch('')} className="block border-b px-4 py-3 text-sm last:border-0 hover:bg-orange-50">
+                        <span className="font-semibold text-brand-navy">{service.name}</span>
+                        <span className="ml-2 text-xs text-slate-500">From {formatCurrency(service.basePrice)}</span>
+                      </Link>
+                    )) : <p className="px-4 py-3 text-sm text-slate-500">No matching services found.</p>}
+                  </div>
+                )}
               </div>
             </div>
             <div className="hidden lg:flex items-center justify-center">
@@ -407,7 +421,7 @@ export default function CustomerDashboard() {
             {bookingsLoading ? (
               <Skeleton className="h-24" />
             ) : (
-              filteredBookings.slice(0, 5).map((b: { _id: string; bookingId: string; service: { name: string }; status: string; scheduledAt: string; address: { city: string }; amount: number }) => {
+              filteredBookings.slice(0, 5).map((b: { _id: string; bookingId: string; service: { name: string }; status: string; scheduledAt: string; address?: { city?: string }; estimatedAmount?: number; finalAmount?: number }) => {
                 const slug = SERVICES.find((s) => b.service?.name?.includes(s.name.split(' ')[0]))?.slug || 'electrician';
                 return (
                   <Link key={b._id} href={`/dashboard/bookings/${b._id}`}>
@@ -418,7 +432,7 @@ export default function CustomerDashboard() {
                         <p className="text-xs text-slate-500">#{b.bookingId} · {new Date(b.scheduledAt).toLocaleString('en-IN')} · {b.address?.city}</p>
                       </div>
                       <Badge status={b.status} className="text-xs">{b.status}</Badge>
-                      <p className="font-bold">{formatCurrency(b.amount)}</p>
+                      <p className="font-bold">{formatCurrency(b.finalAmount ?? b.estimatedAmount ?? 0)}</p>
                       <ChevronRight className="h-5 w-5 text-slate-400" />
                     </Card>
                   </Link>
@@ -436,13 +450,9 @@ export default function CustomerDashboard() {
           <Card className="p-5 bg-gradient-to-r from-amber-50 to-white">
             <h3 className="font-semibold text-brand-navy">Rate Last Service</h3>
             <p className="text-sm text-slate-500 mt-1">How was your {lastCompleted.service?.name} service?</p>
-            <div className="flex gap-2 mt-3">
-              {[1, 2, 3, 4, 5].map((s) => (
-                <button key={s} className="rounded-full p-2 hover:bg-amber-100 transition">
-                  <Star className="h-6 w-6 text-amber-400" />
-                </button>
-              ))}
-            </div>
+            <Link href={'/dashboard/bookings/' + lastCompleted._id}>
+              <Button size="sm" className="mt-3">Review This Service</Button>
+            </Link>
           </Card>
         )}
 
