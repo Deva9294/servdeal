@@ -193,10 +193,17 @@ export const uploadDocument = catchAsync(async (req, res) => {
   const allowedTypes = ['aadhaar', 'pan', 'driving_license', 'certificate', 'skill_proof', 'udyam', 'shop_license'];
   if (!allowedTypes.includes(docType)) throw new AppError('Invalid document type', 400);
 
-  const result = await uploadToCloudinary(req.file.buffer, `providers/${req.user._id}/${docType}`, { type: 'authenticated' });
-
   const profile = await ProviderProfile.findOne({ user: req.user._id });
   if (!profile) throw new AppError('Provider profile not found', 404);
+
+  const selectedSkill = docType === 'certificate' || docType === 'skill_proof'
+    ? profile.skills.id(req.body.skillId)
+    : null;
+  if ((docType === 'certificate' || docType === 'skill_proof') && !selectedSkill) {
+    throw new AppError('Select the skill this certificate belongs to', 400);
+  }
+
+  const result = await uploadToCloudinary(req.file.buffer, `providers/${req.user._id}/${docType}`, { type: 'authenticated' });
 
   // Update specific doc field
   if (docType === 'aadhaar') {
@@ -210,9 +217,7 @@ export const uploadDocument = catchAsync(async (req, res) => {
   } else if (docType === 'driving_license') {
     profile.drivingLicenseDoc = { url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType };
   } else if (docType === 'certificate' || docType === 'skill_proof') {
-    const skill = profile.skills.id(req.body.skillId);
-    if (!skill) throw new AppError('Select the skill this certificate belongs to', 400);
-    skill.certificates.push({ url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType });
+    selectedSkill.certificates.push({ url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType });
   }
 
   await profile.save();
