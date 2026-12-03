@@ -103,13 +103,7 @@ export default function ProviderDashboard() {
               <div>
                 <p className="text-sm text-slate-500">{stat.label}</p>
                 <p className="mt-1 text-2xl font-bold text-brand-navy">{stat.value}</p>
-                {stat.trend ? (
-                  <p className="mt-1 text-xs text-green-600 flex items-center gap-1">
-                    <TrendingUp className="h-3 w-3" /> {stat.trend} <span className="text-slate-400">from last month</span>
-                  </p>
-                ) : (
-                  <Link href="/provider/bookings" className="mt-1 text-xs text-brand-orange inline-block">View all bookings</Link>
-                )}
+                <p className="mt-1 text-xs text-slate-500">{stat.sub}</p>
               </div>
               <div className={`rounded-full p-3 ${stat.color}`}>
                 <stat.icon className="h-5 w-5" />
