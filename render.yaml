@@ -17,27 +17,27 @@ services:
       - key: OTP_EXPOSE_IN_RESPONSE
         value: false
       - key: SMS_PROVIDER
-        scope: secret
+        sync: false
       - key: MSG91_AUTH_KEY
-        scope: secret
+        sync: false
       - key: MSG91_OTP_TEMPLATE_ID
-        scope: secret
+        sync: false
       - key: RESEND_API_KEY
-        scope: secret
+        sync: false
       - key: CLOUDINARY_CLOUD_NAME
-        scope: secret
+        sync: false
       - key: CLOUDINARY_API_KEY
-        scope: secret
+        sync: false
       - key: CLOUDINARY_API_SECRET
-        scope: secret
+        sync: false
       - key: EMAIL_FROM
-        scope: secret
+        sync: false
       - key: MONGO_URI
-        scope: secret
+        sync: false
       - key: JWT_SECRET
-        scope: secret
+        sync: false
       - key: JWT_REFRESH_SECRET
-        scope: secret
+        sync: false
 
   - type: web
     name: servdeal-frontend
