@@ -10,24 +10,34 @@ services:
         value: production
       - key: PORT
         value: 5000
+      - key: CLIENT_URL
+        value: https://servdeal-frontend.onrender.com
+      - key: SERVER_URL
+        value: https://servdeal-backend.onrender.com
       - key: OTP_EXPOSE_IN_RESPONSE
         value: false
       - key: SMS_PROVIDER
-        scope: secret
+        sync: false
       - key: MSG91_AUTH_KEY
-        scope: secret
+        sync: false
       - key: MSG91_OTP_TEMPLATE_ID
-        scope: secret
+        sync: false
       - key: RESEND_API_KEY
-        scope: secret
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
       - key: EMAIL_FROM
-        scope: secret
+        sync: false
       - key: MONGO_URI
-        scope: secret
+        sync: false
       - key: JWT_SECRET
-        scope: secret
+        sync: false
       - key: JWT_REFRESH_SECRET
-        scope: secret
+        sync: false
 
   - type: web
     name: servdeal-frontend
@@ -41,5 +51,5 @@ services:
       - key: NEXT_PUBLIC_API_URL
         value: https://servdeal-backend.onrender.com/api/v1
       - key: NEXT_PUBLIC_SOCKET_URL
-        scope: secret
+        value: https://servdeal-backend.onrender.com
 
