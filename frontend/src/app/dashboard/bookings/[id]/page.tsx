@@ -66,17 +66,19 @@ export default function BookingDetailPage() {
     ['booking:accepted', 'booking:rejected', 'booking:started', 'booking:arrived', 'booking:work_started', 'booking:completed'].forEach((event) => socket.on(event, refresh));
     return () => {
       socket.off('booking:location');
-      ['booking:accepted', 'booking:started', 'booking:arrived', 'booking:work_started', 'booking:completed'].forEach((event) => socket.off(event, refresh));
+      ['booking:accepted', 'booking:rejected', 'booking:started', 'booking:arrived', 'booking:work_started', 'booking:completed'].forEach((event) => socket.off(event, refresh));
     };
   }, [id, queryClient]);
 
   if (isLoading || !booking) return <div className="p-8 text-center text-slate-500">Loading booking...</div>;
 
-  const currentIdx = timeline.findIndex((t) => t.status === booking.status);
+  const timelineStatus = booking.status === 'paid' ? 'completed' : booking.status;
+  const currentIdx = timeline.findIndex((t) => t.status === timelineStatus);
   const providerPos = tracking?.providerLocation
     ? [tracking.providerLocation.lat, tracking.providerLocation.lng] as [number, number]
     : undefined;
-  const customerCenter = booking.address?.lat != null && booking.address?.lng != null
+  const hasCustomerLocation = booking.address?.lat != null && booking.address?.lng != null;
+  const customerCenter = hasCustomerLocation
     ? [booking.address.lat, booking.address.lng] as [number, number]
     : [0, 0] as [number, number];
 
@@ -86,8 +88,8 @@ export default function BookingDetailPage() {
 
       <div className="flex flex-wrap items-center gap-4">
         <Badge status={booking.status}>{booking.status}</Badge>
-        <span className="text-xl font-bold">{formatCurrency(booking.estimatedAmount || booking.finalAmount)}</span>
-        {['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && customerCenter[0] !== 0 && (
+        <span className="text-xl font-bold">{formatCurrency(booking.finalAmount ?? booking.estimatedAmount ?? 0)}</span>
+        {['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && hasCustomerLocation && (
           <Link href={`/dashboard/bookings/track?id=${booking._id}`}>
             <Button size="sm">Live Track</Button>
           </Link>
