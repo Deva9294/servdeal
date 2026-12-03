@@ -18,7 +18,7 @@ interface ProviderProfile {
   aadhaarDoc?: { url: string; isPrivate?: boolean };
   udyamDoc?: { url: string; isPrivate?: boolean };
   shopLicenseDoc?: { url: string; isPrivate?: boolean };
-  skills: Array<{ name: string; certificates?: Array<{ url: string }> }>;
+  skills: Array<{ name: string; certificates?: Array<{ url: string; isPrivate?: boolean }> }>;
 }
 
 export default function ProviderProfilePage() {
@@ -158,13 +158,14 @@ export default function ProviderProfilePage() {
   const hasUdyam = Boolean(profile?.udyamDoc?.url);
   const hasShopLicense = Boolean(profile?.shopLicenseDoc?.url);
   const hasCert = profile?.skills?.some((s) => s.certificates && s.certificates.length > 0);
+  const certsArePrivate = !profile?.skills?.some((s) => s.certificates?.some((doc) => doc.isPrivate === false));
 
   const docCards = [
     { key: 'aadhaar', label: 'Aadhaar', has: hasAadhaar, isPrivate: profile?.aadhaarDoc?.isPrivate },
     { key: 'pan', label: 'PAN', has: hasPan, isPrivate: profile?.panDoc?.isPrivate },
     { key: 'udyam', label: 'Udyam Registration', has: hasUdyam, isPrivate: profile?.udyamDoc?.isPrivate },
     { key: 'shop_license', label: 'Shop Licence / Gumasta', has: hasShopLicense, isPrivate: profile?.shopLicenseDoc?.isPrivate },
-    { key: 'certificate', label: 'Skill Certificate', has: hasCert, isPrivate: undefined },
+    { key: 'certificate', label: 'Skill Certificate', has: hasCert, isPrivate: certsArePrivate },
   ];
 
   return (
