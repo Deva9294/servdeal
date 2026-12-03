@@ -283,6 +283,7 @@ export const verifyProvider = catchAsync(async (req, res) => {
     providerDoc.shopAddress = profile.shopAddress || providerDoc.shopAddress;
     providerDoc.city = profile.address?.city || profile.primaryServiceArea || providerDoc.city || '';
     providerDoc.skills = (profile.skills || []).map((s) => s.name);
+    if (status === 'rejected' || status === 'suspended') providerDoc.isOnline = false;
     await providerDoc.save();
   } else if (status === 'approved') {
     // Auto-create Provider document if missing
