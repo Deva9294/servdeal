@@ -190,7 +190,7 @@ export default function AdminDashboard() {
                     <span className="text-amber-500">★</span> {p.rating}
                   </td>
                   <td className="py-3 font-medium">{formatCurrency(p.totalEarnings)}</td>
-                  <td className="py-3"><Badge status="active" className="text-xs">Active</Badge></td>
+                  <td className="py-3"><Badge status="active" className="text-xs">Verified</Badge></td>
                 </tr>
               ))}
             </tbody>
