@@ -183,6 +183,13 @@ export const toggleOnline = catchAsync(async (req, res) => {
   if (provider.verificationStatus !== 'verified') {
     throw new AppError('Your provider profile must be verified before going online.', 403);
   }
+  if (!provider.isOnline) {
+    const [lng, lat] = provider.currentLocation?.coordinates || [];
+    const locationFresh = provider.locationUpdatedAt && Date.now() - new Date(provider.locationUpdatedAt).getTime() <= 10 * 60 * 1000;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0) || !locationFresh) {
+      throw new AppError('Capture your current GPS location before going online.', 400);
+    }
+  }
   provider.isOnline = !provider.isOnline;
   await provider.save();
   res.json({ success: true, data: { isOnline: provider.isOnline } });
