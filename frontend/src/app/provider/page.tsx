@@ -84,9 +84,9 @@ export default function ProviderDashboard() {
   const totalBookings = bookings?.length || 0;
   const completed = bookings?.filter((b: { status: string }) => b.status === 'completed').length || 0;
   const pending = bookings?.filter((b: { status: string }) => b.status === 'pending' || b.status === 'upcoming').length || 0;
-  const totalEarnings = wallet?.totalEarnings || 0;
+  const totalCredited = wallet?.totalCredited || 0;
   const walletBalance = wallet?.balance || 0;
-  const upcomingBookings = (bookings || []).filter((b: { status: string }) => b.status === 'confirmed' || b.status === 'pending');
+  const upcomingBookings = (bookings || []).filter((b: { status: string }) => b.status === 'upcoming' || b.status === 'pending');
 
   return (
     <div className="space-y-6">
@@ -151,10 +151,10 @@ export default function ProviderDashboard() {
           <h3 className="font-semibold text-brand-navy">Earnings Overview</h3>
           <p className="mt-2 text-xs text-slate-500">Figures from the provider wallet API</p>
           <div className="mt-5 grid grid-cols-2 gap-4 border-t pt-4 text-sm">
-            <div><p className="text-xs text-slate-500">Total Earnings</p><p className="font-bold text-brand-navy">{formatCurrency(totalEarnings)}</p></div>
+            <div><p className="text-xs text-slate-500">Total Credited</p><p className="font-bold text-brand-navy">{formatCurrency(totalCredited)}</p></div>
             <div><p className="text-xs text-slate-500">Wallet Balance</p><p className="font-bold text-green-600">{formatCurrency(walletBalance)}</p></div>
           </div>
-          <p className="mt-3 text-xs text-slate-500">Detailed earnings history is not currently provided by the API.</p>
+          <p className="mt-3 text-xs text-slate-500">Wallet credits are recorded transactions, not a job payout statement.</p>
         </Card>
 
         <Card className="p-5">
