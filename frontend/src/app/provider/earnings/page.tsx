@@ -13,6 +13,7 @@ import { Wallet, TrendingUp, Clock, Calendar } from 'lucide-react';
 interface Transaction {
   _id: string;
   type: string;
+  status: string;
   amount: number;
   description: string;
   createdAt: string;
@@ -37,7 +38,7 @@ export default function ProviderEarningsPage() {
   const fetchTransactions = async () => {
     try {
       const { data } = await api.get('/payments/wallet/transactions');
-      setTransactions(data.transactions || []);
+      setTransactions(data.data?.transactions || []);
     } catch {
       // ignore
     } finally {
@@ -47,15 +48,13 @@ export default function ProviderEarningsPage() {
 
   const balance = wallet?.balance || 0;
   const thisMonth = transactions
-    .filter((t) => new Date(t.createdAt).getMonth() === new Date().getMonth() && t.amount > 0)
+    .filter((t) => t.status === 'success' && t.type === 'credit' && new Date(t.createdAt).getMonth() === new Date().getMonth() && new Date(t.createdAt).getFullYear() === new Date().getFullYear())
     .reduce((sum, t) => sum + t.amount, 0);
-  const pending = transactions
-    .filter((t) => t.type === 'pending')
-    .reduce((sum, t) => sum + t.amount, 0);
+  const pending = wallet?.pendingBalance || 0;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader title="Earnings Dashboard" description="Track your income, payouts, and performance" />
+      <PageHeader title="Earnings Dashboard" description="Track wallet balance and recorded transactions" />
 
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-3">
@@ -78,7 +77,7 @@ export default function ProviderEarningsPage() {
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-orange/10"><TrendingUp className="h-5 w-5 text-brand-orange" /></div>
               <div>
-                <p className="text-sm text-slate-500">This Month</p>
+                <p className="text-sm text-slate-500">Credits This Month</p>
                 <p className="text-2xl font-bold text-brand-navy">{formatCurrency(thisMonth)}</p>
               </div>
             </div>
