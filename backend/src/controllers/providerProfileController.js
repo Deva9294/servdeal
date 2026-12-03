@@ -289,8 +289,11 @@ export const verifyProvider = catchAsync(async (req, res) => {
     // Auto-create Provider document if missing
     await Provider.create({
       user: profile.user,
-      verificationStatus: 'approved',
+      verificationStatus: 'verified',
       city: profile.address?.city || profile.primaryServiceArea || '',
+      currentLocation: profile.address?.lat != null && profile.address?.lng != null
+        ? { type: 'Point', coordinates: [Number(profile.address.lng), Number(profile.address.lat)] }
+        : undefined,
       bio: profile.bio || '',
       skills: (profile.skills || []).map((s) => s.name),
       serviceRadiusKm: profile.maxTravelDistanceKm || 10,
