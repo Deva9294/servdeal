@@ -13,14 +13,14 @@ export const getDashboardStats = catchAsync(async (req, res) => {
 
   const [totalUsers, totalProviders, totalBookings, payments, pendingBookings, pendingVerifications, monthlyPayments, failedPaymentsToday, recentBookings] =
     await Promise.all([
-      User.countDocuments({ role: 'customer' }),
+      User.countDocuments({ role: { $in: ['customer', 'provider'] } }),
       User.countDocuments({ role: 'provider' }),
       Booking.countDocuments(),
       Payment.aggregate([{ $match: { status: 'paid' } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
       Booking.countDocuments({ status: 'pending' }),
       Provider.countDocuments({ verificationStatus: 'pending_verification' }),
-      Payment.aggregate([{ $match: { status: 'paid', createdAt: { $gte: monthStart } } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
-      Payment.countDocuments({ status: 'failed', createdAt: { $gte: today } }),
+      Payment.aggregate([{ $match: { status: 'paid', updatedAt: { $gte: monthStart } } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
+      Payment.countDocuments({ status: 'failed', updatedAt: { $gte: today } }),
       Booking.find().populate('service', 'name').populate('customer', 'name avatar').sort('-createdAt').limit(5).lean(),
     ]);
 
