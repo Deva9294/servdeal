@@ -67,8 +67,8 @@ export const upsertProfile = catchAsync(async (req, res) => {
     skills: (profile.skills || []).map((s) => s.name),
     city: profile.address?.city || profile.primaryServiceArea || '',
     serviceRadiusKm: profile.maxTravelDistanceKm || 10,
-    currentLocation: profile.address?.lat && profile.address?.lng
-      ? { type: 'Point', coordinates: [profile.address.lng, profile.address.lat] }
+    currentLocation: profile.address?.lat != null && profile.address?.lng != null
+      ? { type: 'Point', coordinates: [Number(profile.address.lng), Number(profile.address.lat)] }
       : undefined,
     shopPhoto: profile.shopPhoto || '',
     profilePicture: profile.profilePicture || '',
@@ -84,7 +84,11 @@ export const upsertProfile = catchAsync(async (req, res) => {
           upiId: profile.bankDetails.upiId,
         }
       : undefined,
-    verificationStatus: profile.overallStatus === 'approved' ? 'approved' : 'pending',
+    verificationStatus: profile.overallStatus === 'approved'
+      ? 'verified'
+      : profile.overallStatus === 'rejected'
+        ? 'rejected'
+        : 'pending_verification',
   };
 
   if (providerDoc) {
@@ -266,7 +270,11 @@ export const verifyProvider = catchAsync(async (req, res) => {
   // Sync Provider model verification status and create if missing
   const providerDoc = await Provider.findOne({ user: profile.user });
   if (providerDoc) {
-    providerDoc.verificationStatus = status === 'approved' ? 'approved' : status === 'rejected' ? 'rejected' : providerDoc.verificationStatus;
+    providerDoc.verificationStatus = status === 'approved'
+      ? 'verified'
+      : status === 'rejected'
+        ? 'rejected'
+        : providerDoc.verificationStatus;
     providerDoc.shopPhoto = profile.shopPhoto || providerDoc.shopPhoto;
     providerDoc.profilePicture = profile.profilePicture || providerDoc.profilePicture;
     providerDoc.shopLocation = profile.shopLocation?.lat && profile.shopLocation?.lng
