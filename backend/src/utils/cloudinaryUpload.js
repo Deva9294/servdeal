@@ -6,11 +6,11 @@ function ensureConfigured() {
   }
 }
 
-export const uploadToCloudinary = (buffer, folder) => {
+export const uploadToCloudinary = (buffer, folder, options = {}) => {
   ensureConfigured();
   return new Promise((resolve, reject) => {
     cloudinary.uploader
-      .upload_stream({ folder, resource_type: 'auto' }, (err, result) => {
+       .upload_stream({ folder, resource_type: 'auto', ...options }, (err, result) => {
         if (err) return reject(err);
         resolve(result);
       })
