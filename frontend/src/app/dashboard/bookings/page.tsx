@@ -65,7 +65,7 @@ export default function BookingsPage() {
                   {['on_the_way', 'arrived', 'in_progress'].includes(b.status) && (
                     <Link href="/dashboard/bookings/track"><Button size="sm" variant="secondary">Track</Button></Link>
                   )}
-                  {['completed', 'paid'].includes(b.status) && <Link href={'/dashboard/bookings/' + b._id}><Button size="sm" variant="outline">Rate Service</Button></Link>}
+                  {b.status === 'completed' && <Link href={'/dashboard/bookings/' + b._id}><Button size="sm" variant="outline">Rate Service</Button></Link>}
                   <Link href={`/dashboard/bookings/${b._id}`}><ChevronRight className="h-5 w-5 text-slate-400" /></Link>
                 </div>
               </Card>
