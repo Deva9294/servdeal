@@ -204,12 +204,12 @@ export const uploadDocument = catchAsync(async (req, res) => {
   } else if (docType === 'pan') {
     profile.panDoc = { url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType };
   } else if (docType === 'udyam') {
-    profile.udyamDoc = { url: result.secure_url, publicId: result.public_id, type: docType };
+    profile.udyamDoc = { url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType };
   } else if (docType === 'shop_license') {
-    profile.shopLicenseDoc = { url: result.secure_url, publicId: result.public_id, type: docType };
+    profile.shopLicenseDoc = { url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType };
   } else {
     profile.skills.forEach((skill) => {
-      skill.certificates.push({ url: result.secure_url, publicId: result.public_id, type: docType });
+      skill.certificates.push({ url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType });
     });
   }
 
