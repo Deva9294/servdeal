@@ -66,12 +66,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Deploy to Render (Staging)
-        run: |
-          echo "Staging deployment would be triggered here"
-          echo "Configure with Render webhook URL via GitHub secrets"
+      - name: Trigger Render staging deployment
         env:
           RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "::error::Missing RENDER_STAGING_DEPLOY_HOOK GitHub secret."
+            exit 1
+          fi
+          curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK"
+          echo "Render accepted the staging deploy request. Confirm completion in the Render dashboard." >> "$GITHUB_STEP_SUMMARY"
 
   deploy-production:
     needs: [lint-and-build, security-scan]
@@ -82,21 +86,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Deploy to Production
-        run: |
-          echo "Production deployment triggered"
-          echo "Ensure all tests passed before deploying"
+      - name: Trigger Render production deployment
         env:
           RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_PROD_DEPLOY_HOOK }}
-
-      - name: Notify Deployment
-        uses: actions/github-script@v7
-        with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: '✅ Deployment to production completed!'
-            })
-        if: success()
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "::error::Missing RENDER_PROD_DEPLOY_HOOK GitHub secret."
+            exit 1
+          fi
+          curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK"
+          echo "Render accepted the production deploy request. Confirm completion in the Render dashboard." >> "$GITHUB_STEP_SUMMARY"
