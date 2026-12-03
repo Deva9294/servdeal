@@ -4,30 +4,19 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { formatCurrency } from '@/lib/utils';
-import { Calendar, CheckCircle, Clock, Wallet, ChevronRight, MapPin, Car, TrendingUp, Star, Award } from 'lucide-react';
+import { Calendar, CheckCircle, Clock, Wallet, ChevronRight, MapPin, Car, Award } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { Skeleton } from '@/components/ui/Skeleton';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
 import Link from 'next/link';
-import {
-  AreaChart, Area, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip,
-} from 'recharts';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
-
-function generateEarningsData(total: number) {
-  const days = ['1 May', '6 May', '11 May', '16 May', '21 May', '26 May', '31 May'];
-  const base = total / 7;
-  return days.map((day, i) => ({
-    day,
-    amount: Math.max(100, Math.round(base * (0.5 + Math.sin(i * 0.8) * 0.5 + i * 0.15))),
-  }));
-}
 
 export default function ProviderDashboard() {
   const qc = useQueryClient();
   const [locLoading, setLocLoading] = useState(false);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const { data: providerProfile } = useQuery({
     queryKey: ['provider-profile'],
     queryFn: async () => {
@@ -51,6 +40,19 @@ export default function ProviderDashboard() {
       return res.data.data;
     },
   });
+
+  const toggleAvailability = async () => {
+    setAvailabilityLoading(true);
+    try {
+      const res = await api.patch('/providers/online');
+      toast.success(res.data?.data?.isOnline ? 'You are now online' : 'You are now offline');
+      qc.invalidateQueries({ queryKey: ['provider-profile'] });
+    } catch {
+      toast.error('Could not update availability');
+    } finally {
+      setAvailabilityLoading(false);
+    }
+  };
 
   const updateLocation = () => {
     setLocLoading(true);
@@ -83,7 +85,6 @@ export default function ProviderDashboard() {
   const pending = bookings?.filter((b: { status: string }) => b.status === 'pending' || b.status === 'confirmed').length || 0;
   const totalEarnings = wallet?.totalEarnings || 0;
   const walletBalance = wallet?.balance || 0;
-  const earningsData = generateEarningsData(totalEarnings);
   const upcomingBookings = (bookings || []).filter((b: { status: string }) => b.status === 'confirmed' || b.status === 'pending');
 
   return (
@@ -91,8 +92,8 @@ export default function ProviderDashboard() {
       {/* Stat Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: 'Total Bookings', value: String(totalBookings), sub: 'This Month', trend: '+18%', icon: Calendar, color: 'bg-blue-50 text-blue-600' },
-          { label: 'Completed Bookings', value: String(completed), sub: 'This Month', trend: '+20%', icon: CheckCircle, color: 'bg-green-50 text-green-600' },
+          { label: 'Total Bookings', value: String(totalBookings), sub: 'All time', trend: null, icon: Calendar, color: 'bg-blue-50 text-blue-600' },
+          { label: 'Completed Bookings', value: String(completed), sub: 'All time', trend: null, icon: CheckCircle, color: 'bg-green-50 text-green-600' },
           { label: 'Pending Bookings', value: String(pending), sub: 'Today', trend: null, icon: Clock, color: 'bg-orange-50 text-orange-600' },
           { label: 'Wallet Balance', value: formatCurrency(walletBalance), sub: 'Available', trend: null, icon: Wallet, color: 'bg-purple-50 text-purple-600' },
         ].map((stat) => (
@@ -138,44 +139,27 @@ export default function ProviderDashboard() {
         </Button>
       </Card>
 
+      <Card className="flex flex-wrap items-center gap-4 p-5">
+        <div className="flex-1">
+          <p className="font-semibold text-brand-navy">Booking Availability</p>
+          <p className="text-sm text-slate-500">Current status: {providerProfile?.isOnline ? 'Online — customers can find you' : 'Offline — hidden from new customer searches'}</p>
+        </div>
+        <Button onClick={toggleAvailability} disabled={availabilityLoading || providerProfile?.verificationStatus !== 'verified'}>
+          {availabilityLoading ? 'Updating...' : providerProfile?.isOnline ? 'Go Offline' : 'Go Online'}
+        </Button>
+        {providerProfile?.verificationStatus !== 'verified' && <p className="w-full text-xs text-amber-700">Online mode unlocks after admin verifies your provider profile.</p>}
+      </Card>
+
       {/* Earnings + Upcoming Bookings */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-brand-navy">Earnings Overview</h3>
-            <span className="text-xs text-slate-500 border rounded-lg px-2 py-1">This Month</span>
+          <h3 className="font-semibold text-brand-navy">Earnings Overview</h3>
+          <p className="mt-2 text-xs text-slate-500">Figures from the provider wallet API</p>
+          <div className="mt-5 grid grid-cols-2 gap-4 border-t pt-4 text-sm">
+            <div><p className="text-xs text-slate-500">Total Earnings</p><p className="font-bold text-brand-navy">{formatCurrency(totalEarnings)}</p></div>
+            <div><p className="text-xs text-slate-500">Wallet Balance</p><p className="font-bold text-green-600">{formatCurrency(walletBalance)}</p></div>
           </div>
-          <div className="mt-4 h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={earningsData}>
-                <defs>
-                  <linearGradient id="earnGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#ff7a00" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#ff7a00" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="day" tick={{fontSize: 12}} />
-                <YAxis tick={{fontSize: 12}} />
-                <Tooltip formatter={(value) => [`₹${Number(value || 0).toLocaleString('en-IN')}`, 'Earnings']} />
-                <Area type="monotone" dataKey="amount" stroke="#ff7a00" strokeWidth={2} fill="url(#earnGrad)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-4 grid grid-cols-3 gap-4 border-t pt-4 text-sm">
-            <div>
-              <p className="text-xs text-slate-500">Total Earnings</p>
-              <p className="font-bold text-brand-navy">{formatCurrency(totalEarnings)}</p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">Service Charges</p>
-              <p className="font-bold text-brand-navy">{formatCurrency(Math.round(totalEarnings * 0.1))}</p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">Net Earnings</p>
-              <p className="font-bold text-green-600">{formatCurrency(Math.round(totalEarnings * 0.9))}</p>
-            </div>
-          </div>
+          <p className="mt-3 text-xs text-slate-500">Detailed earnings history is not currently provided by the API.</p>
         </Card>
 
         <Card className="p-5">
@@ -214,44 +198,11 @@ export default function ProviderDashboard() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
           <h3 className="font-semibold text-brand-navy">Service Performance</h3>
-          <div className="mt-4 flex items-center gap-4">
-            <div className="relative">
-              <svg className="h-24 w-24 -rotate-90" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="42" stroke="#e2e8f0" strokeWidth="8" fill="none" />
-                <circle cx="50" cy="50" r="42" stroke="#22c55e" strokeWidth="8" fill="none" strokeDasharray={`${4.8 / 5 * 264} 264`} strokeLinecap="round" />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-2xl font-bold text-brand-navy">4.8</span>
-                <span className="text-[10px] text-slate-500">out of 5</span>
-              </div>
-            </div>
-            <div className="flex-1">
-              <div className="flex items-center gap-1">
-                {[1,2,3,4,5].map((s) => (
-                  <Star key={s} className="h-4 w-4 fill-brand-orange text-brand-orange" />
-                ))}
-              </div>
-              <p className="text-xs text-slate-500 mt-1">(245 Reviews)</p>
-              <Link href="/provider/reviews" className="mt-2 inline-block text-sm text-brand-orange">View All Reviews</Link>
-            </div>
+          <div className="mt-4 flex items-center gap-6">
+            <div><p className="text-3xl font-bold text-brand-navy">{Number(providerProfile?.rating || 0).toFixed(1)}</p><p className="text-xs text-slate-500">Average rating / 5</p></div>
+            <div><p className="text-3xl font-bold text-brand-navy">{providerProfile?.reviewCount || 0}</p><p className="text-xs text-slate-500">Customer reviews</p></div>
           </div>
-          <div className="mt-4 space-y-2">
-            {[
-              { stars: 5, count: 180 },
-              { stars: 4, count: 45 },
-              { stars: 3, count: 15 },
-              { stars: 2, count: 3 },
-              { stars: 1, count: 2 },
-            ].map((r) => (
-              <div key={r.stars} className="flex items-center gap-2 text-xs">
-                <span className="w-8 text-right text-slate-600">{r.stars} Star</span>
-                <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
-                  <div className="h-full rounded-full bg-green-500 transition-all" style={{ width: `${(r.count / 245) * 100}%` }} />
-                </div>
-                <span className="w-6 text-slate-500">{r.count}</span>
-              </div>
-            ))}
-          </div>
+          <Link href="/provider/reviews" className="mt-3 inline-block text-sm text-brand-orange">View All Reviews</Link>
         </Card>
 
         <Card className="p-5">
