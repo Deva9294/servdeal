@@ -81,9 +81,11 @@ export default function CustomerDashboardLayout({ children }: { children: React.
 
   useEffect(() => {
     if (!isInitializing && !isLoggedIn) router.replace('/login?redirect=/dashboard');
-  }, [isLoggedIn, isInitializing, router]);
+    else if (!isInitializing && isLoggedIn && user?.role === 'provider') router.replace('/provider');
+    else if (!isInitializing && isLoggedIn && ['admin', 'superadmin'].includes(user?.role || '')) router.replace('/admin');
+  }, [isLoggedIn, isInitializing, router, user?.role]);
 
-  if (isInitializing || !isLoggedIn) return null;
+  if (isInitializing || !isLoggedIn || ['provider', 'admin', 'superadmin'].includes(user?.role || '')) return null;
 
   const firstLetter = user?.name?.charAt(0).toUpperCase() || 'U';
   const displayName = user?.name || 'User';
