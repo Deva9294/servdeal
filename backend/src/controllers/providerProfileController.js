@@ -25,7 +25,7 @@ const signKycDocument = (document) => {
 
 const profileWithSignedDocuments = (profile) => {
   const value = profile.toObject ? profile.toObject() : { ...profile };
-  for (const field of ['aadhaarDoc', 'panDoc', 'udyamDoc', 'shopLicenseDoc']) {
+  for (const field of ['aadhaarDoc', 'panDoc', 'drivingLicenseDoc', 'udyamDoc', 'shopLicenseDoc']) {
     value[field] = signKycDocument(value[field]);
   }
   value.skills = (value.skills || []).map((skill) => ({
@@ -207,10 +207,12 @@ export const uploadDocument = catchAsync(async (req, res) => {
     profile.udyamDoc = { url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType };
   } else if (docType === 'shop_license') {
     profile.shopLicenseDoc = { url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType };
-  } else {
-    profile.skills.forEach((skill) => {
-      skill.certificates.push({ url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType });
-    });
+  } else if (docType === 'driving_license') {
+    profile.drivingLicenseDoc = { url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType };
+  } else if (docType === 'certificate' || docType === 'skill_proof') {
+    const skill = profile.skills.id(req.body.skillId);
+    if (!skill) throw new AppError('Select the skill this certificate belongs to', 400);
+    skill.certificates.push({ url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format, deliveryType: 'authenticated', type: docType });
   }
 
   await profile.save();
