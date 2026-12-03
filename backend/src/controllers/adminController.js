@@ -10,8 +10,6 @@ export const getDashboardStats = catchAsync(async (req, res) => {
   today.setHours(0, 0, 0, 0);
   const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
 
-  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-
   const [totalUsers, totalProviders, totalBookings, payments, pendingBookings, pendingVerifications, monthlyPayments, failedPaymentsToday, recentBookings] =
     await Promise.all([
       User.countDocuments({ role: { $in: ['customer', 'provider'] } }),
