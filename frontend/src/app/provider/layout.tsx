@@ -23,9 +23,12 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
 
   useEffect(() => {
     if (!isInitializing && !isLoggedIn) router.replace('/login?redirect=/provider');
-  }, [isLoggedIn, isInitializing, router]);
+    else if (!isInitializing && isLoggedIn && user?.role !== 'provider') {
+      router.replace(user?.role === 'admin' || user?.role === 'superadmin' ? '/admin' : '/dashboard');
+    }
+  }, [isLoggedIn, isInitializing, router, user?.role]);
 
-  if (isInitializing || !isLoggedIn) return null;
+  if (isInitializing || !isLoggedIn || user?.role !== 'provider') return null;
 
   const displayName = user?.name || 'Provider';
 
