@@ -8,6 +8,7 @@ import { AppError } from '../utils/AppError.js';
 export const getDashboardStats = catchAsync(async (req, res) => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
 
   const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
 
@@ -28,7 +29,7 @@ export const getDashboardStats = catchAsync(async (req, res) => {
   const cancelled = await Booking.countDocuments({ status: 'cancelled' });
 
   const monthlyBookings = await Booking.aggregate([
-    { $match: { createdAt: { $gte: new Date(new Date().setDate(1)) } } },
+    { $match: { createdAt: { $gte: monthStart } } },
     { $group: { _id: { $dayOfMonth: '$createdAt' }, count: { $sum: 1 } } },
     { $sort: { _id: 1 } },
   ]);
