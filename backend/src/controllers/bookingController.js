@@ -224,6 +224,7 @@ export const rejectBooking = catchAsync(async (req, res) => {
   const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id });
   if (!booking) throw new AppError('Booking not found', 404);
   if (booking.status !== 'pending') throw new AppError('Booking already responded', 400);
+  if (booking.paymentStatus !== 'paid') throw new AppError('Customer advance payment is not confirmed.', 400);
 
   booking.status = 'cancelled';
   pushTimeline(booking, 'cancelled', 'Provider declined the booking');
