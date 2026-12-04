@@ -381,16 +381,19 @@ export const verifyProvider = catchAsync(async (req, res) => {
       user: profile.user,
       verificationStatus: 'verified',
       city: profile.address?.city || profile.primaryServiceArea || '',
-      currentLocation: profile.address?.lat != null && profile.address?.lng != null
-        ? { type: 'Point', coordinates: [Number(profile.address.lng), Number(profile.address.lat)] }
+      categories: serviceDocs.map((service) => service.slug),
+      services: serviceDocs.map((service) => service._id),
+      currentLocation: hasCoords
+        ? { type: 'Point', coordinates: coords }
         : undefined,
+      locationUpdatedAt: hasCoords ? new Date() : undefined,
       bio: profile.bio || '',
       skills: (profile.skills || []).map((s) => s.name),
-      serviceRadiusKm: profile.maxTravelDistanceKm || 10,
+      serviceRadiusKm: Math.min(20, Math.max(1, Number(profile.maxTravelDistanceKm) || 20)),
       shopPhoto: profile.shopPhoto || '',
       profilePicture: profile.profilePicture || '',
-      shopLocation: profile.shopLocation?.lat && profile.shopLocation?.lng
-        ? { type: 'Point', coordinates: [profile.shopLocation.lng, profile.shopLocation.lat] }
+      shopLocation: hasCoords
+        ? { type: 'Point', coordinates: coords }
         : undefined,
       shopAddress: profile.shopAddress || undefined,
     });
@@ -429,5 +432,9 @@ export const adminToggleProvider = catchAsync(async (req, res) => {
     { new: true }
   );
   if (!profile) throw new AppError('Provider not found', 404);
+  await Provider.findOneAndUpdate(
+    { user: profile.user },
+    { $set: { isOnline: Boolean(isAvailable) } }
+  );
   res.json({ success: true, message: `Provider ${isAvailable ? 'enabled' : 'disabled'}`, profile });
 });
