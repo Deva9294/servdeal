@@ -81,10 +81,9 @@ export const upsertProfile = catchAsync(async (req, res) => {
 
   // Sync with Provider document so customer dashboard can find this provider
   let providerDoc = await Provider.findOne({ user: userId });
-  const serviceSlugs = [...new Set([
-    ...(Array.isArray(profile.serviceSlugs) ? profile.serviceSlugs : []),
-    ...(profile.skills || []).map((s) => s.name?.toLowerCase().replace(/\s+/g, '-')),
-  ].filter(Boolean))];
+  const serviceSlugs = Array.isArray(profile.serviceSlugs)
+    ? [...new Set(profile.serviceSlugs.map((slug) => String(slug).trim().toLowerCase()).filter(Boolean))]
+    : [...new Set((profile.skills || []).map((s) => s.name?.toLowerCase().replace(/\s+/g, '-')).filter(Boolean))];
   const serviceDocs = await Service.find({ slug: { $in: serviceSlugs } }).select('_id slug');
   const serviceIds = serviceDocs.map((s) => s._id);
   const coordinates = profile.shopLocation?.lat != null && profile.shopLocation?.lng != null
