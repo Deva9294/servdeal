@@ -11,6 +11,11 @@ import {
 } from '../services/paymentService.js';
 
 // Create PayU order for a completed booking (post-service payment)
+const pushPaymentTimeline = (booking, note) => {
+  const exists = booking.timeline?.some((entry) => entry.note === note);
+  if (!exists) booking.timeline.push({ status: 'paid', note });
+};
+
 export const createOrder = catchAsync(async (req, res) => {
   const { bookingId } = req.body;
   if (!bookingId) throw new AppError('bookingId is required', 400);
@@ -88,48 +93,47 @@ export const verifyPayment = catchAsync(async (req, res) => {
   const valid = verifyPayuResponseHash(req.body);
   if (!valid) throw new AppError('Payment verification failed — invalid signature', 400);
 
-  const { txnid, mihpayid, status } = req.body;
-  const payment = await Payment.findOneAndUpdate(
-    { gatewayOrderId: String(txnid) },
-    { status: status === 'success' ? 'paid' : 'failed', gatewayPaymentId: String(mihpayid) },
-    { new: true }
-  );
+  const { txnid, mihpayid, status, amount } = req.body;
+  const payment = await Payment.findOne({ gatewayOrderId: String(txnid) });
   if (!payment) throw new AppError('Payment record not found', 404);
+  if (Number(amount).toFixed(2) !== Number(payment.amount).toFixed(2)) {
+    throw new AppError('Payment amount does not match the order.', 400);
+  }
+
   if (status !== 'success') {
+    if (payment.status !== 'paid') {
+      payment.status = 'failed';
+      payment.gatewayPaymentId = String(mihpayid || '');
+      await payment.save();
+    }
     return res.json({ success: false, status, payment });
   }
 
-  const booking = await Booking.findByIdAndUpdate(
-    payment.metadata?.bookingId,
-    { paymentStatus: 'paid', payuTxnId: String(mihpayid) },
-    { new: true }
-  );
-  if (!booking) throw new AppError('Booking not found', 404);
-
-  booking.timeline.push({ status: 'paid', note: 'Payment received via PayU' });
-  await booking.save();
-
-  if (booking.status === 'pending') {
-    const provider = await Provider.findById(booking.provider);
-    if (provider) {
-      const io = req.app.get('io');
-      io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
-      await Notification.create({ user: provider.user, title: 'New Paid Booking Request', message: `New booking ${booking.bookingId} for ${booking.category}`, type: 'booking' });
+  if (payment.status !== 'paid') {
+    const claimed = await Payment.findOneAndUpdate(
+      { _id: payment._id, status: { $ne: 'paid' } },
+      { $set: { status: 'paid', gatewayPaymentId: String(mihpayid || '') } },
+      { new: true }
+    );
+    if (!claimed) {
+      const latest = await Payment.findById(payment._id);
+      if (latest?.status !== 'paid') throw new AppError('Payment could not be confirmed.', 409);
     }
   }
 
-  await Notification.create({
-    user: payment.user,
-    title: 'Payment Successful',
-    message: `₹${payment.amount} paid for booking ${booking.bookingId}`,
-    type: 'payment',
-  });
-
-  const io = req.app.get('io');
-  io?.to(`user:${payment.user}`).emit('notification', {
-    title: 'Payment Successful',
-    message: `Booking ${booking.bookingId} paid`,
-  });
+  const booking = await Booking.findById(payment.metadata?.bookingId);
+  if (!booking) throw new AppError('Booking not found', 404);
+  if (payment.metadata?.paymentStage === 'final') {
+    booking.finalPaymentStatus = 'paid';
+  } else {
+    booking.advancePaymentStatus = 'paid';
+    booking.paymentStatus = 'paid';
+  }
+  booking.payuTxnId = String(mihpayid || '');
+  pushPaymentTimeline(booking, payment.metadata?.paymentStage === 'final'
+    ? 'Final balance received via PayU'
+    : 'Advance payment received via PayU');
+  await booking.save();
 
   res.json({ success: true, data: { booking, payment } });
 });
