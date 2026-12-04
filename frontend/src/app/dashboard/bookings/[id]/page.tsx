@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 const TrackingMap = dynamic(() => import('@/components/maps/TrackingMap').then((mod) => mod.TrackingMap), { ssr: false });
 import { formatCurrency } from '@/lib/utils';
 import api from '@/lib/api';
+import { payWithPayU } from '@/lib/payu';
 import { getSocket } from '@/lib/socket';
 import { CheckCircle, Circle } from 'lucide-react';
 
@@ -74,6 +75,9 @@ export default function BookingDetailPage() {
 
   const timelineStatus = booking.status === 'paid' ? 'completed' : booking.status;
   const currentIdx = timeline.findIndex((t) => t.status === timelineStatus);
+  const finalBalanceDue = booking.advanceAmount > 0
+    ? Math.max(0, Number(booking.finalAmount ?? booking.estimatedAmount ?? 0) - Number(booking.advanceAmount || 0))
+    : 0;
   const providerPos = tracking?.providerLocation
     ? [tracking.providerLocation.lat, tracking.providerLocation.lng] as [number, number]
     : undefined;
@@ -123,6 +127,27 @@ export default function BookingDetailPage() {
 
       {['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && booking.address?.lat != null && booking.address?.lng != null && (
         <TrackingMap center={customerCenter} providerPosition={providerPos} etaMinutes={tracking?.etaMinutes} status={booking.status} height="450px" />
+      )}
+      {booking.status === 'completed' && finalBalanceDue > 0 && booking.finalPaymentStatus !== 'paid' && (
+        <Card className="space-y-3 p-5">
+          <h3 className="font-semibold">Outstanding final balance</h3>
+          <p className="text-sm text-slate-600">Advance paid: {formatCurrency(booking.advanceAmount)} · Remaining: {formatCurrency(finalBalanceDue)}</p>
+          {booking.paymentMethod === 'cod' ? (
+            <p className="text-sm text-amber-700">Collect this remaining parts amount in cash after service. The provider will confirm receipt.</p>
+          ) : (
+            <Button onClick={async () => {
+              try {
+                await payWithPayU({ bookingId: booking._id });
+              } catch (error: unknown) {
+                const e = error as { response?: { data?: { message?: string } }; message?: string };
+                alert(e.response?.data?.message || e.message || 'Could not start final payment');
+              }
+            }}>Pay final balance {formatCurrency(finalBalanceDue)}</Button>
+          )}
+        </Card>
+      )}
+      {booking.status === 'completed' && booking.finalPaymentStatus === 'paid' && (
+        <p className="text-sm font-medium text-green-700">Final balance payment received.</p>
       )}
       {booking.status === 'completed' && !booking.customerRating && !reviewSubmitted && (
         <Card className="space-y-3 p-5">
