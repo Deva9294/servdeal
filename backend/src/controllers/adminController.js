@@ -75,7 +75,34 @@ export const getUsers = catchAsync(async (req, res) => {
 });
 
 export const updateUser = catchAsync(async (req, res) => {
-  const user = await User.findByIdAndUpdate(req.params.id, req.body, { new: true });
+  const allowedFields = ['name', 'phone', 'isBlocked'];
+  const update = {};
+
+  for (const field of allowedFields) {
+    if (req.body[field] !== undefined) update[field] = req.body[field];
+  }
+
+  // Role changes are restricted to superadmins; never allow privilege escalation to superadmin.
+  if (req.body.role !== undefined) {
+    if (req.user.role !== 'superadmin') {
+      throw new AppError('Only a superadmin can change user roles.', 403);
+    }
+    if (!['customer', 'provider', 'admin'].includes(req.body.role)) {
+      throw new AppError('Invalid user role.', 400);
+    }
+    update.role = req.body.role;
+  }
+
+  if (Object.keys(update).length === 0) {
+    throw new AppError('No permitted user fields were provided.', 400);
+  }
+
+  const user = await User.findByIdAndUpdate(req.params.id, { $set: update }, {
+    new: true,
+    runValidators: true,
+  }).select('-password');
+
+  if (!user) throw new AppError('User not found.', 404);
   res.json({ success: true, data: user });
 });
 
