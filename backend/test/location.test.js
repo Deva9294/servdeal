@@ -15,7 +15,8 @@ before(async () => {
   process.env.JWT_REFRESH_SECRET = 'servdeal-test-refresh-secret';
   process.env.CLIENT_URL = 'http://localhost:3000';
 
-  mongod = await MongoMemoryServer.create();
+  // MongoDB 7 binaries use the OpenSSL 3 runtime available on current GitHub runners.
+  mongod = await MongoMemoryServer.create({ binary: { version: '7.0.14' } });
   process.env.MONGO_URI = mongod.getUri();
   await mongoose.connect(process.env.MONGO_URI);
 
