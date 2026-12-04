@@ -32,6 +32,9 @@ jobs:
       - name: Backend - Syntax and build validation
         run: npm run build --prefix backend
 
+      - name: Backend - API integration tests
+        run: npm test --prefix backend
+
       - name: Frontend - Lint
         run: npm run lint --prefix frontend
 
