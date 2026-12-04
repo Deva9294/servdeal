@@ -103,11 +103,6 @@ export default function ProviderProfilePage() {
       await api.post('/providers/profile', {
         bio,
         serviceSlugs: selectedServiceSlugs,
-        skills: selectedServiceSlugs.map((slug) => ({
-          name: slug,
-          experienceYears: 0,
-          description: bio,
-        })),
       });
       toast.success('Profile saved');
       await fetchProfile();
