@@ -43,6 +43,7 @@ export const upsertProfile = catchAsync(async (req, res) => {
   const updateData = {
     ...restBody,
     user: userId,
+    ...(Array.isArray(requestedServiceSlugs) ? { serviceSlugs: requestedServiceSlugs } : {}),
   };
 
   // Only set verification status when explicitly requested
@@ -80,8 +81,8 @@ export const upsertProfile = catchAsync(async (req, res) => {
 
   // Sync with Provider document so customer dashboard can find this provider
   let providerDoc = await Provider.findOne({ user: userId });
-  const serviceSlugs = Array.isArray(requestedServiceSlugs) && requestedServiceSlugs.length
-    ? requestedServiceSlugs
+  const serviceSlugs = Array.isArray(profile.serviceSlugs) && profile.serviceSlugs.length
+    ? profile.serviceSlugs
     : (profile.skills || []).map((s) => s.name?.toLowerCase().replace(/\s+/g, '-'));
   const serviceDocs = await Service.find({ slug: { $in: serviceSlugs } }).select('_id slug');
   const serviceIds = serviceDocs.map((s) => s._id);
@@ -343,7 +344,9 @@ export const verifyProvider = catchAsync(async (req, res) => {
 
   // Sync Provider model verification status and create if missing
   const providerDoc = await Provider.findOne({ user: profile.user });
-  const serviceSlugs = (profile.skills || []).map((s) => s.name?.toLowerCase().replace(/\s+/g, '-'));
+  const serviceSlugs = Array.isArray(profile.serviceSlugs) && profile.serviceSlugs.length
+    ? profile.serviceSlugs
+    : (profile.skills || []).map((s) => s.name?.toLowerCase().replace(/\s+/g, '-'));
   const serviceDocs = await Service.find({ slug: { $in: serviceSlugs } }).select('_id slug');
   const coords = profile.shopLocation?.lat != null && profile.shopLocation?.lng != null
     ? [Number(profile.shopLocation.lng), Number(profile.shopLocation.lat)]
