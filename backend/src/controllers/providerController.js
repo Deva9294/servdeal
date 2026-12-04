@@ -212,18 +212,15 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
   }
 
   const customerCoords = [longitude, latitude];
-  // Platform hard cap: clients cannot expand the matching radius beyond 20 km.
+  // Provider shop GPS is a registered service-base location, not a short-lived live-tracking ping.
+  // The geo query itself enforces the platform-wide 20 km customer radius.
   const maxDistanceMeters = 20_000;
-  const freshLocationSince = new Date(Date.now() - 10 * 60 * 1000);
-
   const service = await (await import('../models/Service.js')).default.findOne({ slug: serviceSlug, isActive: true }).select('_id slug');
   if (!service) throw new AppError('Selected service is not available.', 404);
 
   const matchStage = {
     verificationStatus: 'verified',
     isOnline: true,
-    locationUpdatedAt: { $gte: freshLocationSince },
-    serviceRadiusKm: { $gt: 0, $lte: 20 },
     $or: [
       { services: service._id },
       { categories: service.slug },
