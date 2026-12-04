@@ -1,48 +1,75 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import User from '../src/models/User.js';
 
 let mongod;
-let server;
-let api;
+let app;
+let token;
+let user;
 
-beforeAll(async () => {
+before(async () => {
+  process.env.NODE_ENV = 'test';
+  process.env.JWT_SECRET = 'servdeal-test-access-secret';
+  process.env.JWT_REFRESH_SECRET = 'servdeal-test-refresh-secret';
+  process.env.CLIENT_URL = 'http://localhost:3000';
+
   mongod = await MongoMemoryServer.create();
-  const uri = mongod.getUri();
-  process.env.MONGO_URI = uri;
-  // import server after setting MONGO_URI
-  const mod = await import('../src/server.js');
-  // server listens in start(); we need to connect without starting HTTP server.
-  // Instead call connectDB directly and create an express app instance if exported.
-  // For now, start the real server on a random port via the start function.
-  server = mod.default || null;
-});
-
-afterAll(async () => {
-  if (server && server.close) server.close();
-  if (mongod) await mongod.stop();
-  await mongoose.disconnect();
-});
-
-test('update location on /api/v1/users/me requires auth and updates location', async () => {
-  // create a user directly
+  process.env.MONGO_URI = mongod.getUri();
   await mongoose.connect(process.env.MONGO_URI);
-  const user = await User.create({ name: 'Test', email: 't@test.com', phone: '9999999999', password: 'password' });
 
-  // simulate token generation by importing utils to sign token
-  const { signAccessToken } = await import('../src/utils/generateToken.js');
-  const token = signAccessToken({ id: user._id, role: user.role });
+  const [{ app: expressApp }, userModule, tokenModule] = await Promise.all([
+    import('../src/appInstance.js'),
+    import('../src/models/User.js'),
+    import('../src/utils/generateToken.js'),
+  ]);
 
-  // start express server app (import creates app listening). Instead we'll call the API via supertest directly importing app instance
-  const { app } = await import('../src/appInstance.js');
+  app = expressApp;
+  const User = userModule.default;
+  user = await User.create({
+    name: 'ServDeal Test Customer',
+    email: 'servdeal-location-test@example.com',
+    phone: '9000000001',
+    password: 'TestPassword123!',
+  });
+  token = tokenModule.signAccessToken({ id: user._id, role: user.role });
+});
 
-  const res = await request(app)
+after(async () => {
+  await mongoose.disconnect();
+  if (mongod) await mongod.stop();
+});
+
+test('GET /api/v1/health returns a healthy API response', async () => {
+  const response = await request(app)
+    .get('/api/v1/health')
+    .expect(200);
+
+  assert.equal(response.body.success, true);
+  assert.equal(response.body.message, 'ServDeal API is running');
+});
+
+test('PATCH /api/v1/users/me rejects requests without authentication', async () => {
+  const response = await request(app)
+    .patch('/api/v1/users/me')
+    .send({ location: { lat: 12.34, lng: 56.78 } })
+    .expect(401);
+
+  assert.equal(response.body.success, false);
+});
+
+test('PATCH /api/v1/users/me saves authenticated customer location', async () => {
+  const response = await request(app)
     .patch('/api/v1/users/me')
     .set('Authorization', `Bearer ${token}`)
     .send({ location: { lat: 12.34, lng: 56.78 } })
     .expect(200);
 
-  expect(res.body.success).toBe(true);
-  expect(res.body.data.location).toMatchObject({ lat: 12.34, lng: 56.78 });
+  assert.equal(response.body.success, true);
+  assert.deepEqual(response.body.data.location, { lat: 12.34, lng: 56.78 });
+
+  const savedUser = await mongoose.model('User').findById(user._id);
+  assert.equal(savedUser.location.lat, 12.34);
+  assert.equal(savedUser.location.lng, 56.78);
 });
