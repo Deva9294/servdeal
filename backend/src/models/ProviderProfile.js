@@ -70,6 +70,7 @@ const providerProfileSchema = new mongoose.Schema({
 
   // Skills & Services
   skills: [skillSchema],
+  serviceSlugs: [{ type: String, trim: true }],
   primaryCategory: { type: mongoose.Schema.Types.ObjectId, ref: 'Category' },
   bio: { type: String, maxlength: 1000 },
   languages: [{ type: String, trim: true }],
