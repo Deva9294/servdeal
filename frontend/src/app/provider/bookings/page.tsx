@@ -21,6 +21,10 @@ interface Booking {
   scheduledAt: string;
   estimatedAmount: number;
   paymentStatus?: string;
+  paymentMethod?: string;
+  finalPaymentStatus?: string;
+  advanceAmount?: number;
+  finalAmount?: number;
   address?: { line1?: string; city?: string; lat?: number; lng?: number };
   providerLocation?: { lat?: number; lng?: number; updatedAt?: string };
   workPhotos?: string[];
@@ -168,6 +172,18 @@ export default function ProviderBookingsPage() {
     },
   });
 
+  const cashPaymentMutation = useMutation({
+    mutationFn: (id: string) => api.post(`/bookings/${id}/cash-payment/received`),
+    onSuccess: () => {
+      toast.success('Cash balance receipt confirmed');
+      qc.invalidateQueries({ queryKey: ['provider-bookings'] });
+    },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: { message?: string } } };
+      toast.error(e?.response?.data?.message || 'Could not confirm cash receipt');
+    },
+  });
+
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-brand-navy">Bookings</h1>
@@ -216,6 +232,14 @@ export default function ProviderBookingsPage() {
                     Mark Complete
                   </Button>
                 </>
+              )}
+              {b.status === 'completed' && b.paymentMethod === 'cod' && b.finalPaymentStatus !== 'paid' && (
+                <Button size="sm" onClick={() => cashPaymentMutation.mutate(b._id)} disabled={cashPaymentMutation.isPending}>
+                  Confirm cash received
+                </Button>
+              )}
+              {b.status === 'completed' && b.finalPaymentStatus === 'paid' && (
+                <span className="text-xs font-medium text-green-700">Final balance settled</span>
               )}
             </div>
           </Card>
