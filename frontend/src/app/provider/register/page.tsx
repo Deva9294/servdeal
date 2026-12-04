@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
@@ -8,9 +8,10 @@ import { PublicLayout } from '@/components/layout/PublicLayout';
 import { AuthCard } from '@/components/auth/AuthCard';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { SERVICE_CATEGORIES } from '@/data/services';
 import api from '@/lib/api';
 import type { AxiosError } from 'axios';
+
+type ServiceCategoryOption = { slug: string; title?: string; name?: string; services: Array<{ _id: string; name: string; slug: string; basePrice?: number }> };
 
 const REGISTRATION_STEPS = [
   'Personal Details',
@@ -26,6 +27,8 @@ export default function ProviderRegisterPage() {
   const [loading, setLoading] = useState(false);
   const [registrationToken, setRegistrationToken] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+  const [serviceCategories, setServiceCategories] = useState<ServiceCategoryOption[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(true);
 
   const [form, setForm] = useState({
     // Personal Details
@@ -69,6 +72,15 @@ export default function ProviderRegisterPage() {
   });
 
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    let active = true;
+    api.get('/services/by-category')
+      .then(({ data }) => { if (active) setServiceCategories(data.data || []); })
+      .catch(() => { if (active) toast.error('Active service catalogue could not be loaded. Please retry.'); })
+      .finally(() => { if (active) setServicesLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const update = (key: string, val: string | number | boolean | object | null) => {
     setForm((f) => ({ ...f, [key]: val }));
@@ -260,7 +272,7 @@ export default function ProviderRegisterPage() {
           <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
             <div className="text-center mb-6">
               <h3 className="text-lg font-semibold text-brand-navy">Services & Skills</h3>
-              <p className="text-sm text-slate-500">Select services you offer (70+ categories)</p>
+              <p className="text-sm text-slate-500">Select services from the same active catalogue customers use.</p>
             </div>
             <Input placeholder="Years of Experience" type="number" value={form.experienceYears} onChange={(e) => update('experienceYears', e.target.value)} required />
             <textarea 
@@ -271,14 +283,16 @@ export default function ProviderRegisterPage() {
               onChange={(e) => update('skills', e.target.value)} 
             />
             <div className="space-y-3">
-              {SERVICE_CATEGORIES.map((category) => (
+              {servicesLoading ? <p className="rounded-lg border p-4 text-sm text-slate-500">Loading active services…</p> : null}
+              {!servicesLoading && serviceCategories.length === 0 ? <p className="rounded-lg border p-4 text-sm text-red-600">No active services are available right now.</p> : null}
+              {serviceCategories.map((category) => (
                 <div key={category.slug} className="rounded-lg border border-slate-200 overflow-hidden">
                   <button
                     type="button"
                     onClick={() => toggleCategory(category.slug)}
                     className="w-full flex items-center justify-between p-3 bg-slate-50 hover:bg-slate-100 text-left"
                   >
-                    <span className="text-sm font-semibold text-brand-navy">{category.title}</span>
+                    <span className="text-sm font-semibold text-brand-navy">{category.name || category.title || 'Services'}</span>
                     <span className="text-xs text-slate-500">{expandedCategories[category.slug] ? '▼' : '▶'}</span>
                   </button>
                   {expandedCategories[category.slug] && (
@@ -408,7 +422,7 @@ export default function ProviderRegisterPage() {
             </Button>
           )}
           {step < REGISTRATION_STEPS.length - 1 ? (
-            <Button type="button" className="flex-1" onClick={() => setStep((s) => s + 1)}>
+            <Button type="button" className="flex-1" onClick={() => { if (step === 2 && (servicesLoading || serviceCategories.length === 0)) { toast.error('Wait for the active service catalogue to load'); return; } if (step === 2 && form.selectedServices.length === 0) { toast.error('Select at least one active service'); return; } setStep((s) => s + 1); }}>
               Next →
             </Button>
           ) : (
