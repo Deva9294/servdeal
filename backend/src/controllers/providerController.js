@@ -202,7 +202,9 @@ export const toggleOnline = catchAsync(async (req, res) => {
 });
 
 export const getNearbyProviders = catchAsync(async (req, res) => {
-  const { lat, lng, category } = req.query;
+  const { lat, lng, category, service: requestedService } = req.query;
+  const serviceSlug = String(requestedService || category || '').trim().toLowerCase();
+  if (!serviceSlug) throw new AppError('Select a service to find matching providers.', 400);
   const latitude = Number(lat);
   const longitude = Number(lng);
   if (lat == null || lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
@@ -214,15 +216,19 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
   const maxDistanceMeters = 20_000;
   const freshLocationSince = new Date(Date.now() - 10 * 60 * 1000);
 
+  const service = await (await import('../models/Service.js')).default.findOne({ slug: serviceSlug, isActive: true }).select('_id slug');
+  if (!service) throw new AppError('Selected service is not available.', 404);
+
   const matchStage = {
     verificationStatus: 'verified',
     isOnline: true,
     locationUpdatedAt: { $gte: freshLocationSince },
     serviceRadiusKm: { $gt: 0, $lte: 20 },
+    $or: [
+      { services: service._id },
+      { categories: service.slug },
+    ],
   };
-  if (category) {
-    matchStage.categories = { $in: [category] };
-  }
 
   const pipeline = [
     {
@@ -235,7 +241,7 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
       },
     },
     { $sort: { distance: 1 } },
-    { $limit: 50 },
+    { $limit: 200 },
     {
       $lookup: {
         from: 'users',
