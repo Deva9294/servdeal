@@ -37,61 +37,43 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const { user, logout, isLoggedIn, isInitializing } = useAuth();
   useIdleTimer();
-
   const { data: stats } = useQuery({
     queryKey: ['admin-sidebar-stats'],
-    queryFn: async () => {
-      const res = await api.get('/admin/dashboard');
-      return res.data.data;
-    },
+    queryFn: async () => { const res = await api.get('/admin/dashboard'); return res.data.data; },
     staleTime: 60000,
   });
-
   const pendingVerifications = stats?.pendingVerifications || 0;
-  const navItems = baseNavItems.map((item) =>
-    item.href === '/admin/providers' && pendingVerifications > 0
-      ? { ...item, badge: pendingVerifications }
-      : item
-  );
+  const navItems = baseNavItems.map((item) => item.href === '/admin/providers' && pendingVerifications > 0 ? { ...item, badge: pendingVerifications } : item);
 
-  // Client-side role routing improves navigation; backend restrictTo checks remain authoritative.
   useEffect(() => {
     if (!isInitializing && !isLoggedIn) router.replace('/login?redirect=/admin');
-    else if (!isInitializing && isLoggedIn && !['admin', 'superadmin'].includes(user?.role || '')) {
-      router.replace(user?.role === 'provider' ? '/provider' : '/dashboard');
-    }
+    else if (!isInitializing && isLoggedIn && !['admin', 'superadmin'].includes(user?.role || '')) router.replace(user?.role === 'provider' ? '/provider' : '/dashboard');
   }, [isLoggedIn, isInitializing, router, user?.role]);
 
   if (isInitializing || !isLoggedIn || !['admin', 'superadmin'].includes(user?.role || '')) return null;
-
   const firstLetter = user?.name?.charAt(0).toUpperCase() || 'A';
   const displayName = user?.name || 'Admin';
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
-      <DashboardSidebar items={navItems} dark title="FIXING PROBLEMS, DELIVERING TRUST" />
-      <div className="flex flex-1 flex-col">
-        <header className="flex items-center justify-between gap-4 border-b bg-white px-6 py-4">
-          <h1 className="text-xl font-bold text-brand-navy">Admin Dashboard</h1>
+    <div className="flex min-h-screen flex-col bg-slate-50 lg:flex-row">
+      <DashboardSidebar items={navItems} dark mobileNav title="FIXING PROBLEMS, DELIVERING TRUST" />
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:px-7 lg:py-4">
+          <h1 className="text-base font-bold text-brand-navy lg:text-xl">Admin Dashboard</h1>
           <div className="relative hidden max-w-md flex-1 md:block">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input placeholder="Search here..." className="pl-10" />
           </div>
-          <div className="flex items-center gap-3">
-            <button className="relative"><BellIcon className="h-5 w-5" /></button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button aria-label="Notifications" className="rounded-xl p-2 hover:bg-slate-100"><BellIcon className="h-5 w-5" /></button>
             <div className="flex items-center gap-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-navy text-white">{firstLetter}</div>
-              <div className="hidden text-sm md:block">
-                <p className="font-semibold">{displayName}</p>
-                <p className="text-xs text-slate-500">{user?.role || 'admin'}</p>
-              </div>
+              <div className="hidden text-sm md:block"><p className="font-semibold">{displayName}</p><p className="text-xs text-slate-500">{user?.role || 'admin'}</p></div>
             </div>
-            <button onClick={logout} className="rounded-lg p-2 hover:bg-slate-100" title="Logout">
-              <LogOut className="h-5 w-5 text-slate-600" />
-            </button>
+            <button onClick={logout} className="rounded-xl p-2 hover:bg-slate-100" title="Logout" aria-label="Logout"><LogOut className="h-5 w-5 text-slate-600" /></button>
           </div>
         </header>
-        <div className="flex-1 overflow-auto p-6">{children}</div>
+        <main className="min-w-0 flex-1 overflow-x-hidden p-3 pb-6 sm:p-5 lg:p-7">{children}</main>
       </div>
     </div>
   );
