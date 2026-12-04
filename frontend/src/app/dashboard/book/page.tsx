@@ -67,8 +67,9 @@ function BookForm() {
       });
       setProviders(data.data || []);
       if (!data.data?.length) toast.error('No available providers within 20 km for this service');
-    } catch {
-      toast.error('Could not load nearby providers');
+    } catch (err: unknown) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(message || 'Could not load nearby providers');
     }
   }, [slug]);
 
