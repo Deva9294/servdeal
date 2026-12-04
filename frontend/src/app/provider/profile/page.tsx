@@ -23,6 +23,7 @@ interface ProviderProfile {
   udyamDoc?: { url: string; isPrivate?: boolean };
   shopLicenseDoc?: { url: string; isPrivate?: boolean };
   skills: Array<{ _id: string; name: string; certificates?: Array<{ url: string; isPrivate?: boolean }> }>;
+  serviceSlugs?: string[];
 }
 
 export default function ProviderProfilePage() {
@@ -35,6 +36,7 @@ export default function ProviderProfilePage() {
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const [uploadingDoc, setUploadingDoc] = useState<string | null>(null);
   const [selectedServiceSlug, setSelectedServiceSlug] = useState('');
+  const [selectedServiceSlugs, setSelectedServiceSlugs] = useState<string[]>([]);
   const [allServices, setAllServices] = useState<ServiceOption[]>([]);
   const [servicesLoading, setServicesLoading] = useState(true);
   const [avatar, setAvatar] = useState<string>(user?.avatar || '');
@@ -46,6 +48,11 @@ export default function ProviderProfilePage() {
       const { data } = await api.get('/providers/profile/me');
       setProfile(data.profile);
       setBio(data.profile.bio || '');
+      setSelectedServiceSlugs(
+        Array.isArray(data.profile.serviceSlugs) && data.profile.serviceSlugs.length
+          ? data.profile.serviceSlugs
+          : (data.profile.skills || []).map((skill: { name: string }) => skill.name.toLowerCase().replace(/\s+/g, '-'))
+      );
       setShopPhotos(data.profile.shopPhoto ? [data.profile.shopPhoto] : []);
     } catch {
       toast.error('Failed to load profile');
@@ -89,7 +96,14 @@ export default function ProviderProfilePage() {
   const saveProfile = async () => {
     setSaving(true);
     try {
-      await api.post('/providers/profile', { bio });
+      if (selectedServiceSlugs.length === 0) {
+        toast.error('Select at least one service you provide');
+        return;
+      }
+      await api.post('/providers/profile', {
+        bio,
+        serviceSlugs: selectedServiceSlugs,
+      });
       toast.success('Profile saved');
       await fetchProfile();
     } catch (err: unknown) {
@@ -287,6 +301,32 @@ export default function ProviderProfilePage() {
               </Button>
             </div>
           ))}
+        </div>
+        <div className="mt-5 rounded-xl border p-4">
+          <h4 className="font-semibold">Services I Provide</h4>
+          <p className="mt-1 text-xs text-slate-500">Customers will find you only for the exact services selected here. Select every service you actively offer.</p>
+          {servicesLoading ? <p className="mt-3 text-sm text-slate-500">Loading active services…</p> : (
+            <div className="mt-3 grid max-h-72 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
+              {allServices.map((service) => (
+                <label key={service.slug} className="flex cursor-pointer items-center gap-2 rounded-lg border p-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={selectedServiceSlugs.includes(service.slug)}
+                    onChange={(event) => setSelectedServiceSlugs((current) =>
+                      event.target.checked
+                        ? [...new Set([...current, service.slug])]
+                        : current.filter((slug) => slug !== service.slug)
+                    )}
+                  />
+                  <span>{service.name}</span>
+                </label>
+              ))}
+            </div>
+          )}
+          <p className="mt-2 text-xs text-slate-500">{selectedServiceSlugs.length} services selected</p>
+          <Button className="mt-3" size="sm" onClick={saveProfile} disabled={saving || servicesLoading || selectedServiceSlugs.length === 0}>
+            {saving ? 'Saving…' : 'Save Services'}
+          </Button>
         </div>
         {(allServices.length > 0 || servicesLoading) ? (
           <div className="mt-5 rounded-xl border p-4">

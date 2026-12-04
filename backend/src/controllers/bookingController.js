@@ -69,6 +69,9 @@ export const createBooking = catchAsync(async (req, res) => {
   if (!service || !service.isActive) throw new AppError('Active service not found.', 404);
   const provider = await Provider.findById(providerId);
   if (!provider || provider.verificationStatus !== 'verified' || !provider.isOnline) throw new AppError('Selected provider is not verified and online.', 400);
+  const providesService = (provider.categories || []).includes(service.slug)
+    || (provider.services || []).some((id) => String(id) === String(service._id));
+  if (!providesService) throw new AppError('This provider does not offer the selected service.', 400);
   if (!provider.currentLocation?.coordinates || provider.currentLocation.coordinates.length !== 2 || !provider.locationUpdatedAt || Date.now() - new Date(provider.locationUpdatedAt).getTime() > 10 * 60 * 1000) throw new AppError('Provider location is unavailable or stale. Choose another provider.', 400);
 
   const [providerLng, providerLat] = provider.currentLocation.coordinates;
