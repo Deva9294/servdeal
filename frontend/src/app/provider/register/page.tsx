@@ -155,6 +155,7 @@ export default function ProviderRegisterPage() {
         bio: form.skills,
         shopName: form.shopName,
         skills,
+        serviceSlugs: form.selectedServices,
         address: { line1: form.shopAddress, city: form.city, state: form.state, pincode: form.pincode, lat: form.shopLocation.lat, lng: form.shopLocation.lng },
         shopAddress: { line1: form.shopAddress, city: form.city, state: form.state, pincode: form.pincode },
         shopLocation: form.shopLocation,
