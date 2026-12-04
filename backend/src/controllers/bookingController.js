@@ -72,7 +72,7 @@ export const createBooking = catchAsync(async (req, res) => {
   const providesService = (provider.categories || []).includes(service.slug)
     || (provider.services || []).some((id) => String(id) === String(service._id));
   if (!providesService) throw new AppError('This provider does not offer the selected service.', 400);
-  if (!provider.currentLocation?.coordinates || provider.currentLocation.coordinates.length !== 2 || !provider.locationUpdatedAt || Date.now() - new Date(provider.locationUpdatedAt).getTime() > 10 * 60 * 1000) throw new AppError('Provider location is unavailable or stale. Choose another provider.', 400);
+  if (!provider.currentLocation?.coordinates || provider.currentLocation.coordinates.length !== 2 || !provider.currentLocation.coordinates.every(Number.isFinite) || (provider.currentLocation.coordinates[0] === 0 && provider.currentLocation.coordinates[1] === 0)) throw new AppError('Provider service location is unavailable. Ask the provider to save a valid shop GPS location.', 400);
 
   const [providerLng, providerLat] = provider.currentLocation.coordinates;
   const km = distanceKm({ lat: customerLat, lng: customerLng }, { lat: providerLat, lng: providerLng });
