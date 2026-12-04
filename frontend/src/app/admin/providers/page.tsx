@@ -21,6 +21,7 @@ interface ProviderProfile {
   completedJobs: number;
   skills: Array<{ name: string }>;
   aadhaarDoc?: { url: string; isPrivate?: boolean };
+  drivingLicenseDoc?: { url: string; isPrivate?: boolean };
   panDoc?: { url: string; isPrivate?: boolean };
   udyamDoc?: { url: string; isPrivate?: boolean };
   shopLicenseDoc?: { url: string; isPrivate?: boolean };
@@ -255,6 +256,9 @@ export default function AdminProvidersPage() {
                   )}
                   {selected.panDoc?.url && (
                     <a href={selected.panDoc.url} target="_blank" rel="noreferrer" className="block text-brand-orange underline">View PAN {selected.panDoc.isPrivate ? '(secure link)' : '(legacy public)'}</a>
+                  )}
+                  {selected.drivingLicenseDoc?.url && (
+                    <a href={selected.drivingLicenseDoc.url} target="_blank" rel="noreferrer" className="block text-brand-orange underline">View Driving Licence {selected.drivingLicenseDoc.isPrivate ? '(secure link)' : '(legacy public)'}</a>
                   )}
                   {selected.udyamDoc?.url && (
                     <a href={selected.udyamDoc.url} target="_blank" rel="noreferrer" className="block text-brand-orange underline">View Udyam Registration {selected.udyamDoc.isPrivate ? '(secure link)' : '(legacy public)'}</a>

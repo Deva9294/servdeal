@@ -16,9 +16,10 @@ interface ProviderProfile {
   bio?: string;
   panDoc?: { url: string; isPrivate?: boolean };
   aadhaarDoc?: { url: string; isPrivate?: boolean };
+  drivingLicenseDoc?: { url: string; isPrivate?: boolean };
   udyamDoc?: { url: string; isPrivate?: boolean };
   shopLicenseDoc?: { url: string; isPrivate?: boolean };
-  skills: Array<{ name: string; certificates?: Array<{ url: string; isPrivate?: boolean }> }>;
+  skills: Array<{ _id: string; name: string; certificates?: Array<{ url: string; isPrivate?: boolean }> }>;
 }
 
 export default function ProviderProfilePage() {
@@ -30,6 +31,7 @@ export default function ProviderProfilePage() {
   const [bio, setBio] = useState('');
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const [uploadingDoc, setUploadingDoc] = useState<string | null>(null);
+  const [selectedSkillId, setSelectedSkillId] = useState('');
   const [avatar, setAvatar] = useState<string>(user?.avatar || '');
   const [shopPhotos, setShopPhotos] = useState<string[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -50,7 +52,7 @@ export default function ProviderProfilePage() {
     fetchProfile();
   }, [fetchProfile]);
 
-  const handleDocUpload = async (docType: string, file: File) => {
+  const handleDocUpload = async (docType: string, file: File, skillId?: string) => {
     if (file.size > 5 * 1024 * 1024) {
       toast.error('File too large. Max 5MB.');
       return;
@@ -59,6 +61,7 @@ export default function ProviderProfilePage() {
     const fd = new FormData();
     fd.append('document', file);
     fd.append('docType', docType);
+    if (skillId) fd.append('skillId', skillId);
     try {
       await api.post('/providers/document', fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -155,17 +158,17 @@ export default function ProviderProfilePage() {
 
   const hasAadhaar = Boolean(profile?.aadhaarDoc?.url);
   const hasPan = Boolean(profile?.panDoc?.url);
+  const hasDrivingLicense = Boolean(profile?.drivingLicenseDoc?.url);
   const hasUdyam = Boolean(profile?.udyamDoc?.url);
   const hasShopLicense = Boolean(profile?.shopLicenseDoc?.url);
   const hasCert = profile?.skills?.some((s) => s.certificates && s.certificates.length > 0);
-  const certsArePrivate = !profile?.skills?.some((s) => s.certificates?.some((doc) => doc.isPrivate === false));
 
   const docCards = [
     { key: 'aadhaar', label: 'Aadhaar', has: hasAadhaar, isPrivate: profile?.aadhaarDoc?.isPrivate },
     { key: 'pan', label: 'PAN', has: hasPan, isPrivate: profile?.panDoc?.isPrivate },
+    { key: 'driving_license', label: 'Driving Licence', has: hasDrivingLicense, isPrivate: profile?.drivingLicenseDoc?.isPrivate },
     { key: 'udyam', label: 'Udyam Registration', has: hasUdyam, isPrivate: profile?.udyamDoc?.isPrivate },
     { key: 'shop_license', label: 'Shop Licence / Gumasta', has: hasShopLicense, isPrivate: profile?.shopLicenseDoc?.isPrivate },
-    { key: 'certificate', label: 'Skill Certificate', has: hasCert, isPrivate: certsArePrivate },
   ];
 
   return (
@@ -280,6 +283,40 @@ export default function ProviderProfilePage() {
             </div>
           ))}
         </div>
+        {profile?.skills?.length ? (
+          <div className="mt-5 rounded-xl border p-4">
+            <h4 className="font-medium">Skill Certificates</h4>
+            <p className="mt-1 text-xs text-slate-500">Choose the skill before uploading its certificate. Files are stored privately.</p>
+            <select
+              className="mt-3 w-full rounded-lg border p-2 text-sm"
+              value={selectedSkillId}
+              onChange={(e) => setSelectedSkillId(e.target.value)}
+            >
+              <option value="">Select a skill</option>
+              {profile.skills.map((skill) => <option key={skill._id} value={skill._id}>{skill.name}</option>)}
+            </select>
+            <input
+              ref={(el) => { fileRefs.current.certificate = el; }}
+              type="file"
+              accept="image/*,.pdf"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file && selectedSkillId) handleDocUpload('certificate', file, selectedSkillId);
+              }}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              disabled={!selectedSkillId || uploadingDoc === 'certificate'}
+              onClick={() => fileRefs.current.certificate?.click()}
+            >
+              {uploadingDoc === 'certificate' ? 'Uploading...' : 'Upload Skill Certificate'}
+            </Button>
+            {hasCert && <p className="mt-2 text-xs text-green-600">Existing skill certificates are listed in your skill records.</p>}
+          </div>
+        ) : null}
       </Card>
 
       <Card className="p-6">
