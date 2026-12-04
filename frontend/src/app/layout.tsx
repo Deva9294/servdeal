@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { AppProviders } from '@/providers/AppProviders';
 import { BRAND } from '@/lib/constants';
+import GlobalLoader from '@/components/layout/GlobalLoader';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
@@ -52,7 +53,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className={`${inter.variable} antialiased`}>
-        <AppProviders>{children}</AppProviders>
+        <AppProviders>
+          <GlobalLoader />
+          {children}
+        </AppProviders>
       </body>
     </html>
   );
