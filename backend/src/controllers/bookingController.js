@@ -35,7 +35,7 @@ const createPayuOrderForBooking = async (booking, user) => {
     gatewayOrderId,
     status: 'created',
     invoiceNumber: `INV-${Date.now()}`,
-    metadata: { purpose: 'booking', bookingId: String(booking._id) },
+    metadata: { purpose: 'booking', paymentStage: 'advance', bookingId: String(booking._id) },
   });
 
   const payu = buildPayuPayload({
@@ -96,7 +96,7 @@ export const createBooking = catchAsync(async (req, res) => {
     travelDistanceKm: Math.round(km * 100) / 100, travelRatePerKm: Number(provider.travelRatePerKm || 0),
     travelCharge, labourCharge, estimatedPartsAmount: partsEstimate, advanceAmount,
     pricingBreakdown: { travel: travelCharge, labour: labourCharge, estimatedParts: partsEstimate, partsPaymentMode: paymentMethod === 'cod' ? 'cash_after_work' : 'online' },
-    paymentMethod, status: 'pending', paymentStatus: 'pending',
+    paymentMethod, status: 'pending', paymentStatus: 'pending', advancePaymentStatus: 'pending', finalPaymentStatus: 'pending',
     timeline: [{ status: 'pending', note: 'Awaiting online advance payment before provider dispatch' }],
   });
 
