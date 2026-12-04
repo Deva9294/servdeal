@@ -124,73 +124,87 @@ export default function ProviderOnboardingPage() {
     if (docType === 'profilePhoto') {
       fd.append('image', file);
       fd.append('type', 'profilePicture');
-      const res = await api.post('/providers/image', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const res = await api.post('/providers/image', fd);
       return res.data.url;
     }
     fd.append('document', file);
     fd.append('docType', docType);
-    const res = await api.post('/providers/document', fd, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const res = await api.post('/providers/document', fd);
     return res.data.url || res.data.documentUrl;
   };
 
   const finish = async () => {
+    if (!form.businessName.trim()) {
+      toast.error('Enter your business name');
+      return;
+    }
+    if (!form.shopAddress.trim()) {
+      toast.error('Enter your shop address');
+      return;
+    }
+    if (form.location.lat === 0 && form.location.lng === 0) {
+      toast.error('Capture your live GPS location first');
+      return;
+    }
+    if (form.services.length === 0) {
+      toast.error('Select at least one service');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      // Upload documents first
-      let aadhaarUrl = '';
-      let panUrl = '';
-      let profilePhotoUrl = '';
+      const selectedServices = categories.flatMap((category) =>
+        category.services.filter((service) => form.services.includes(service.slug))
+      );
+      const profilePayload = {
+        shopName: form.businessName.trim(),
+        bio: form.bio,
+        shopAddress: { line1: form.shopAddress.trim() },
+        address: { lat: form.location.lat, lng: form.location.lng },
+        shopLocation: { lat: form.location.lat, lng: form.location.lng },
+        maxTravelDistanceKm: 20,
+        skills: selectedServices.map((service) => ({
+          name: service.name,
+          experienceYears: form.experienceYears,
+        })),
+        serviceSlugs: form.services,
+        bankDetails: {
+          accountHolderName: form.accountName,
+          accountNumber: form.accountNumber,
+          ifscCode: form.ifsc,
+        },
+        requestVerification: false,
+      };
+
+      // Create the profile before uploads; upload endpoints persist files against this profile.
+      await api.post('/providers/profile', profilePayload);
 
       if (files.aadhaar) {
         setUploadingDoc('aadhaar');
-        try {
-          aadhaarUrl = await uploadDocument(files.aadhaar, 'aadhaar');
-        } catch {
-          toast.error('Aadhaar upload failed');
-        }
+        await uploadDocument(files.aadhaar, 'aadhaar');
       }
       if (files.pan) {
         setUploadingDoc('pan');
-        try {
-          panUrl = await uploadDocument(files.pan, 'pan');
-        } catch {
-          toast.error('PAN upload failed');
-        }
+        await uploadDocument(files.pan, 'pan');
       }
       if (files.profilePhoto) {
         setUploadingDoc('profilePhoto');
-        try {
-          profilePhotoUrl = await uploadDocument(files.profilePhoto, 'profilePhoto');
-        } catch {
-          toast.error('Profile photo upload failed');
-        }
+        await uploadDocument(files.profilePhoto, 'profilePhoto');
       }
+
       setUploadingDoc(null);
-
-      const payload = {
-        ...form,
-        bankDetails: {
-          accountName: form.accountName,
-          accountNumber: form.accountNumber,
-          ifsc: form.ifsc,
-        },
-        location: form.location.lat !== 0 ? form.location : undefined,
-        aadhaarUrl,
-        panUrl,
-        profilePhotoUrl,
+      await api.post('/providers/profile', {
+        ...profilePayload,
         requestVerification: true,
-      };
+      });
 
-      await api.post('/providers/register', payload);
-      toast.success('Registration submitted for approval!');
-      router.push('/provider/dashboard');
+      toast.success('Registration submitted for admin verification!');
+      router.push('/provider');
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(msg || 'Registration failed. Please try again.');
+      const response = (err as {
+        response?: { data?: { message?: string; error?: string } };
+      })?.response?.data;
+      toast.error(response?.message || response?.error || 'Registration or upload failed. Please retry.');
     } finally {
       setSubmitting(false);
       setUploadingDoc(null);
