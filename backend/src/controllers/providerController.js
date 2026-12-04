@@ -1,5 +1,6 @@
 import Provider from '../models/Provider.js';
 import User from '../models/User.js';
+import ProviderProfile from '../models/ProviderProfile.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -191,7 +192,12 @@ export const toggleOnline = catchAsync(async (req, res) => {
     }
   }
   provider.isOnline = !provider.isOnline;
+  if (provider.isOnline) provider.lastOnlineAt = new Date();
   await provider.save();
+  await ProviderProfile.findOneAndUpdate(
+    { user: req.user._id },
+    { $set: { isAvailable: provider.isOnline } }
+  );
   res.json({ success: true, data: { isOnline: provider.isOnline } });
 });
 
@@ -274,14 +280,30 @@ export const updateLocation = catchAsync(async (req, res) => {
   if (lat == null || lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
     throw new AppError('Valid latitude and longitude are required.', 400);
   }
+  const updatedAt = new Date();
   const provider = await Provider.findOneAndUpdate(
     { user: req.user._id },
     {
-      currentLocation: { type: 'Point', coordinates: [longitude, latitude] },
-      locationUpdatedAt: new Date(),
+      $set: {
+        currentLocation: { type: 'Point', coordinates: [longitude, latitude] },
+        shopLocation: { type: 'Point', coordinates: [longitude, latitude] },
+        locationUpdatedAt: updatedAt,
+      },
     },
     { new: true }
   );
   if (!provider) throw new AppError('Provider profile not found', 404);
+
+  await ProviderProfile.findOneAndUpdate(
+    { user: req.user._id },
+    {
+      $set: {
+        'shopLocation.lat': latitude,
+        'shopLocation.lng': longitude,
+        'address.lat': latitude,
+        'address.lng': longitude,
+      },
+    }
+  );
   res.json({ success: true, data: provider.currentLocation });
 });
