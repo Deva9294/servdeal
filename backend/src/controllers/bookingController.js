@@ -383,6 +383,46 @@ export const completeJob = catchAsync(async (req, res) => {
   res.json({ success: true, data: booking });
 });
 
+export const confirmCashPayment = catchAsync(async (req, res) => {
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider not found', 404);
+
+  const booking = await Booking.findOne({
+    _id: req.params.id,
+    provider: provider._id,
+    status: 'completed',
+  });
+  if (!booking) throw new AppError('Completed booking not found.', 404);
+  if (booking.paymentMethod !== 'cod') {
+    throw new AppError('Cash balance confirmation is available only for COD bookings.', 400);
+  }
+  if (booking.finalPaymentStatus === 'paid') {
+    return res.json({ success: true, data: booking, message: 'Cash payment was already confirmed.' });
+  }
+
+  const total = Number(booking.finalAmount ?? booking.estimatedAmount ?? 0);
+  const advance = Number(booking.advanceAmount || 0);
+  const balance = Math.max(0, total - advance);
+  if (balance < 1) throw new AppError('No cash balance is due for this booking.', 400);
+
+  booking.finalPaymentStatus = 'paid';
+  pushTimeline(booking, 'paid', `Cash balance of ₹${balance.toFixed(2)} received by provider`);
+  await booking.save();
+
+  const io = req.app.get('io');
+  const payload = { bookingId: booking._id, finalPaymentStatus: 'paid', amount: balance };
+  io?.to(`user:${booking.customer}`).emit('booking:payment_received', payload);
+  io?.to(`booking:${booking._id}`).emit('booking:payment_received', payload);
+  await Notification.create({
+    user: booking.customer,
+    title: 'Cash Payment Confirmed',
+    message: `Your cash balance of ₹${balance.toFixed(2)} was confirmed for booking ${booking.bookingId}.`,
+    type: 'payment',
+  });
+
+  res.json({ success: true, data: booking, message: 'Cash payment confirmed.' });
+});
+
 export const getAllBookings = catchAsync(async (req, res) => {
   const bookings = await Booking.find()
     .populate('service', 'name')
