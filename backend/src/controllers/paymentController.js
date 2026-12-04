@@ -132,14 +132,34 @@ export const payuCallback = catchAsync(async (req, res) => {
     return res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
 
-  const payment = await Payment.findOneAndUpdate(
-    { gatewayOrderId: String(txnid) },
-    { status: status === 'success' ? 'paid' : 'failed', gatewayPaymentId: String(mihpayid) },
-    { new: true }
-  );
+  const payment = await Payment.findOne({ gatewayOrderId: String(txnid) });
   if (!payment) {
     return res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
+
+  // A valid PayU hash is necessary but also bind the callback to the exact stored amount.
+  if (Number(payload.amount).toFixed(2) !== Number(payment.amount).toFixed(2)) {
+    return res.redirect(`${clientUrl}/dashboard?payment=failed`);
+  }
+
+  // PayU may retry callbacks. Do not duplicate booking notifications or timeline events.
+  if (payment.status === 'paid') {
+    const existingBooking = await Booking.findById(payment.metadata?.bookingId);
+    return existingBooking
+      ? res.redirect(`${clientUrl}/dashboard/bookings/${existingBooking._id}?payment=success`)
+      : res.redirect(`${clientUrl}/dashboard?payment=failed`);
+  }
+
+  if (status !== 'success') {
+    payment.status = 'failed';
+    payment.gatewayPaymentId = String(mihpayid || '');
+    await payment.save();
+    return res.redirect(`${clientUrl}/dashboard?payment=failed`);
+  }
+
+  payment.status = 'paid';
+  payment.gatewayPaymentId = String(mihpayid || '');
+  await payment.save();
 
   if (status === 'success') {
     const booking = await Booking.findByIdAndUpdate(
