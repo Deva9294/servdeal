@@ -63,14 +63,14 @@ function BookForm() {
   const loadProviders = useCallback(async (lat: number, lng: number) => {
     try {
       const { data } = await api.get('/providers/nearby', {
-        params: { lat, lng, category: service.name },
+        params: { lat, lng, category: slug },
       });
       setProviders(data.data || []);
       if (!data.data?.length) toast.error('No available providers within 20 km for this service');
     } catch {
       toast.error('Could not load nearby providers');
     }
-  }, [service.name]);
+  }, [slug]);
 
   useEffect(() => {
     if (coords) loadProviders(coords.lat, coords.lng);
