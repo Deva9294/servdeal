@@ -61,6 +61,18 @@ const bookingSchema = new mongoose.Schema(
       enum: ['pending', 'paid', 'failed'],
       default: 'pending',
     },
+    // Keep the advance and post-service balance separate; paymentStatus remains
+    // the advance flag for compatibility with provider booking visibility.
+    advancePaymentStatus: {
+      type: String,
+      enum: ['pending', 'paid', 'failed'],
+      default: 'pending',
+    },
+    finalPaymentStatus: {
+      type: String,
+      enum: ['pending', 'paid', 'failed'],
+      default: 'pending',
+    },
     payuPaymentLink: { type: String },
     payuTxnId: { type: String },
 
