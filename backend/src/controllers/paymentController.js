@@ -20,52 +20,65 @@ export const createOrder = catchAsync(async (req, res) => {
   if (String(booking.customer) !== String(req.user._id)) {
     throw new AppError('Not your booking', 403);
   }
-  if (booking.paymentStatus === 'paid') {
-    throw new AppError('Payment already done for this booking', 400);
+  if (booking.status !== 'completed') {
+    throw new AppError('Final payment is available after the service is completed.', 400);
   }
   if (booking.status === 'cancelled') {
     throw new AppError('Booking is cancelled', 400);
   }
 
-  const payAmount = booking.finalAmount || booking.estimatedAmount || 0;
-  if (!payAmount || payAmount < 1) throw new AppError('Invalid amount', 400);
-  if (!isPayuConfigured()) {
-    throw new AppError('PayU is not configured', 503);
-  }
+  const advancePaid = booking.advancePaymentStatus === 'paid' || booking.paymentStatus === 'paid';
+  if (!advancePaid) throw new AppError('Booking advance payment is not confirmed.', 400);
 
-  const gatewayOrderId = `ORD-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-  const payment = await Payment.create({
+  const finalAlreadyPaid = booking.finalPaymentStatus === 'paid'
+    || await Payment.exists({ booking: booking._id, status: 'paid', 'metadata.paymentStage': 'final' });
+  if (finalAlreadyPaid) throw new AppError('Final payment already completed for this booking.', 400);
+
+  const totalAmount = Number(booking.finalAmount ?? booking.estimatedAmount ?? 0);
+  const advanceAmount = Number(booking.advanceAmount || 0);
+  const payAmount = Math.round(Math.max(0, totalAmount - advanceAmount) * 100) / 100;
+  if (payAmount < 1) throw new AppError('No outstanding balance remains for this booking.', 400);
+  if (!isPayuConfigured()) throw new AppError('PayU is not configured', 503);
+
+  const pendingPayment = await Payment.findOne({
+    booking: booking._id,
+    status: 'created',
+    'metadata.paymentStage': 'final',
+  }).sort('-createdAt');
+
+  const payment = pendingPayment || await Payment.create({
     booking: booking._id,
     user: req.user._id,
     amount: payAmount,
     gateway: 'payu',
-    gatewayOrderId,
+    gatewayOrderId: `ORD-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
     status: 'created',
     invoiceNumber: `INV-${Date.now()}`,
-    metadata: { purpose: 'booking', bookingId: String(booking._id) },
+    metadata: { purpose: 'booking', paymentStage: 'final', bookingId: String(booking._id) },
   });
+
+  if (Number(payment.amount).toFixed(2) !== payAmount.toFixed(2)) {
+    throw new AppError('A previous payment attempt has a different balance. Contact support before retrying.', 409);
+  }
 
   const payuPayload = buildPayuPayload({
     amount: payAmount,
-    txnid: gatewayOrderId,
-    productinfo: `Booking ${booking.bookingId}`,
+    txnid: payment.gatewayOrderId,
+    productinfo: `Final balance for booking ${booking.bookingId}`,
     firstname: req.user.name || 'Customer',
     email: req.user.email || '',
     phone: req.user.phone || '',
-    purpose: 'booking',
+    purpose: 'booking_final',
     bookingId: String(booking._id),
     paymentId: String(payment._id),
   });
-
-  // Save payment link on booking
-  booking.payuPaymentLink = payuPayload.action || '';
-  await booking.save();
 
   res.json({
     success: true,
     gateway: 'payu',
     paymentId: payment._id,
     bookingId: booking._id,
+    amount: payAmount,
     payu: payuPayload,
   });
 });
@@ -179,7 +192,13 @@ export const payuCallback = catchAsync(async (req, res) => {
       { new: true }
     );
     if (booking) {
-      if (booking.status === 'pending') {
+      if (payment.metadata?.paymentStage === 'final') {
+        booking.finalPaymentStatus = 'paid';
+      } else {
+        booking.advancePaymentStatus = 'paid';
+        booking.paymentStatus = 'paid';
+      }
+      if (booking.status === 'pending' && payment.metadata?.paymentStage !== 'final') {
         const provider = await Provider.findById(booking.provider);
         if (provider) {
           const io = req.app.get('io');
