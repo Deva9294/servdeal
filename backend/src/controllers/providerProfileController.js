@@ -153,11 +153,8 @@ export const getMyProfile = catchAsync(async (req, res) => {
 // Toggle availability
 export const toggleAvailability = catchAsync(async (req, res) => {
   const requestedAvailable = Boolean(req.body.isAvailable);
-  const profile = await ProviderProfile.findOneAndUpdate(
-    { user: req.user._id },
-    { $setOnInsert: { user: req.user._id } },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
-  );
+  const profile = await ProviderProfile.findOne({ user: req.user._id });
+  if (!profile) throw new AppError('Provider profile not found', 404);
 
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider profile is not synced yet. Save your profile first.', 409);
@@ -232,8 +229,11 @@ export const uploadDocument = catchAsync(async (req, res) => {
   const allowedTypes = ['aadhaar', 'pan', 'driving_license', 'certificate', 'skill_proof', 'udyam', 'shop_license'];
   if (!allowedTypes.includes(docType)) throw new AppError('Invalid document type', 400);
 
-  const profile = await ProviderProfile.findOne({ user: req.user._id });
-  if (!profile) throw new AppError('Provider profile not found', 404);
+  const profile = await ProviderProfile.findOneAndUpdate(
+    { user: req.user._id },
+    { $setOnInsert: { user: req.user._id } },
+    { new: true, upsert: true, setDefaultsOnInsert: true }
+  );
 
   const selectedSkill = docType === 'certificate' || docType === 'skill_proof'
     ? profile.skills.id(req.body.skillId)
