@@ -8,108 +8,67 @@ import { cn } from '@/lib/utils';
 import { LucideIcon, Star } from 'lucide-react';
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; badge?: number };
-
-export type SidebarProfile = {
-  name?: string;
-  role?: string;
-  avatar?: string;
-  rating?: number;
-  isOnline?: boolean;
-};
+export type SidebarProfile = { name?: string; role?: string; avatar?: string; rating?: number; isOnline?: boolean };
 
 export function DashboardSidebar({
   items,
   title,
   dark = false,
   profile,
+  mobileNav = false,
 }: {
   items: NavItem[];
   title?: string;
   dark?: boolean;
   profile?: SidebarProfile;
+  mobileNav?: boolean;
 }) {
   const pathname = usePathname();
 
   return (
-    <aside
-      className={cn(
-        'flex w-64 flex-col border-r',
-        dark ? 'bg-brand-navy text-white border-white/10' : 'bg-white border-slate-200'
-      )}
-    >
-      <div className="p-4">
+    <aside className={cn(
+      'shrink-0 border-r',
+      mobileNav ? 'flex w-full flex-col border-b lg:min-h-screen lg:w-64 lg:border-b-0' : 'hidden w-64 flex-col lg:flex',
+      dark ? 'bg-brand-navy text-white border-white/10' : 'bg-white border-slate-200'
+    )}>
+      <div className="flex items-center justify-between gap-3 px-4 py-3 lg:block lg:p-5">
         <Logo monochrome={dark} />
-        {title && <p className="mt-2 text-xs text-white/60">{title}</p>}
+        {title && <p className={cn('hidden mt-2 text-[10px] font-semibold tracking-[.12em] lg:block', dark ? 'text-white/55' : 'text-slate-400')}>{title}</p>}
+        {profile && <div className="flex items-center gap-2 lg:hidden">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-orange text-sm font-bold text-white">{(profile.name || 'U').charAt(0).toUpperCase()}</div>
+          <span className="max-w-32 truncate text-xs font-semibold">{profile.name || 'User'}</span>
+        </div>}
       </div>
 
-      {profile && (
-        <div className="px-4 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              {profile.avatar ? (
-                <Image 
-                  src={profile.avatar} 
-                  alt={profile.name || 'User'} 
-                  width={48} 
-                  height={48} 
-                  className="h-12 w-12 rounded-full object-cover" 
-                />
-              ) : (
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-orange text-white font-bold text-lg">
-                  {(profile.name || 'U').charAt(0).toUpperCase()}
-                </div>
-              )}
-              {profile.isOnline !== undefined && (
-                <span
-                  className={cn(
-                    'absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2',
-                    dark ? 'border-brand-navy' : 'border-white',
-                    profile.isOnline ? 'bg-green-500' : 'bg-slate-400'
-                  )}
-                />
-              )}
-            </div>
-            <div className="min-w-0">
-              <p className="font-semibold text-sm truncate">{profile.name || 'User'}</p>
-              {profile.role && <p className="text-xs text-slate-400 truncate">{profile.role}</p>}
-              {profile.rating !== undefined && profile.rating > 0 && (
-                <div className="flex items-center gap-1 mt-0.5">
-                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                  <span className="text-xs">{profile.rating.toFixed(1)}</span>
-                </div>
-              )}
-            </div>
+      {profile && <div className="hidden px-4 pb-5 lg:block">
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            {profile.avatar ? <Image src={profile.avatar} alt={profile.name || 'User'} width={48} height={48} className="h-12 w-12 rounded-full object-cover" /> : <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-orange text-lg font-bold text-white">{(profile.name || 'U').charAt(0).toUpperCase()}</div>}
+            {profile.isOnline !== undefined && <span className={cn('absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2', dark ? 'border-brand-navy' : 'border-white', profile.isOnline ? 'bg-green-500' : 'bg-slate-400')} />}
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{profile.name || 'User'}</p>
+            {profile.role && <p className="truncate text-xs text-slate-400">{profile.role}</p>}
+            {profile.rating !== undefined && profile.rating > 0 && <div className="mt-0.5 flex items-center gap-1"><Star className="h-3 w-3 fill-amber-400 text-amber-400" /><span className="text-xs">{profile.rating.toFixed(1)}</span></div>}
           </div>
         </div>
-      )}
+      </div>}
 
-      <nav className="flex-1 space-y-1 px-3 overflow-y-auto">
+      <nav className={cn(
+        'min-w-0 flex-1',
+        mobileNav ? 'flex flex-row gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-4' : 'hidden space-y-1 overflow-y-auto px-3 pb-4 lg:block'
+      )}>
         {items.map((item) => {
-          const active = pathname === item.href || pathname.startsWith(item.href + '/');
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
-                dark
-                  ? active
-                    ? 'bg-brand-orange/20 text-brand-orange'
-                    : 'text-white/70 hover:bg-white/10'
-                  : active
-                    ? 'bg-orange-50 text-brand-orange'
-                    : 'text-slate-600 hover:bg-slate-50'
-              )}
-            >
-              <item.icon className="h-5 w-5" />
-              {item.label}
-              {item.badge ? (
-                <span className="ml-auto rounded-full bg-brand-orange px-2 py-0.5 text-xs text-white">
-                  {item.badge}
-                </span>
-              ) : null}
-            </Link>
-          );
+          const active = pathname === item.href || (item.href !== '/admin' && item.href !== '/provider' && item.href !== '/dashboard' && pathname.startsWith(item.href + '/')) || (['/admin', '/provider', '/dashboard'].includes(item.href) && pathname === item.href);
+          return <Link key={item.href} href={item.href} className={cn(
+            'flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors lg:text-sm',
+            mobileNav && 'whitespace-nowrap lg:whitespace-normal',
+            dark ? active ? 'bg-brand-orange/20 text-orange-300' : 'text-white/70 hover:bg-white/10 hover:text-white' : active ? 'bg-orange-50 text-brand-orange' : 'text-slate-600 hover:bg-slate-50 hover:text-brand-navy'
+          )}>
+            <item.icon className="h-4 w-4 shrink-0 lg:h-5 lg:w-5" />
+            <span>{item.label}</span>
+            {item.badge ? <span className="ml-auto rounded-full bg-brand-orange px-2 py-0.5 text-[10px] text-white">{item.badge}</span> : null}
+          </Link>;
         })}
       </nav>
     </aside>
