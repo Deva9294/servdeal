@@ -236,11 +236,24 @@ export const uploadDocument = catchAsync(async (req, res) => {
     { new: true, upsert: true, setDefaultsOnInsert: true }
   );
 
-  const selectedSkill = docType === 'certificate' || docType === 'skill_proof'
-    ? profile.skills.id(req.body.skillId)
-    : null;
-  if ((docType === 'certificate' || docType === 'skill_proof') && !selectedSkill) {
-    throw new AppError('Select the skill this certificate belongs to', 400);
+  let selectedSkill = null;
+  if (docType === 'certificate' || docType === 'skill_proof') {
+    // Accept a service slug from the complete active catalogue, while retaining
+    // compatibility with older clients that submit an existing skill subdocument ID.
+    if (req.body.skillSlug) {
+      const service = await Service.findOne({ slug: req.body.skillSlug, isActive: true }).select('name slug');
+      if (!service) throw new AppError('Selected service was not found in the active catalogue.', 404);
+      selectedSkill = profile.skills.find((skill) => skill.name.toLowerCase() === service.name.toLowerCase());
+      if (!selectedSkill) {
+        profile.skills.push({ name: service.name, experienceYears: 0 });
+        selectedSkill = profile.skills[profile.skills.length - 1];
+      }
+    } else if (req.body.skillId) {
+      selectedSkill = profile.skills.id(req.body.skillId);
+    }
+    if (!selectedSkill) {
+      throw new AppError('Select a valid service for this certificate.', 400);
+    }
   }
 
   const result = await uploadToCloudinary(req.file.buffer, `providers/${req.user._id}/${docType}`, { type: 'authenticated' });
