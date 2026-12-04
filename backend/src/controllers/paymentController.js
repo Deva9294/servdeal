@@ -157,9 +157,20 @@ export const payuCallback = catchAsync(async (req, res) => {
     return res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
 
-  payment.status = 'paid';
-  payment.gatewayPaymentId = String(mihpayid || '');
-  await payment.save();
+  const claimedPayment = await Payment.findOneAndUpdate(
+    { _id: payment._id, status: { $ne: 'paid' } },
+    { $set: { status: 'paid', gatewayPaymentId: String(mihpayid || '') } },
+    { new: true }
+  );
+
+  // Another concurrent callback may have completed this transaction first.
+  if (!claimedPayment) {
+    const latestPayment = await Payment.findById(payment._id);
+    const existingBooking = await Booking.findById(payment.metadata?.bookingId);
+    return latestPayment?.status === 'paid' && existingBooking
+      ? res.redirect(`${clientUrl}/dashboard/bookings/${existingBooking._id}?payment=success`)
+      : res.redirect(`${clientUrl}/dashboard?payment=failed`);
+  }
 
   if (status === 'success') {
     const booking = await Booking.findByIdAndUpdate(
