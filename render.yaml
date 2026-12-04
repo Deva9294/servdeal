@@ -5,6 +5,7 @@ services:
     rootDir: backend
     buildCommand: npm install
     startCommand: node src/server.js
+    healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
         value: production
@@ -45,6 +46,7 @@ services:
     rootDir: frontend
     buildCommand: npm install && npm run build
     startCommand: npx next start -p $PORT
+    healthCheckPath: /
     envVars:
       - key: NODE_ENV
         value: production
