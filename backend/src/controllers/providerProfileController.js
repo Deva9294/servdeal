@@ -108,11 +108,6 @@ export const upsertProfile = catchAsync(async (req, res) => {
     skills: (profile.skills || []).map((s) => s.name),
     city: profile.address?.city || profile.primaryServiceArea || '',
     serviceRadiusKm: Math.min(20, Math.max(1, Number(profile.maxTravelDistanceKm) || 20)),
-    ...(validCoordinates ? {
-      currentLocation: { type: 'Point', coordinates },
-      locationUpdatedAt: new Date(),
-      shopLocation: { type: 'Point', coordinates },
-    } : {}),
     shopPhoto: profile.shopPhoto || '',
     profilePicture: profile.profilePicture || '',
     shopAddress: profile.shopAddress || undefined,
@@ -129,7 +124,22 @@ export const upsertProfile = catchAsync(async (req, res) => {
       : profile.overallStatus === 'rejected'
         ? 'rejected'
         : 'pending_verification',
+    // Keep discoverability and provider availability governed by the same approved profile.
+    isOnline: profile.overallStatus === 'approved' && Boolean(profile.isAvailable),
   };
+
+  // Editing documents or a bio must not make an old GPS fix appear fresh.
+  if (validCoordinates) {
+    const oldCoordinates = providerDoc?.currentLocation?.coordinates || [];
+    const locationChanged = oldCoordinates.length !== 2
+      || Math.abs(Number(oldCoordinates[0]) - coordinates[0]) > 0.000001
+      || Math.abs(Number(oldCoordinates[1]) - coordinates[1]) > 0.000001;
+    providerData.currentLocation = { type: 'Point', coordinates };
+    providerData.shopLocation = { type: 'Point', coordinates };
+    providerData.locationUpdatedAt = locationChanged || !providerDoc?.locationUpdatedAt
+      ? new Date()
+      : providerDoc.locationUpdatedAt;
+  }
 
   if (providerDoc) {
     Object.assign(providerDoc, providerData);
