@@ -16,7 +16,11 @@ before(async () => {
   process.env.CLIENT_URL = 'http://localhost:3000';
 
   // MongoDB 7 binaries use the OpenSSL 3 runtime available on current GitHub runners.
-  mongod = await MongoMemoryServer.create({ binary: { version: '7.0.14' } });
+  mongod = await MongoMemoryServer.create({
+    binary: { version: '7.0.14' },
+    // MongoDB 7 removed ephemeralForTest; use the supported WiredTiger engine in CI.
+    instance: { storageEngine: 'wiredTiger' },
+  });
   process.env.MONGO_URI = mongod.getUri();
   await mongoose.connect(process.env.MONGO_URI);
 

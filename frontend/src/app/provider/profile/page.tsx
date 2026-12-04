@@ -8,6 +8,8 @@ import { useAuth } from '@/hooks/useAuth';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 
+interface ServiceOption { _id: string; name: string; slug: string; }
+
 interface ProviderProfile {
   overallStatus: string;
   isAvailable: boolean;
@@ -32,7 +34,9 @@ export default function ProviderProfilePage() {
   const [bio, setBio] = useState('');
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const [uploadingDoc, setUploadingDoc] = useState<string | null>(null);
-  const [selectedSkillId, setSelectedSkillId] = useState('');
+  const [selectedServiceSlug, setSelectedServiceSlug] = useState('');
+  const [allServices, setAllServices] = useState<ServiceOption[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(true);
   const [avatar, setAvatar] = useState<string>(user?.avatar || '');
   const [shopPhotos, setShopPhotos] = useState<string[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -52,9 +56,13 @@ export default function ProviderProfilePage() {
 
   useEffect(() => {
     fetchProfile();
+    api.get('/services/by-category')
+      .then(({ data }) => setAllServices((data.data || []).flatMap((category: { services?: ServiceOption[] }) => category.services || [])))
+      .catch(() => toast.error('Service catalogue could not be loaded'))
+      .finally(() => setServicesLoading(false));
   }, [fetchProfile]);
 
-  const handleDocUpload = async (docType: string, file: File, skillId?: string) => {
+  const handleDocUpload = async (docType: string, file: File, skillSlug?: string) => {
     if (file.size > 5 * 1024 * 1024) {
       toast.error('File too large. Max 5MB.');
       return;
@@ -63,7 +71,7 @@ export default function ProviderProfilePage() {
     const fd = new FormData();
     fd.append('document', file);
     fd.append('docType', docType);
-    if (skillId) fd.append('skillId', skillId);
+    if (skillSlug) fd.append('skillSlug', skillSlug);
     try {
       await api.post('/providers/document', fd);
       toast.success(`${docType.toUpperCase()} uploaded successfully`);
@@ -101,9 +109,7 @@ export default function ProviderProfilePage() {
     const fd = new FormData();
     fd.append('avatar', file);
     try {
-      const res = await api.post('/users/avatar', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const res = await api.post('/users/avatar', fd);
       setAvatar(res.data.avatar);
       toast.success('Profile photo updated');
     } catch {
@@ -282,17 +288,17 @@ export default function ProviderProfilePage() {
             </div>
           ))}
         </div>
-        {profile?.skills?.length ? (
+        {(allServices.length > 0 || servicesLoading) ? (
           <div className="mt-5 rounded-xl border p-4">
             <h4 className="font-medium">Skill Certificates</h4>
             <p className="mt-1 text-xs text-slate-500">Choose the skill before uploading its certificate. Files are stored privately.</p>
             <select
               className="mt-3 w-full rounded-lg border p-2 text-sm"
-              value={selectedSkillId}
-              onChange={(e) => setSelectedSkillId(e.target.value)}
+              value={selectedServiceSlug}
+              onChange={(e) => setSelectedServiceSlug(e.target.value)}
             >
-              <option value="">Select a skill</option>
-              {profile.skills.map((skill) => <option key={skill._id} value={skill._id}>{skill.name}</option>)}
+              <option value="">{servicesLoading ? 'Loading services…' : `Select a service (${allServices.length} available)`}</option>
+              {allServices.map((service) => <option key={service._id} value={service.slug}>{service.name}</option>)}
             </select>
             <input
               ref={(el) => { fileRefs.current.certificate = el; }}
@@ -301,19 +307,19 @@ export default function ProviderProfilePage() {
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file && selectedSkillId) handleDocUpload('certificate', file, selectedSkillId);
+                if (file && selectedServiceSlug) handleDocUpload('certificate', file, selectedServiceSlug);
               }}
             />
             <Button
               variant="outline"
               size="sm"
               className="mt-3"
-              disabled={!selectedSkillId || uploadingDoc === 'certificate'}
+              disabled={!selectedServiceSlug || servicesLoading || uploadingDoc === 'certificate'}
               onClick={() => fileRefs.current.certificate?.click()}
             >
               {uploadingDoc === 'certificate' ? 'Uploading...' : 'Upload Skill Certificate'}
             </Button>
-            {hasCert && <p className="mt-2 text-xs text-green-600">Existing skill certificates are listed in your skill records.</p>}
+            {hasCert && <p className="mt-2 text-xs text-green-600">Existing skill certificates are saved in your service records.</p>}
           </div>
         ) : null}
       </Card>

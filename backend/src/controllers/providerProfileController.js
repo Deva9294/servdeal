@@ -108,11 +108,6 @@ export const upsertProfile = catchAsync(async (req, res) => {
     skills: (profile.skills || []).map((s) => s.name),
     city: profile.address?.city || profile.primaryServiceArea || '',
     serviceRadiusKm: Math.min(20, Math.max(1, Number(profile.maxTravelDistanceKm) || 20)),
-    ...(validCoordinates ? {
-      currentLocation: { type: 'Point', coordinates },
-      locationUpdatedAt: new Date(),
-      shopLocation: { type: 'Point', coordinates },
-    } : {}),
     shopPhoto: profile.shopPhoto || '',
     profilePicture: profile.profilePicture || '',
     shopAddress: profile.shopAddress || undefined,
@@ -129,7 +124,22 @@ export const upsertProfile = catchAsync(async (req, res) => {
       : profile.overallStatus === 'rejected'
         ? 'rejected'
         : 'pending_verification',
+    // Keep discoverability and provider availability governed by the same approved profile.
+    isOnline: profile.overallStatus === 'approved' && Boolean(profile.isAvailable),
   };
+
+  // Editing documents or a bio must not make an old GPS fix appear fresh.
+  if (validCoordinates) {
+    const oldCoordinates = providerDoc?.currentLocation?.coordinates || [];
+    const locationChanged = oldCoordinates.length !== 2
+      || Math.abs(Number(oldCoordinates[0]) - coordinates[0]) > 0.000001
+      || Math.abs(Number(oldCoordinates[1]) - coordinates[1]) > 0.000001;
+    providerData.currentLocation = { type: 'Point', coordinates };
+    providerData.shopLocation = { type: 'Point', coordinates };
+    providerData.locationUpdatedAt = locationChanged || !providerDoc?.locationUpdatedAt
+      ? new Date()
+      : providerDoc.locationUpdatedAt;
+  }
 
   if (providerDoc) {
     Object.assign(providerDoc, providerData);
@@ -236,11 +246,24 @@ export const uploadDocument = catchAsync(async (req, res) => {
     { new: true, upsert: true, setDefaultsOnInsert: true }
   );
 
-  const selectedSkill = docType === 'certificate' || docType === 'skill_proof'
-    ? profile.skills.id(req.body.skillId)
-    : null;
-  if ((docType === 'certificate' || docType === 'skill_proof') && !selectedSkill) {
-    throw new AppError('Select the skill this certificate belongs to', 400);
+  let selectedSkill = null;
+  if (docType === 'certificate' || docType === 'skill_proof') {
+    // Accept a service slug from the complete active catalogue, while retaining
+    // compatibility with older clients that submit an existing skill subdocument ID.
+    if (req.body.skillSlug) {
+      const service = await Service.findOne({ slug: req.body.skillSlug, isActive: true }).select('name slug');
+      if (!service) throw new AppError('Selected service was not found in the active catalogue.', 404);
+      selectedSkill = profile.skills.find((skill) => skill.name.toLowerCase() === service.name.toLowerCase());
+      if (!selectedSkill) {
+        profile.skills.push({ name: service.name, experienceYears: 0 });
+        selectedSkill = profile.skills[profile.skills.length - 1];
+      }
+    } else if (req.body.skillId) {
+      selectedSkill = profile.skills.id(req.body.skillId);
+    }
+    if (!selectedSkill) {
+      throw new AppError('Select a valid service for this certificate.', 400);
+    }
   }
 
   const result = await uploadToCloudinary(req.file.buffer, `providers/${req.user._id}/${docType}`, { type: 'authenticated' });
@@ -368,9 +391,16 @@ export const verifyProvider = catchAsync(async (req, res) => {
     providerDoc.categories = serviceDocs.map((service) => service.slug);
     providerDoc.services = serviceDocs.map((service) => service._id);
     if (hasCoords) {
+      const oldCoords = providerDoc.currentLocation?.coordinates || [];
+      const locationChanged = oldCoords.length !== 2
+        || Math.abs(Number(oldCoords[0]) - coords[0]) > 0.000001
+        || Math.abs(Number(oldCoords[1]) - coords[1]) > 0.000001;
       providerDoc.currentLocation = { type: 'Point', coordinates: coords };
       providerDoc.shopLocation = { type: 'Point', coordinates: coords };
-      providerDoc.locationUpdatedAt = new Date();
+      // Admin approval must not refresh a stale GPS reading.
+      if (locationChanged || !providerDoc.locationUpdatedAt) {
+        providerDoc.locationUpdatedAt = new Date();
+      }
     }
     providerDoc.serviceRadiusKm = Math.min(20, Math.max(1, Number(profile.maxTravelDistanceKm) || 20));
     providerDoc.shopAddress = profile.shopAddress || providerDoc.shopAddress;
