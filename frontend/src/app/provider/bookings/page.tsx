@@ -233,7 +233,7 @@ export default function ProviderBookingsPage() {
                   </Button>
                 </>
               )}
-              {b.status === 'completed' && b.paymentMethod === 'cod' && b.finalPaymentStatus !== 'paid' && (
+              {b.status === 'completed' && b.paymentMethod === 'cod' && b.finalPaymentStatus !== 'paid' && Number(b.finalAmount ?? b.estimatedAmount ?? 0) > Number(b.advanceAmount || 0) && (
                 <Button size="sm" onClick={() => cashPaymentMutation.mutate(b._id)} disabled={cashPaymentMutation.isPending}>
                   Confirm cash received
                 </Button>
