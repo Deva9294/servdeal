@@ -14,6 +14,7 @@ interface ProviderProfile {
   rating: number;
   reviewCount: number;
   bio?: string;
+  shopPhoto?: string;
   panDoc?: { url: string; isPrivate?: boolean };
   aadhaarDoc?: { url: string; isPrivate?: boolean };
   drivingLicenseDoc?: { url: string; isPrivate?: boolean };
@@ -41,6 +42,7 @@ export default function ProviderProfilePage() {
       const { data } = await api.get('/providers/profile/me');
       setProfile(data.profile);
       setBio(data.profile.bio || '');
+      setShopPhotos(data.profile.shopPhoto ? [data.profile.shopPhoto] : []);
     } catch {
       toast.error('Failed to load profile');
     } finally {
@@ -63,9 +65,7 @@ export default function ProviderProfilePage() {
     fd.append('docType', docType);
     if (skillId) fd.append('skillId', skillId);
     try {
-      await api.post('/providers/document', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      await api.post('/providers/document', fd);
       toast.success(`${docType.toUpperCase()} uploaded successfully`);
       fetchProfile();
     } catch (err: unknown) {
@@ -120,12 +120,11 @@ export default function ProviderProfilePage() {
     }
     setUploadingPhoto(true);
     const fd = new FormData();
-    fd.append('photo', file);
+    fd.append('image', file);
+    fd.append('type', 'shopPhoto');
     try {
-      const res = await api.post('/providers/shop-photo', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      setShopPhotos((prev) => [...prev, res.data.url]);
+      const res = await api.post('/providers/image', fd);
+      setShopPhotos([res.data.url]);
       toast.success('Shop photo added');
     } catch {
       toast.error('Upload failed');

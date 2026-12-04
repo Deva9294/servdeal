@@ -1,8 +1,15 @@
 import { v2 as cloudinary } from 'cloudinary';
 
 function ensureConfigured() {
-  if (!cloudinary.config().cloud_name) {
-    throw new Error('Cloudinary not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET env vars.');
+  const config = cloudinary.config();
+  const missing = [
+    ['CLOUDINARY_CLOUD_NAME', config.cloud_name],
+    ['CLOUDINARY_API_KEY', config.api_key],
+    ['CLOUDINARY_API_SECRET', config.api_secret],
+  ].filter(([, value]) => !value).map(([name]) => name);
+
+  if (missing.length) {
+    throw new Error(`File storage is not configured on the server. Add these Render environment variables: ${missing.join(', ')}.`);
   }
 }
 

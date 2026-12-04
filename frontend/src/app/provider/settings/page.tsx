@@ -28,7 +28,7 @@ export default function ProviderSettingsPage() {
       const { data } = await api.get('/providers/settings');
       setSettings(s => ({ ...s, ...data.data }));
     } catch {
-      // Use defaults
+      // Use defaults when optional settings are not available.
     }
   }, []);
 
@@ -41,8 +41,9 @@ export default function ProviderSettingsPage() {
     try {
       await api.patch('/providers/settings', settings);
       toast.success('Settings saved successfully');
-    } catch {
-      toast.error('Failed to save settings');
+    } catch (err: unknown) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(message || 'Failed to save settings');
     } finally {
       setSaving(false);
     }
@@ -58,25 +59,25 @@ export default function ProviderSettingsPage() {
       <Card className="divide-y">
         <div className="flex justify-between p-4">
           <span>Notification sound</span>
-          <input 
-            type="checkbox" 
+          <input
+            type="checkbox"
             checked={settings.notificationSound}
             onChange={(e) => updateSetting('notificationSound', e.target.checked)}
-            className="accent-brand-orange" 
+            className="accent-brand-orange"
           />
         </div>
         <div className="flex justify-between p-4">
           <span>Auto-accept bookings</span>
-          <input 
-            type="checkbox" 
+          <input
+            type="checkbox"
             checked={settings.autoAcceptBookings}
             onChange={(e) => updateSetting('autoAcceptBookings', e.target.checked)}
-            className="accent-brand-orange" 
+            className="accent-brand-orange"
           />
         </div>
         <div className="flex justify-between p-4">
           <span>Navigation app</span>
-          <select 
+          <select
             className="border rounded-lg px-2 text-sm"
             value={settings.navigationApp}
             onChange={(e) => updateSetting('navigationApp', e.target.value)}
@@ -91,8 +92,8 @@ export default function ProviderSettingsPage() {
         <Button onClick={saveSettings} disabled={saving} className="flex-1">
           {saving ? 'Saving...' : 'Save Settings'}
         </Button>
-        <Link href="/provider/onboarding" className="flex-1">
-          <Button variant="outline" className="w-full">Update Documents</Button>
+        <Link href="/provider/profile" className="flex-1">
+          <Button variant="outline" className="w-full">Manage Profile & Documents</Button>
         </Link>
       </div>
       <Button variant="outline" className="w-full text-red-600 border-red-200" onClick={logout}>Logout</Button>
