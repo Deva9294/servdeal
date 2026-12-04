@@ -109,9 +109,7 @@ export default function ProviderProfilePage() {
     const fd = new FormData();
     fd.append('avatar', file);
     try {
-      const res = await api.post('/users/avatar', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const res = await api.post('/users/avatar', fd);
       setAvatar(res.data.avatar);
       toast.success('Profile photo updated');
     } catch {
