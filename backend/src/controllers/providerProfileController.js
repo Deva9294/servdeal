@@ -391,9 +391,16 @@ export const verifyProvider = catchAsync(async (req, res) => {
     providerDoc.categories = serviceDocs.map((service) => service.slug);
     providerDoc.services = serviceDocs.map((service) => service._id);
     if (hasCoords) {
+      const oldCoords = providerDoc.currentLocation?.coordinates || [];
+      const locationChanged = oldCoords.length !== 2
+        || Math.abs(Number(oldCoords[0]) - coords[0]) > 0.000001
+        || Math.abs(Number(oldCoords[1]) - coords[1]) > 0.000001;
       providerDoc.currentLocation = { type: 'Point', coordinates: coords };
       providerDoc.shopLocation = { type: 'Point', coordinates: coords };
-      providerDoc.locationUpdatedAt = new Date();
+      // Admin approval must not refresh a stale GPS reading.
+      if (locationChanged || !providerDoc.locationUpdatedAt) {
+        providerDoc.locationUpdatedAt = new Date();
+      }
     }
     providerDoc.serviceRadiusKm = Math.min(20, Math.max(1, Number(profile.maxTravelDistanceKm) || 20));
     providerDoc.shopAddress = profile.shopAddress || providerDoc.shopAddress;
