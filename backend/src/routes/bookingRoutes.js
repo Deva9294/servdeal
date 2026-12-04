@@ -22,5 +22,6 @@ router.post('/:id/work/start', restrictTo('provider'), ctrl.startWork);
 router.patch('/:id/location', restrictTo('provider'), ctrl.updateJobLocation);
 router.post('/:id/work-photos', restrictTo('provider'), workPhotoUpload.single('photo'), ctrl.uploadWorkPhoto);
 router.post('/:id/complete', restrictTo('provider'), ctrl.completeJob);
+router.post('/:id/cash-payment/received', restrictTo('provider'), ctrl.confirmCashPayment);
 
 export default router;
