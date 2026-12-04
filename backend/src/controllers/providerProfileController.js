@@ -81,27 +81,37 @@ export const upsertProfile = catchAsync(async (req, res) => {
   // Sync with Provider document so customer dashboard can find this provider
   let providerDoc = await Provider.findOne({ user: userId });
   const serviceSlugs = (profile.skills || []).map((s) => s.name?.toLowerCase().replace(/\s+/g, '-'));
-  const serviceDocs = await Service.find({ slug: { $in: serviceSlugs } }).select('_id');
+  const serviceDocs = await Service.find({ slug: { $in: serviceSlugs } }).select('_id slug');
   const serviceIds = serviceDocs.map((s) => s._id);
+  const coordinates = profile.shopLocation?.lat != null && profile.shopLocation?.lng != null
+    ? [Number(profile.shopLocation.lng), Number(profile.shopLocation.lat)]
+    : profile.address?.lat != null && profile.address?.lng != null
+      ? [Number(profile.address.lng), Number(profile.address.lat)]
+      : null;
+  const validCoordinates = coordinates && coordinates.every(Number.isFinite)
+    && coordinates[0] >= -180 && coordinates[0] <= 180
+    && coordinates[1] >= -90 && coordinates[1] <= 90;
 
   const providerData = {
     user: userId,
     businessName: profile.shopName || profile.bio?.slice(0, 50) || user.name,
     shopName: profile.shopName || '',
+    fullName: user.name || '',
+    phone: user.phone || '',
     bio: profile.bio || '',
     experienceYears: (profile.skills || []).reduce((sum, s) => sum + (s.experienceYears || 0), 0) / (profile.skills?.length || 1),
     services: serviceIds,
+    categories: serviceDocs.map((service) => service.slug),
     skills: (profile.skills || []).map((s) => s.name),
     city: profile.address?.city || profile.primaryServiceArea || '',
-    serviceRadiusKm: profile.maxTravelDistanceKm || 10,
-    currentLocation: profile.address?.lat != null && profile.address?.lng != null
-      ? { type: 'Point', coordinates: [Number(profile.address.lng), Number(profile.address.lat)] }
-      : undefined,
+    serviceRadiusKm: Math.min(20, Math.max(1, Number(profile.maxTravelDistanceKm) || 20)),
+    ...(validCoordinates ? {
+      currentLocation: { type: 'Point', coordinates },
+      locationUpdatedAt: new Date(),
+      shopLocation: { type: 'Point', coordinates },
+    } : {}),
     shopPhoto: profile.shopPhoto || '',
     profilePicture: profile.profilePicture || '',
-    shopLocation: profile.shopLocation?.lat && profile.shopLocation?.lng
-      ? { type: 'Point', coordinates: [profile.shopLocation.lng, profile.shopLocation.lat] }
-      : undefined,
     shopAddress: profile.shopAddress || undefined,
     bankDetails: profile.bankDetails
       ? {
@@ -140,17 +150,39 @@ export const getMyProfile = catchAsync(async (req, res) => {
 
 // Toggle availability
 export const toggleAvailability = catchAsync(async (req, res) => {
-  const { isAvailable } = req.body;
+  const requestedAvailable = Boolean(req.body.isAvailable);
   const profile = await ProviderProfile.findOneAndUpdate(
     { user: req.user._id },
-    { $set: { isAvailable: Boolean(isAvailable) } },
-    { new: true }
+    { $setOnInsert: { user: req.user._id } },
+    { new: true, upsert: true, setDefaultsOnInsert: true }
   );
-  if (!profile) throw new AppError('Provider profile not found', 404);
+
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider profile is not synced yet. Save your profile first.', 409);
+
+  if (requestedAvailable) {
+    if (provider.verificationStatus !== 'verified') {
+      throw new AppError('Your KYC must be approved before going online.', 403);
+    }
+    const [lng, lat] = provider.currentLocation?.coordinates || [];
+    const validLocation = Number.isFinite(lng) && Number.isFinite(lat)
+      && !(lng === 0 && lat === 0)
+      && provider.locationUpdatedAt
+      && Date.now() - new Date(provider.locationUpdatedAt).getTime() <= 10 * 60 * 1000;
+    if (!validLocation) {
+      throw new AppError('Update your live GPS location before going online.', 400);
+    }
+  }
+
+  profile.isAvailable = requestedAvailable;
+  await profile.save();
+  provider.isOnline = requestedAvailable;
+  if (requestedAvailable) provider.lastOnlineAt = new Date();
+  await provider.save();
 
   res.json({
     success: true,
-    message: `You are now ${isAvailable ? 'available' : 'offline'}`,
+    message: `You are now ${requestedAvailable ? 'available' : 'offline'}`,
     isAvailable: profile.isAvailable,
   });
 });
@@ -178,9 +210,14 @@ export const uploadImage = catchAsync(async (req, res) => {
   const profile = await ProviderProfile.findOneAndUpdate(
     { user: req.user._id },
     { $set: { [type]: result.secure_url } },
+    { new: true, upsert: true, setDefaultsOnInsert: true }
+  );
+
+  await Provider.findOneAndUpdate(
+    { user: req.user._id },
+    { $set: { [type]: result.secure_url } },
     { new: true }
   );
-  if (!profile) throw new AppError('Provider profile not found', 404);
 
   res.json({ success: true, message: 'Image uploaded', url: result.secure_url });
 });
@@ -304,6 +341,15 @@ export const verifyProvider = catchAsync(async (req, res) => {
 
   // Sync Provider model verification status and create if missing
   const providerDoc = await Provider.findOne({ user: profile.user });
+  const serviceSlugs = (profile.skills || []).map((s) => s.name?.toLowerCase().replace(/\s+/g, '-'));
+  const serviceDocs = await Service.find({ slug: { $in: serviceSlugs } }).select('_id slug');
+  const coords = profile.shopLocation?.lat != null && profile.shopLocation?.lng != null
+    ? [Number(profile.shopLocation.lng), Number(profile.shopLocation.lat)]
+    : profile.address?.lat != null && profile.address?.lng != null
+      ? [Number(profile.address.lng), Number(profile.address.lat)]
+      : null;
+  const hasCoords = coords && coords.every(Number.isFinite) && !(coords[0] === 0 && coords[1] === 0);
+
   if (providerDoc) {
     providerDoc.verificationStatus = status === 'approved'
       ? 'verified'
@@ -314,9 +360,14 @@ export const verifyProvider = catchAsync(async (req, res) => {
           : 'pending_verification';
     providerDoc.shopPhoto = profile.shopPhoto || providerDoc.shopPhoto;
     providerDoc.profilePicture = profile.profilePicture || providerDoc.profilePicture;
-    providerDoc.shopLocation = profile.shopLocation?.lat && profile.shopLocation?.lng
-      ? { type: 'Point', coordinates: [profile.shopLocation.lng, profile.shopLocation.lat] }
-      : providerDoc.shopLocation;
+    providerDoc.categories = serviceDocs.map((service) => service.slug);
+    providerDoc.services = serviceDocs.map((service) => service._id);
+    if (hasCoords) {
+      providerDoc.currentLocation = { type: 'Point', coordinates: coords };
+      providerDoc.shopLocation = { type: 'Point', coordinates: coords };
+      providerDoc.locationUpdatedAt = new Date();
+    }
+    providerDoc.serviceRadiusKm = Math.min(20, Math.max(1, Number(profile.maxTravelDistanceKm) || 20));
     providerDoc.shopAddress = profile.shopAddress || providerDoc.shopAddress;
     providerDoc.city = profile.address?.city || profile.primaryServiceArea || providerDoc.city || '';
     providerDoc.skills = (profile.skills || []).map((s) => s.name);
