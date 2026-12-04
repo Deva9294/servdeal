@@ -1,11 +1,9 @@
 'use client';
 
-import {
-  LayoutDashboard, User, Calendar, Wallet, Settings, LogOut,
-} from 'lucide-react';
+import { LayoutDashboard, User, Calendar, Wallet, Settings, LogOut } from 'lucide-react';
 import { DashboardSidebar } from '@/components/layout/DashboardSidebar';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Bell as BellIcon } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -23,43 +21,27 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
 
   useEffect(() => {
     if (!isInitializing && !isLoggedIn) router.replace('/login?redirect=/provider');
-    else if (!isInitializing && isLoggedIn && user?.role !== 'provider') {
-      router.replace(user?.role === 'admin' || user?.role === 'superadmin' ? '/admin' : '/dashboard');
-    }
+    else if (!isInitializing && isLoggedIn && user?.role !== 'provider') router.replace(user?.role === 'admin' || user?.role === 'superadmin' ? '/admin' : '/dashboard');
   }, [isLoggedIn, isInitializing, router, user?.role]);
 
   if (isInitializing || !isLoggedIn || user?.role !== 'provider') return null;
-
   const displayName = user?.name || 'Provider';
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
-      <DashboardSidebar
-        items={navItems}
-        dark
-        title="FIXING PROBLEMS, DELIVERING TRUST"
-        profile={{
-          name: displayName,
-          role: 'Service Provider',
-          avatar: user?.avatar,
-        }}
-      />
-      <div className="flex flex-1 flex-col">
-        <header className="flex items-center justify-between border-b bg-white px-6 py-4">
-          <div>
-            <h1 className="text-xl font-bold text-brand-navy">Provider Panel</h1>
-            <p className="text-sm text-slate-500">Welcome back, {displayName}</p>
+    <div className="flex min-h-screen flex-col bg-slate-50 lg:flex-row">
+      <DashboardSidebar items={navItems} dark mobileNav title="FIXING PROBLEMS, DELIVERING TRUST" profile={{ name: displayName, role: 'Service Provider', avatar: user?.avatar }} />
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:px-7 lg:py-4">
+          <div className="min-w-0">
+            <h1 className="text-base font-bold text-brand-navy lg:text-xl">Provider Panel</h1>
+            <p className="truncate text-xs text-slate-500 lg:text-sm">Welcome back, {displayName}</p>
           </div>
-          <div className="flex items-center gap-3">
-            <button className="relative rounded-lg p-2 hover:bg-slate-100">
-              <BellIcon className="h-5 w-5" />
-            </button>
-            <button onClick={logout} className="rounded-lg p-2 hover:bg-slate-100" title="Logout">
-              <LogOut className="h-5 w-5 text-slate-600" />
-            </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button aria-label="Notifications" className="rounded-xl p-2 hover:bg-slate-100"><BellIcon className="h-5 w-5" /></button>
+            <button onClick={logout} className="rounded-xl p-2 hover:bg-slate-100" title="Logout" aria-label="Logout"><LogOut className="h-5 w-5 text-slate-600" /></button>
           </div>
         </header>
-        <div className="flex-1 p-6">{children}</div>
+        <main className="min-w-0 flex-1 overflow-x-hidden p-3 pb-6 sm:p-5 lg:p-7">{children}</main>
       </div>
     </div>
   );
