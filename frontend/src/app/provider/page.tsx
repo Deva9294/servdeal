@@ -47,8 +47,9 @@ export default function ProviderDashboard() {
       const res = await api.patch('/providers/online');
       toast.success(res.data?.data?.isOnline ? 'You are now online' : 'You are now offline');
       qc.invalidateQueries({ queryKey: ['provider-profile'] });
-    } catch {
-      toast.error('Could not update availability');
+    } catch (err: unknown) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(message || 'Could not update availability');
     } finally {
       setAvailabilityLoading(false);
     }
