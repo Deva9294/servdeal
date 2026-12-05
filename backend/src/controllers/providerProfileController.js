@@ -125,7 +125,9 @@ export const upsertProfile = catchAsync(async (req, res) => {
         ? 'rejected'
         : 'pending_verification',
     // Keep discoverability and provider availability governed by the same approved profile.
-    isOnline: profile.overallStatus === 'approved' && Boolean(profile.isAvailable),
+    // Availability is controlled by the provider's explicit online toggle.
+    // Saving profile details must never silently put a provider online.
+    isOnline: profile.overallStatus === 'approved' && Boolean(providerDoc?.isOnline),
   };
 
   // Editing documents or a bio must not make an old GPS fix appear fresh.
