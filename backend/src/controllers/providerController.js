@@ -194,9 +194,12 @@ export const toggleOnline = catchAsync(async (req, res) => {
   provider.isOnline = !provider.isOnline;
   if (provider.isOnline) provider.lastOnlineAt = new Date();
   await provider.save();
+
+  // Keep the legacy Provider record and canonical ProviderProfile availability in sync.
   await ProviderProfile.findOneAndUpdate(
     { user: req.user._id },
-    { $set: { isAvailable: provider.isOnline } }
+    { $set: { isAvailable: provider.isOnline } },
+    { upsert: false }
   );
   res.json({ success: true, data: { isOnline: provider.isOnline } });
 });
