@@ -169,7 +169,7 @@ function BookForm() {
       <PageHeader title="Book Service" description="Select provider, schedule, pay and confirm" />
 
       <Card className="flex items-center gap-4 p-4">
-        <ServiceIcon name={service.icon || 'Wrench'} className="bg-orange-100 text-brand-orange" />
+        <ServiceIcon name={service?.icon || 'Wrench'} className="bg-orange-100 text-brand-orange" />
         <div>
           <p className="font-semibold text-brand-navy">{serviceLoading ? 'Loading service…' : service?.name || 'Service unavailable'}</p>
           <p className="text-lg font-bold text-brand-orange">{service ? formatCurrency(price) : '—'}</p>
