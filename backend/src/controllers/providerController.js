@@ -207,7 +207,6 @@ export const toggleOnline = catchAsync(async (req, res) => {
 export const getNearbyProviders = catchAsync(async (req, res) => {
   const { lat, lng, category, service: requestedService } = req.query;
   const serviceSlug = String(requestedService || category || '').trim().toLowerCase();
-  if (!serviceSlug) throw new AppError('Select a service to find matching providers.', 400);
   const latitude = Number(lat);
   const longitude = Number(lng);
   if (lat == null || lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
@@ -218,17 +217,21 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
   // Provider shop GPS is a registered service-base location, not a short-lived live-tracking ping.
   // The geo query itself enforces the platform-wide 20 km customer radius.
   const maxDistanceMeters = 20_000;
-  const service = await (await import('../models/Service.js')).default.findOne({ slug: serviceSlug, isActive: true }).select('_id slug');
-  if (!service) throw new AppError('Selected service is not available.', 404);
-
   const matchStage = {
     verificationStatus: 'verified',
     isOnline: true,
-    $or: [
+  };
+
+  // An empty category means "show every eligible nearby provider".
+  // When a service is selected, resolve it against the same active catalogue used by customers.
+  if (serviceSlug) {
+    const service = await (await import('../models/Service.js')).default.findOne({ slug: serviceSlug, isActive: true }).select('_id slug');
+    if (!service) throw new AppError('Selected service is not available.', 404);
+    matchStage.$or = [
       { services: service._id },
       { categories: service.slug },
-    ],
-  };
+    ];
+  }
 
   const pipeline = [
     {
