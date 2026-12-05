@@ -68,6 +68,7 @@ interface NearbyProvider {
   rating?: number;
   experienceYears?: number;
   categories?: string[];
+  services?: { name: string; slug: string; icon?: string; color?: string; basePrice?: number }[];
   distance?: number;
   currentLocation?: { coordinates?: [number, number] };
 }
