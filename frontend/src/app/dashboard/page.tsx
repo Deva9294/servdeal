@@ -13,7 +13,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 
 const quickActions = [
   { icon: RotateCcw, label: 'Book Again', desc: 'Repeat last booking', href: '/dashboard/bookings' },
@@ -78,7 +78,7 @@ export default function CustomerDashboard() {
   const displayName = user?.name || 'there';
   const [activeTab, setActiveTab] = useState<string>('All');
   const [serviceSearch, setServiceSearch] = useState('');
-  const [nearbyService, setNearbyService] = useState('electrician');
+  const [nearbyService, setNearbyService] = useState('');
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [requestingLoc, setRequestingLoc] = useState(false);
@@ -103,6 +103,19 @@ export default function CustomerDashboard() {
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   }, []);
+
+  const { data: activeServices = [] } = useQuery({
+    queryKey: ['active-services', 'nearby-filter'],
+    queryFn: async () => {
+      const res = await api.get('/services');
+      return res.data.data || [];
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
+  useEffect(() => {
+    if (!nearbyService && activeServices.length) setNearbyService(activeServices[0].slug);
+  }, [activeServices, nearbyService]);
 
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['bookings', 'dashboard-recent'],
