@@ -43,8 +43,6 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    const status = err.response?.status;
-    const url = err.config?.url || '';
     // Skip redirect for /auth/me (handled by AuthInit) and for non-401 errors
     // A single dashboard/API request returning 401 must not destroy the whole
     // login session. AuthInit validates the session through /auth/me and only
