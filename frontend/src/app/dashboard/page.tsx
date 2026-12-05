@@ -63,11 +63,13 @@ function getNearbyServices(providers: NearbyProvider[]) {
 interface NearbyProvider {
   _id: string;
   user?: { name?: string; avatar?: string };
-  city?: string;
+  shopAddress?: { city?: string };
   isOnline?: boolean;
   rating?: number;
   experienceYears?: number;
-  services?: { name: string; slug: string; icon: string; color: string; basePrice: number }[];
+  categories?: string[];
+  distance?: number;
+  currentLocation?: { coordinates?: [number, number] };
 }
 
 export default function CustomerDashboard() {
@@ -75,6 +77,7 @@ export default function CustomerDashboard() {
   const displayName = user?.name || 'there';
   const [activeTab, setActiveTab] = useState<string>('All');
   const [serviceSearch, setServiceSearch] = useState('');
+  const [nearbyService, setNearbyService] = useState('electrician');
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [requestingLoc, setRequestingLoc] = useState(false);
@@ -117,13 +120,13 @@ export default function CustomerDashboard() {
   });
 
   const { data: nearbyProviders, isLoading: nearbyLoading } = useQuery({
-    queryKey: ['nearby-providers', location?.lat, location?.lng],
+    queryKey: ['nearby-providers', location?.lat, location?.lng, nearbyService],
     queryFn: async () => {
       if (!location) return [];
-      const res = await api.get(`/providers/nearby?lat=${location.lat}&lng=${location.lng}&radius=20`);
+      const res = await api.get('/providers/nearby', { params: { lat: location.lat, lng: location.lng, category: nearbyService } });
       return res.data.data || [];
     },
-    enabled: !!location,
+    enabled: !!location && !!nearbyService,
   });
 
   const filteredBookings = (bookings || []).filter((b: { status: string }) => {
@@ -220,7 +223,7 @@ export default function CustomerDashboard() {
         <div>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-semibold text-brand-navy">Providers Near You</h2>
-            <span className="text-xs text-slate-500">Within 20 km</span>
+            <div className="flex items-center gap-2"><label htmlFor="nearby-service" className="text-xs text-slate-500">Service</label><select id="nearby-service" value={nearbyService} onChange={(e) => setNearbyService(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"><option value="electrician">Electrician</option><option value="plumbing">Plumbing</option><option value="ac-repair">AC Repair</option><option value="car-wash">Car Wash</option><option value="bike-repair">Bike Repair</option><option value="beauty-services">Beauty Services</option></select><span className="text-xs text-slate-500">Within 20 km</span></div>
           </div>
 
           {!location && !locationError && !requestingLoc && (
@@ -289,10 +292,10 @@ export default function CustomerDashboard() {
                           <p className="font-semibold truncate">{p.user?.name || 'Provider'}</p>
                           <div className="flex items-center gap-1 text-xs text-slate-500">
                             <MapPin className="h-3 w-3" />
-                            <span className="truncate">{p.city || 'Nearby'}</span>
+                            <span className="truncate">{p.shopAddress?.city || 'Nearby'}</span>
                           </div>
                         </div>
-                        {p.isOnline && <Badge status="active" className="text-[10px] px-2 py-0.5">Online</Badge>}
+                        <Badge status="active" className="text-[10px] px-2 py-0.5">Online</Badge>
                       </div>
                       <div className="mt-3 flex items-center gap-3 text-sm">
                         <div className="flex items-center gap-1">
@@ -301,20 +304,20 @@ export default function CustomerDashboard() {
                         </div>
                         <div className="flex items-center gap-1 text-slate-500">
                           <Phone className="h-4 w-4" />
-                          <span>{p.experienceYears || 0} yrs exp</span>
+                          <span>{p.distance ?? '—'} km · {p.experienceYears || 0} yrs exp</span>
                         </div>
                       </div>
-                      {p.services && p.services.length > 0 && (
+                      {p.categories && p.categories.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1">
-                          {p.services.slice(0, 3).map((svc) => (
-                            <span key={svc.slug} className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{svc.name}</span>
+                          {p.categories.slice(0, 3).map((svc) => (
+                            <span key={svc} className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{svc}</span>
                           ))}
-                          {p.services.length > 3 && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">+{p.services.length - 3}</span>
+                          {p.categories.length > 3 && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">+{p.categories.length - 3}</span>
                           )}
                         </div>
                       )}
-                      <Link href={`/dashboard/book?provider=${p._id}&service=${p.services?.[0]?.slug || 'electrician'}`}>
+                      <Link href={`/dashboard/book?provider=${p._id}&service=${nearbyService}`}>
                         <Button size="sm" className="mt-3 w-full text-xs bg-brand-orange hover:bg-brand-orange/90">Book Now</Button>
                       </Link>
                     </Card>
