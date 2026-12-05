@@ -46,12 +46,10 @@ api.interceptors.response.use(
     const status = err.response?.status;
     const url = err.config?.url || '';
     // Skip redirect for /auth/me (handled by AuthInit) and for non-401 errors
-    const isAuthMe = url.includes('/auth/me');
-    if (status === 401 && typeof window !== 'undefined' && !isAuthMe) {
-      localStorage.removeItem('token');
-      document.cookie = 'token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-      window.location.href = '/login';
-    }
+    // A single dashboard/API request returning 401 must not destroy the whole
+    // login session. AuthInit validates the session through /auth/me and only
+    // clears credentials when that dedicated check confirms the token is invalid.
+    // Keep the original error for the calling screen to handle.
     return Promise.reject(err);
   }
 );
