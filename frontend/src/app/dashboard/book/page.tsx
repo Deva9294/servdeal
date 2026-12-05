@@ -7,7 +7,6 @@ import { PageHeader } from '@/components/dashboard/PageHeader';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { getServiceBySlug, SERVICES } from '@/data/services';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
 import { formatCurrency } from '@/lib/utils';
 import { payWithPayU } from '@/lib/payu';
@@ -19,6 +18,8 @@ const NearbyMap = dynamic(
   () => import('@/components/maps/NearbyMap').then((mod) => mod.NearbyMap),
   { ssr: false }
 );
+
+type ActiveService = { _id: string; name: string; slug: string; icon?: string; basePrice: number; shortDescription?: string; description?: string };
 
 type NearbyProvider = {
   _id: string;
@@ -35,7 +36,8 @@ function BookForm() {
   const router = useRouter();
   const params = useSearchParams();
   const slug = params.get('service') || 'electrician';
-  const service = getServiceBySlug(slug) || SERVICES[0];
+  const [service, setService] = useState<ActiveService | null>(null);
+  const [serviceLoading, setServiceLoading] = useState(true);
 
   const [date, setDate] = useState('');
   const [time, setTime] = useState('10:00');
@@ -46,7 +48,17 @@ function BookForm() {
   const [providers, setProviders] = useState<NearbyProvider[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<string>('');
 
-  const price = service.basePrice;
+  const price = service?.basePrice || 0;
+
+  useEffect(() => {
+    let active = true;
+    setServiceLoading(true);
+    api.get(`/services/${encodeURIComponent(slug)}`)
+      .then(({ data }) => { if (active) setService(data.data || null); })
+      .catch(() => { if (active) setService(null); })
+      .finally(() => { if (active) setServiceLoading(false); });
+    return () => { active = false; };
+  }, [slug, service]);
 
   const requestCoords = useCallback(() => {
     if (!navigator.geolocation) {
@@ -61,6 +73,7 @@ function BookForm() {
   }, []);
 
   const loadProviders = useCallback(async (lat: number, lng: number) => {
+    if (!service) { setProviders([]); return; }
     try {
       const { data } = await api.get('/providers/nearby', {
         params: { lat, lng, category: slug },
@@ -74,12 +87,17 @@ function BookForm() {
   }, [slug]);
 
   useEffect(() => {
-    if (coords) loadProviders(coords.lat, coords.lng);
-  }, [coords, slug, loadProviders]);
+    if (coords && service) loadProviders(coords.lat, coords.lng);
+    else setProviders([]);
+  }, [coords, slug, service, loadProviders]);
 
   useEffect(() => { requestCoords(); }, [requestCoords]);
 
   const handleBook = async () => {
+    if (!service) {
+      toast.error('This service is not active in the current catalogue. Please choose an available service.');
+      return;
+    }
     if (!date || !time || !address || !city.trim()) {
       toast.error('Please select date and address');
       return;
@@ -151,10 +169,10 @@ function BookForm() {
       <PageHeader title="Book Service" description="Select provider, schedule, pay and confirm" />
 
       <Card className="flex items-center gap-4 p-4">
-        <ServiceIcon name={service.icon} className={service.color} />
+        <ServiceIcon name={service.icon || 'Wrench'} className="bg-orange-100 text-brand-orange" />
         <div>
-          <p className="font-semibold text-brand-navy">{service.name}</p>
-          <p className="text-lg font-bold text-brand-orange">{formatCurrency(price)}</p>
+          <p className="font-semibold text-brand-navy">{serviceLoading ? 'Loading service…' : service?.name || 'Service unavailable'}</p>
+          <p className="text-lg font-bold text-brand-orange">{service ? formatCurrency(price) : '—'}</p>
         </div>
       </Card>
 
@@ -227,7 +245,8 @@ function BookForm() {
         <p className="text-sm text-slate-600">Pay securely via PayU (UPI, cards, netbanking)</p>
       </Card>
 
-      <Button className="w-full" size="lg" onClick={handleBook} disabled={loading}>
+      {!serviceLoading && !service ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">This service is not currently active. Please return and select an active service.</p> : null}
+      <Button className="w-full" size="lg" onClick={handleBook} disabled={loading || serviceLoading || !service || !providers.some((p) => p._id === selectedProvider)}>
         {loading ? 'Processing...' : `Pay ${formatCurrency(price)} & Book`}
       </Button>
     </div>
