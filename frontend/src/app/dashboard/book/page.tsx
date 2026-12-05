@@ -58,7 +58,7 @@ function BookForm() {
       .catch(() => { if (active) setService(null); })
       .finally(() => { if (active) setServiceLoading(false); });
     return () => { active = false; };
-  }, [slug, service]);
+  }, [slug]);
 
   const requestCoords = useCallback(() => {
     if (!navigator.geolocation) {
@@ -84,7 +84,7 @@ function BookForm() {
       const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       toast.error(message || 'Could not load nearby providers');
     }
-  }, [slug]);
+  }, [slug, service]);
 
   useEffect(() => {
     if (coords && service) loadProviders(coords.lat, coords.lng);
