@@ -237,7 +237,7 @@ export default function CustomerDashboard() {
         <div>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-semibold text-brand-navy">Providers Near You</h2>
-            <div className="flex items-center gap-2"><label htmlFor="nearby-service" className="text-xs text-slate-500">Service</label><select id="nearby-service" value={nearbyService} onChange={(e) => setNearbyService(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"><option value="electrician">Electrician</option><option value="plumbing">Plumbing</option><option value="ac-repair">AC Repair</option><option value="car-wash">Car Wash</option><option value="bike-repair">Bike Repair</option><option value="beauty-services">Beauty Services</option></select><span className="text-xs text-slate-500">Within 20 km</span></div>
+            <div className="flex items-center gap-2"><label htmlFor="nearby-service" className="text-xs text-slate-500">Service</label><select id="nearby-service" value={nearbyService} onChange={(e) => setNearbyService(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs">{activeServices.map((service: { slug: string; name: string }) => <option key={service.slug} value={service.slug}>{service.name}</option>)}</select><span className="text-xs text-slate-500">Within 20 km</span></div>
           </div>
 
           {!location && !locationError && !requestingLoc && (
