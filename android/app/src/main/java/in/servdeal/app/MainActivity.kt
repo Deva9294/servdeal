@@ -73,7 +73,7 @@ class ServViewModel : ViewModel() {
                 IconButton(onClick={ if(vm.token==null) showLogin=true else vm.loadBookings() }) { Icon(Icons.Default.NotificationsNone,null,tint=Navy) }
             }
             when {
-                selected!=null -> ServiceDetail(selected!!, onBack={selected=null}, onLogin={showLogin=true}, loggedIn=vm.token!=null)
+                selected!=null -> ServiceDetail(selected!!, vm, onBack={selected=null}, onLogin={showLogin=true}, loggedIn=vm.token!=null)
                 tab==0 || tab==1 -> HomeContent(vm, onSelect={selected=it})
                 tab==2 -> BookingContent(vm, onLogin={showLogin=true})
                 else -> AccountContent(vm,onLogin={showLogin=true})
@@ -109,7 +109,8 @@ class ServViewModel : ViewModel() {
     }
 }
 
-@Composable private fun ServiceDetail(item:ServiceItem,onBack:()->Unit,onLogin:()->Unit,loggedIn:Boolean) {
+@Composable private fun ServiceDetail(item:ServiceItem,vm:ServViewModel,onBack:()->Unit,onLogin:()->Unit,loggedIn:Boolean) {
+    var showBooking by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         Text("‹  Back",Modifier.clickable{onBack()},color=Orange,fontWeight=FontWeight.Bold)
         Spacer(Modifier.height(22.dp));Box(Modifier.size(76.dp).background(Color(0xFFFFF1E5),RoundedCornerShape(20.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.HomeRepairService,null,tint=Orange,modifier=Modifier.size(38.dp))}
@@ -117,8 +118,9 @@ class ServViewModel : ViewModel() {
         Text(item.description ?: item.shortDescription ?: "Book trusted professionals with ServDeal.",color=Color.Gray)
         Spacer(Modifier.height(12.dp));Text("Starting price: ₹${item.basePrice ?: 0}",fontWeight=FontWeight.Bold,color=Orange)
         Spacer(Modifier.height(22.dp));Text("Booking requires a verified, available provider and your service address. These are validated by the live ServDeal backend.",color=Color.Gray)
-        Spacer(Modifier.height(18.dp));Button(onClick=onLogin,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(loggedIn)"Continue to account" else "Login to continue")}
+        Spacer(Modifier.height(18.dp));Button(onClick={if(loggedIn) showBooking=true else onLogin()},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(loggedIn)"Find nearby providers & book" else "Login to continue")}
     }
+    if(showBooking) NativeBookingDialog(item,vm,onDismiss={showBooking=false})
 }
 
 @Composable private fun BookingContent(vm:ServViewModel,onLogin:()->Unit) {
