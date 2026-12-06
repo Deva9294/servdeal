@@ -31,7 +31,10 @@ data class ProviderItem(
     val rating: Double? = null,
     val labourCharge: Double? = null,
     val travelRatePerKm: Double? = null,
-    val serviceRadiusKm: Double? = null
+    val serviceRadiusKm: Double? = null,
+    val isOnline: Boolean = false,
+    val verificationStatus: String? = null,
+    val currentLocation: Map<String, Any>? = null
 )
 data class ServiceAddress(val line1: String, val lat: Double, val lng: Double)
 data class CreateBookingRequest(
@@ -57,6 +60,8 @@ interface ServDealApi {
     @GET("auth/me") suspend fun me(@Header("Authorization") token: String): ApiResponse<UserDto>
     @GET("services") suspend fun services(): ApiResponse<List<ServiceItem>>
     @GET("services/categories") suspend fun categories(): ApiResponse<List<Map<String, Any>>>
+    @GET("providers/me") suspend fun providerProfile(@Header("Authorization") token: String): ApiResponse<ProviderItem>
+    @PATCH("providers/online") suspend fun toggleProviderOnline(@Header("Authorization") token: String): ApiResponse<Map<String, Boolean>>
     @GET("providers/nearby") suspend fun nearbyProviders(@Query("lat") lat: Double, @Query("lng") lng: Double, @Query("service") serviceSlug: String): ApiResponse<List<ProviderItem>>
     @GET("bookings/my") suspend fun myBookings(@Header("Authorization") token: String): ApiResponse<List<BookingItem>>
     @GET("bookings/provider") suspend fun providerBookings(@Header("Authorization") token: String): ApiResponse<List<BookingItem>>
