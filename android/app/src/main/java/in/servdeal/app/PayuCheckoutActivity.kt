@@ -35,7 +35,7 @@ class PayuCheckoutActivity : ComponentActivity() {
         val params = keys.zip(values).toMap()
         val actionUri = runCatching { Uri.parse(action) }.getOrNull()
         val host = actionUri?.host
-        if (actionUri?.scheme != "https" || host !in PAYU_HOSTS || params.isEmpty() || keys.size != values.size) {
+        if (actionUri?.scheme != "https" || host == null || host !in PAYU_HOSTS || params.isEmpty() || keys.size != values.size) {
             finishWithError("Invalid PayU checkout details.")
             return
         }
@@ -68,11 +68,19 @@ class PayuCheckoutActivity : ComponentActivity() {
             settings.allowUniversalAccessFromFileURLs = false
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    val page = runCatching { Uri.parse(url.orEmpty()) }.getOrNull()
+                    if (page?.host == callbackHost && page.path.orEmpty().contains("/api/v1/payments/payu/callback")) {
+                        callbackSubmitted = true
+                    }
+                    super.onPageStarted(view, url, favicon)
+                }
+
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val uri = request?.url ?: return true
                     val nextHost = uri.host
                     if (uri.scheme != "https") return true
-                    if (nextHost in PAYU_HOSTS) return false
+                    if (nextHost != null && nextHost in PAYU_HOSTS) return false
                     if (nextHost == callbackHost && uri.path.orEmpty().contains("/api/v1/payments/payu/callback")) {
                         callbackSubmitted = true
                         return false
