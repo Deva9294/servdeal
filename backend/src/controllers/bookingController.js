@@ -156,15 +156,21 @@ export const getBookingTracking = catchAsync(async (req, res) => {
     throw new AppError('Live tracking is available only when provider is assigned or en route.', 400);
   }
 
+  const locationUpdatedAt = booking.providerLocation?.updatedAt ? new Date(booking.providerLocation.updatedAt) : null;
+  const locationAgeMs = locationUpdatedAt ? Date.now() - locationUpdatedAt.getTime() : null;
+  const locationFresh = locationAgeMs != null && locationAgeMs >= 0 && locationAgeMs <= 90_000;
+
   res.json({
     success: true,
     data: {
       bookingId: booking.bookingId,
       status: booking.status,
       providerLocation: booking.providerLocation,
+      locationFresh,
+      locationAgeSeconds: locationAgeMs == null ? null : Math.max(0, Math.floor(locationAgeMs / 1000)),
       address: booking.address,
       provider: booking.provider,
-      etaMinutes: booking.etaMinutes,
+      etaMinutes: locationFresh ? booking.etaMinutes : null,
     },
   });
 });
