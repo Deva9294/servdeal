@@ -43,6 +43,10 @@ class ServViewModel : ViewModel() {
     var services by mutableStateOf<List<ServiceItem>>(emptyList()); private set
     var bookings by mutableStateOf<List<BookingItem>>(emptyList()); private set
     var nearby by mutableStateOf<List<ProviderItem>>(emptyList()); private set
+    var providerJobs by mutableStateOf<List<BookingItem>>(emptyList()); private set
+    var userRole by mutableStateOf("customer"); private set
+    var providerOnline by mutableStateOf(false); private set
+    var providerVerification by mutableStateOf("pending_verification"); private set
     var token by mutableStateOf<String?>(null); private set
     var userName by mutableStateOf("Guest"); private set
     var loading by mutableStateOf(false); private set
@@ -55,7 +59,9 @@ class ServViewModel : ViewModel() {
             try {
                 val response = Api.client.me("Bearer $savedToken")
                 userName = response.data?.name ?: "ServDeal User"
+                userRole = response.data?.role ?: "customer"
                 loadBookings()
+                if (userRole == "provider") loadProviderDashboard()
             } catch (e: Exception) {
                 if (e is retrofit2.HttpException && e.code() == 401) {
                     logout()
@@ -66,39 +72,152 @@ class ServViewModel : ViewModel() {
         }
     }
     fun loadServices() { viewModelScope.launch { loading=true; try { services=Api.client.services().data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Unable to connect to ServDeal"; } finally { loading=false } } }
-    fun login(email:String,password:String) { viewModelScope.launch { loading=true; try { val r=Api.client.login(mapOf("email" to email,"password" to password)); val access=r.token ?: throw IllegalStateException(r.message ?: "Login response did not include an access token"); SessionStore.save(access, r.refreshToken); token=access; userName=r.user?.name ?: "ServDeal User"; loadBookings(); message="Login successful" } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
+    fun login(email:String,password:String) { viewModelScope.launch { loading=true; try { val r=Api.client.login(mapOf("email" to email,"password" to password)); val access=r.token ?: throw IllegalStateException(r.message ?: "Login response did not include an access token"); SessionStore.save(access, r.refreshToken); token=access; userName=r.user?.name ?: "ServDeal User"; userRole=r.user?.role ?: "customer"; loadBookings(); if(userRole=="provider") loadProviderDashboard(); message="Login successful" } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
     fun loadBookings() { viewModelScope.launch { try { bookings=Api.client.myBookings("Bearer ${token ?: ""}").data ?: emptyList() } catch(e:Exception){ message=e.message ?: "Could not load bookings" } } }
     fun loadNearby(serviceSlug: String, lat: Double, lng: Double) { viewModelScope.launch { loading=true; try { nearby=Api.client.nearbyProviders(lat,lng,serviceSlug).data ?: emptyList(); message=if(nearby.isEmpty()) "No verified, online providers within 20 km." else "" } catch(e:Exception){ message=e.message ?: "Nearby providers could not be loaded" } finally { loading=false } } }
     fun createBooking(request: CreateBookingRequest, onPayment: (String)->Unit) { viewModelScope.launch { loading=true; try { val response=Api.client.createBooking("Bearer ${token ?: ""}",request); val url=response.payu?.action; if(response.requiresPayment && !url.isNullOrBlank()) onPayment(url); message=response.message ?: "Booking request submitted"; loadBookings() } catch(e:Exception){ message=e.message ?: "Booking could not be created" } finally { loading=false } } }
-    fun logout(){ SessionStore.clear(); token=null; userName="Guest"; bookings=emptyList(); nearby=emptyList(); message="Logged out" }
+    fun loadProviderDashboard() {
+        val auth = "Bearer ${token ?: ""}"
+        viewModelScope.launch {
+            loading = true
+            try {
+                val profile = Api.client.providerProfile(auth).data
+                providerOnline = profile?.isOnline ?: false
+                providerVerification = profile?.verificationStatus ?: "pending_verification"
+                providerJobs = Api.client.providerBookings(auth).data ?: emptyList()
+                message = ""
+            } catch (e: Exception) {
+                message = e.message ?: "Provider dashboard could not be loaded"
+            } finally { loading = false }
+        }
+    }
+    fun refreshProviderLocation(lat: Double, lng: Double) {
+        viewModelScope.launch {
+            try {
+                Api.client.updateProviderLocation("Bearer ${token ?: ""}", mapOf("lat" to lat, "lng" to lng))
+                message = "Provider GPS location updated"
+                loadProviderDashboard()
+            } catch (e: Exception) { message = e.message ?: "Could not update GPS location" }
+        }
+    }
+    fun toggleProviderAvailability() {
+        viewModelScope.launch {
+            try {
+                val result = Api.client.toggleProviderOnline("Bearer ${token ?: ""}").data
+                providerOnline = result?.get("isOnline") ?: providerOnline
+                message = if (providerOnline) "You are now online" else "You are now offline"
+            } catch (e: Exception) { message = e.message ?: "Availability could not be changed" }
+        }
+    }
+    fun providerAction(bookingId: String, action: String) {
+        viewModelScope.launch {
+            loading = true
+            try {
+                val auth = "Bearer ${token ?: ""}"
+                when (action) {
+                    "accept" -> Api.client.acceptBooking(auth, bookingId)
+                    "reject" -> Api.client.rejectBooking(auth, bookingId)
+                    "start" -> Api.client.startBooking(auth, bookingId)
+                    "arrived" -> Api.client.markArrived(auth, bookingId)
+                    "work" -> Api.client.startWork(auth, bookingId)
+                    "complete" -> Api.client.completeBooking(auth, bookingId)
+                }
+                message = "Booking updated"
+                loadProviderDashboard()
+            } catch (e: Exception) { message = e.message ?: "Booking action failed" }
+            finally { loading = false }
+        }
+    }
+    fun logout(){ SessionStore.clear(); token=null; userName="Guest"; userRole="customer"; providerJobs=emptyList(); providerOnline=false; bookings=emptyList(); nearby=emptyList(); message="Logged out" }
 }
 
 @Composable fun ServDealApp(vm: ServViewModel = viewModel()) {
     var tab by remember { mutableStateOf(0) }
     var selected by remember { mutableStateOf<ServiceItem?>(null) }
     var showLogin by remember { mutableStateOf(false) }
+    val isProvider = vm.token != null && vm.userRole == "provider"
+    val labels = if (isProvider) listOf("Home", "Jobs", "Account") else listOf("Home", "Services", "Bookings", "Account")
     Scaffold(containerColor=Canvas, bottomBar={
         NavigationBar(containerColor=Color.White) {
-            listOf("Home","Services","Bookings","Account").forEachIndexed { i, label ->
-                NavigationBarItem(selected=tab==i,onClick={tab=i;selected=null},icon={ Icon(when(i){0->Icons.Default.Home;1->Icons.Default.Search;2->Icons.Default.CalendarMonth;else->Icons.Default.Person},null) },label={Text(label)})
+            labels.forEachIndexed { i, label ->
+                NavigationBarItem(selected=tab==i,onClick={tab=i;selected=null},icon={
+                    Icon(when(label){"Home"->Icons.Default.Home;"Services"->Icons.Default.Search;"Bookings"->Icons.Default.CalendarMonth;"Jobs"->Icons.Default.Work;else->Icons.Default.Person},null)
+                },label={Text(label)})
             }
         }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=20.dp, vertical=16.dp),verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.size(42.dp).background(Orange,CircleShape),contentAlignment=Alignment.Center){Text("S",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Black)}
-                Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)){Text("ServDeal",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=Navy);Text("FIXING PROBLEMS, DELIVERING TRUST",fontSize=8.sp,color=Color.Gray,letterSpacing=1.sp)}
-                IconButton(onClick={ if(vm.token==null) showLogin=true else vm.loadBookings() }) { Icon(Icons.Default.NotificationsNone,null,tint=Navy) }
+                Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)){Text("ServDeal",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=Navy);Text(if(isProvider) "PROVIDER WORKSPACE" else "FIXING PROBLEMS, DELIVERING TRUST",fontSize=8.sp,color=Color.Gray,letterSpacing=1.sp)}
+                IconButton(onClick={ if(vm.token==null) showLogin=true else if(isProvider) vm.loadProviderDashboard() else vm.loadBookings() }) { Icon(Icons.Default.NotificationsNone,null,tint=Navy) }
             }
             when {
                 selected!=null -> ServiceDetail(selected!!, vm, onBack={selected=null}, onLogin={showLogin=true}, loggedIn=vm.token!=null)
-                tab==0 || tab==1 -> HomeContent(vm, onSelect={selected=it})
-                tab==2 -> BookingContent(vm, onLogin={showLogin=true})
+                isProvider && tab==1 -> ProviderDashboard(vm)
+                isProvider && tab==2 -> AccountContent(vm,onLogin={showLogin=true})
+                !isProvider && (tab==0 || tab==1) -> HomeContent(vm, onSelect={selected=it})
+                !isProvider && tab==2 -> BookingContent(vm, onLogin={showLogin=true})
                 else -> AccountContent(vm,onLogin={showLogin=true})
             }
         }
     }
     if(showLogin) LoginDialog(onDismiss={showLogin=false},onLogin={e,p->vm.login(e,p);showLogin=false},loading=vm.loading)
+}
+
+@Composable private fun ProviderDashboard(vm: ServViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LazyColumn(Modifier.fillMaxSize(), contentPadding=PaddingValues(16.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        item {
+            Card(colors=CardDefaults.cardColors(containerColor=Color.White), shape=RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Text("Provider dashboard",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Navy)
+                    Text("Verification: ${vm.providerVerification.replace('_',' ')}",fontSize=12.sp,color=Color.Gray)
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text(if(vm.providerOnline) "You are online" else "You are offline",fontWeight=FontWeight.SemiBold,color=if(vm.providerOnline) Color(0xFF16834A) else Color.Gray,modifier=Modifier.weight(1f))
+                        Button(onClick={vm.toggleProviderAvailability()},enabled=vm.providerVerification=="verified",colors=ButtonDefaults.buttonColors(containerColor=if(vm.providerOnline) Navy else Orange)) { Text(if(vm.providerOnline) "Go offline" else "Go online") }
+                    }
+                    OutlinedButton(onClick={
+                        val manager=context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                        val location=try {
+                            manager.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
+                                ?: manager.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
+                        } catch (_: SecurityException) { null }
+                        if(location!=null) vm.refreshProviderLocation(location.latitude,location.longitude)
+                        else vm.message="Turn on GPS and grant location permission in Android settings, then retry."
+                    },modifier=Modifier.fillMaxWidth()) { Text("Refresh shop GPS location") }
+                    Text("Keep your shop location updated before going online. Only verified providers can receive requests.",fontSize=11.sp,color=Color.Gray)
+                }
+            }
+        }
+        item {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text("Booking requests & jobs",fontSize=18.sp,fontWeight=FontWeight.Bold,color=Navy,modifier=Modifier.weight(1f))
+                TextButton(onClick={vm.loadProviderDashboard()}) { Text("Refresh",color=Orange) }
+            }
+        }
+        if(vm.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth(),color=Orange) }
+        if(vm.providerJobs.isEmpty()) item { EmptyState(vm.message.ifBlank{"No provider bookings found yet."},onRetry={vm.loadProviderDashboard()}) }
+        items(vm.providerJobs) { job ->
+            Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(15.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                    Text(job.bookingId ?: "ServDeal job",fontWeight=FontWeight.Bold,color=Navy)
+                    Text(job.service?.name ?: job.category ?: "Service booking",color=Color.Gray,fontSize=12.sp)
+                    Text("Status: ${job.status ?: "pending"}",color=Orange,fontWeight=FontWeight.SemiBold,fontSize=12.sp)
+                    Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                        when(job.status) {
+                            "pending" -> { Button(onClick={job._id?.let{vm.providerAction(it,"accept")}},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Accept")}; OutlinedButton(onClick={job._id?.let{vm.providerAction(it,"reject")}}){Text("Reject")} }
+                            "accepted" -> Button(onClick={job._id?.let{vm.providerAction(it,"start")}},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("On the way")}
+                            "on_the_way" -> Button(onClick={job._id?.let{vm.providerAction(it,"arrived")}},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Arrived")}
+                            "arrived" -> Button(onClick={job._id?.let{vm.providerAction(it,"work")}},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Start work")}
+                            "in_progress" -> Button(onClick={job._id?.let{vm.providerAction(it,"complete")}},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Complete job")}
+                        }
+                    }
+                }
+            }
+        }
+        if(vm.message.isNotBlank()) item { Text(vm.message,color=Color.Gray,fontSize=11.sp) }
+    }
 }
 
 @Composable private fun HomeContent(vm:ServViewModel,onSelect:(ServiceItem)->Unit) {
