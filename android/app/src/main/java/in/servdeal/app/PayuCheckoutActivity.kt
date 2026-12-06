@@ -71,7 +71,7 @@ class PayuCheckoutActivity : ComponentActivity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     val page = runCatching { Uri.parse(url.orEmpty()) }.getOrNull()
-                    if (page?.host == callbackHost && page.path.orEmpty().contains("/api/v1/payments/payu/callback")) {
+                    if (page?.host == callbackHost && page?.path.orEmpty().contains("/api/v1/payments/payu/callback")) {
                         callbackSubmitted = true
                     }
                     super.onPageStarted(view, url, favicon)
