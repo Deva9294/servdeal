@@ -1,4 +1,4 @@
-package com.servdeal.app
+package in.servdeal.app
 
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -6,24 +6,39 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 
-data class ApiResponse<T>(val success:Boolean=false,val data:T?=null,val token:String?=null,val user:UserDto?=null,val message:String?=null)
-data class UserDto(val id:String?=null,val name:String?=null,val email:String?=null,val phone:String?=null,val role:String?=null)
-data class ServiceItem(val _id:String?=null,val name:String?=null,val slug:String?=null,val icon:String?=null,val description:String?=null,val shortDescription:String?=null,val basePrice:Double?=null)
-data class BookingItem(val _id:String?=null,val bookingId:String?=null,val status:String?=null,val category:String?=null,val service:ServiceItem?=null)
+data class ApiResponse<T>(
+    val success: Boolean = false,
+    val data: T? = null,
+    val token: String? = null,
+    val refreshToken: String? = null,
+    val user: UserDto? = null,
+    val message: String? = null,
+    val requiresPayment: Boolean = false
+)
+data class UserDto(val id: String? = null, val name: String? = null, val email: String? = null, val phone: String? = null, val role: String? = null)
+data class ServiceItem(val _id: String? = null, val name: String? = null, val slug: String? = null, val icon: String? = null, val description: String? = null, val shortDescription: String? = null, val basePrice: Double? = null)
+data class BookingItem(val _id: String? = null, val bookingId: String? = null, val status: String? = null, val category: String? = null, val service: ServiceItem? = null, val scheduledAt: String? = null, val timeSlot: String? = null, val estimatedAmount: Double? = null)
 
 interface ServDealApi {
-    @POST("auth/login") suspend fun login(@Body body:Map<String,String>):ApiResponse<Any>
-    @GET("auth/me") suspend fun me(@Header("Authorization") token:String):ApiResponse<UserDto>
-    @GET("services") suspend fun services():ApiResponse<List<ServiceItem>>
-    @GET("services/categories") suspend fun categories():ApiResponse<List<Map<String,Any>>>
-    @GET("bookings/my") suspend fun myBookings(@Header("Authorization") token:String):ApiResponse<List<BookingItem>>
+    @POST("auth/login") suspend fun login(@Body body: Map<String, String>): ApiResponse<Any>
+    @GET("auth/me") suspend fun me(@Header("Authorization") token: String): ApiResponse<UserDto>
+    @GET("services") suspend fun services(): ApiResponse<List<ServiceItem>>
+    @GET("services/categories") suspend fun categories(): ApiResponse<List<Map<String, Any>>>
+    @GET("bookings/my") suspend fun myBookings(@Header("Authorization") token: String): ApiResponse<List<BookingItem>>
+    @GET("bookings/provider") suspend fun providerBookings(@Header("Authorization") token: String): ApiResponse<List<BookingItem>>
+    @POST("bookings/{id}/accept") suspend fun acceptBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
+    @POST("bookings/{id}/reject") suspend fun rejectBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
+    @POST("bookings/{id}/start") suspend fun startBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
+    @POST("bookings/{id}/arrived") suspend fun markArrived(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
+    @POST("bookings/{id}/work/start") suspend fun startWork(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
+    @POST("bookings/{id}/complete") suspend fun completeBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
 }
 object Api {
-    val client:ServDealApi by lazy {
-        val http=OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
-            val request=chain.request().newBuilder().header("Accept","application/json").build()
-            chain.proceed(request)
+    val client: ServDealApi by lazy {
+        val http = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+            chain.proceed(chain.request().newBuilder().header("Accept", "application/json").build())
         }).build()
-        Retrofit.Builder().baseUrl(BuildConfig.API_BASE_URL).client(http).addConverterFactory(GsonConverterFactory.create()).build().create(ServDealApi::class.java)
+        Retrofit.Builder().baseUrl(BuildConfig.API_BASE_URL).client(http)
+            .addConverterFactory(GsonConverterFactory.create()).build().create(ServDealApi::class.java)
     }
 }
