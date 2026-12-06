@@ -32,6 +32,7 @@ private val Canvas = Color(0xFFF6F7F9)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SessionStore.initialize(applicationContext)
         window.statusBarColor = android.graphics.Color.rgb(246,247,249)
         window.navigationBarColor = android.graphics.Color.WHITE
         setContent { MaterialTheme(colorScheme = lightColorScheme(primary=Orange, secondary=Navy, background=Canvas)) { ServDealApp() } }
@@ -46,13 +47,30 @@ class ServViewModel : ViewModel() {
     var userName by mutableStateOf("Guest"); private set
     var loading by mutableStateOf(false); private set
     var message by mutableStateOf("")
-    init { loadServices() }
+    init { restoreSession(); loadServices() }
+    private fun restoreSession() {
+        val savedToken = SessionStore.accessToken() ?: return
+        token = savedToken
+        viewModelScope.launch {
+            try {
+                val response = Api.client.me("Bearer $savedToken")
+                userName = response.data?.name ?: "ServDeal User"
+                loadBookings()
+            } catch (e: Exception) {
+                if (e is retrofit2.HttpException && e.code() == 401) {
+                    logout()
+                } else {
+                    message = "Saved session is offline; it will be checked when connection returns."
+                }
+            }
+        }
+    }
     fun loadServices() { viewModelScope.launch { loading=true; try { services=Api.client.services().data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Unable to connect to ServDeal"; } finally { loading=false } } }
-    fun login(email:String,password:String) { viewModelScope.launch { loading=true; try { val r=Api.client.login(mapOf("email" to email,"password" to password)); token=r.token; userName=r.user?.name ?: "ServDeal User"; loadBookings(); message="Login successful" } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
+    fun login(email:String,password:String) { viewModelScope.launch { loading=true; try { val r=Api.client.login(mapOf("email" to email,"password" to password)); val access=r.token ?: throw IllegalStateException(r.message ?: "Login response did not include an access token"); SessionStore.save(access, r.refreshToken); token=access; userName=r.user?.name ?: "ServDeal User"; loadBookings(); message="Login successful" } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
     fun loadBookings() { viewModelScope.launch { try { bookings=Api.client.myBookings("Bearer ${token ?: ""}").data ?: emptyList() } catch(e:Exception){ message=e.message ?: "Could not load bookings" } } }
     fun loadNearby(serviceSlug: String, lat: Double, lng: Double) { viewModelScope.launch { loading=true; try { nearby=Api.client.nearbyProviders(lat,lng,serviceSlug).data ?: emptyList(); message=if(nearby.isEmpty()) "No verified, online providers within 20 km." else "" } catch(e:Exception){ message=e.message ?: "Nearby providers could not be loaded" } finally { loading=false } } }
     fun createBooking(request: CreateBookingRequest, onPayment: (String)->Unit) { viewModelScope.launch { loading=true; try { val response=Api.client.createBooking("Bearer ${token ?: ""}",request); val url=response.payu?.action; if(response.requiresPayment && !url.isNullOrBlank()) onPayment(url); message=response.message ?: "Booking request submitted"; loadBookings() } catch(e:Exception){ message=e.message ?: "Booking could not be created" } finally { loading=false } } }
-    fun logout(){ token=null; userName="Guest"; bookings=emptyList() }
+    fun logout(){ SessionStore.clear(); token=null; userName="Guest"; bookings=emptyList(); nearby=emptyList(); message="Logged out" }
 }
 
 @Composable fun ServDealApp(vm: ServViewModel = viewModel()) {
