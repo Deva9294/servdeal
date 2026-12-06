@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.location.LocationListener
+import android.os.Handler
+import android.os.Looper
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import java.text.SimpleDateFormat
@@ -37,20 +40,73 @@ fun NativeBookingDialog(service: ServiceItem, vm: ServViewModel, onDismiss: () -
     var slot by remember { mutableStateOf("10:00 AM - 12:00 PM") }
     var status by remember { mutableStateOf("Location is required to find verified providers within 20 km.") }
     var selected by remember { mutableStateOf<ProviderItem?>(null) }
+    var activeLocationListener by remember { mutableStateOf<LocationListener?>(null) }
+    var locationTimeout by remember { mutableStateOf<Runnable?>(null) }
+    val locationHandler = remember { Handler(Looper.getMainLooper()) }
 
     fun readLocation() {
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val location = try {
-            manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-        } catch (_: SecurityException) { null }
-        if (location == null) {
-            status = "GPS fix not available. Turn on device location and try again."
-        } else {
-            latitude = location.latitude
-            longitude = location.longitude
-            status = "GPS location acquired. Searching nearby providers..."
-            vm.loadNearby(service.slug ?: "", location.latitude, location.longitude)
+        try {
+            activeLocationListener?.let { manager.removeUpdates(it) }
+            locationTimeout?.let { locationHandler.removeCallbacks(it) }
+            val providers = manager.getProviders(true)
+            val provider = when {
+                providers.contains(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+                providers.contains(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+                else -> null
+            }
+            if (provider == null) {
+                status = "Device location is turned off. Enable GPS/location and retry."
+                return
+            }
+
+            status = "Getting a fresh location fix... This may take up to 15 seconds."
+            val listener = object : LocationListener {
+                override fun onLocationChanged(location: android.location.Location) {
+                    locationTimeout?.let { locationHandler.removeCallbacks(it) }
+                    manager.removeUpdates(this)
+                    activeLocationListener = null
+                    locationTimeout = null
+                    latitude = location.latitude
+                    longitude = location.longitude
+                    status = "Fresh location acquired. Searching providers within 20 km..."
+                    vm.loadNearby(service.slug ?: "", location.latitude, location.longitude)
+                }
+
+                override fun onProviderDisabled(providerName: String) {
+                    if (providerName == provider) {
+                        manager.removeUpdates(this)
+                        locationTimeout?.let { locationHandler.removeCallbacks(it) }
+                        activeLocationListener = null
+                        locationTimeout = null
+                        status = "Location provider was disabled. Enable device location and retry."
+                    }
+                }
+            }
+            activeLocationListener = listener
+            manager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+            val timeout = Runnable {
+                activeLocationListener?.let { manager.removeUpdates(it) }
+                activeLocationListener = null
+                locationTimeout = null
+                status = "Could not get a fresh location within 15 seconds. Move outdoors or retry."
+            }
+            locationTimeout = timeout
+            locationHandler.postDelayed(timeout, 15_000L)
+        } catch (_: SecurityException) {
+            status = "Location permission was denied. Allow location access and retry."
+        } catch (_: IllegalArgumentException) {
+            status = "No usable location provider found. Enable GPS/location and retry."
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            activeLocationListener?.let {
+                val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                try { manager.removeUpdates(it) } catch (_: SecurityException) { }
+            }
+            locationTimeout?.let { locationHandler.removeCallbacks(it) }
         }
     }
 
