@@ -44,12 +44,28 @@ export default function ProviderDashboard() {
   const toggleAvailability = async () => {
     setAvailabilityLoading(true);
     try {
+      // Refresh GPS immediately before going online; the backend intentionally
+      // rejects stale coordinates so customers see a provider's current service area.
+      if (!providerProfile?.isOnline) {
+        if (!navigator.geolocation) throw new Error('Location access is not supported on this device.');
+        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 0,
+          });
+        });
+        await api.patch('/providers/location', {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        });
+      }
       const res = await api.patch('/providers/online');
-      toast.success(res.data?.data?.isOnline ? 'You are now online' : 'You are now offline');
+      toast.success(res.data?.data?.isOnline ? 'You are now online and visible to nearby customers' : 'You are now offline');
       qc.invalidateQueries({ queryKey: ['provider-profile'] });
     } catch (err: unknown) {
       const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(message || 'Could not update availability');
+      toast.error(message || (err instanceof Error ? err.message : 'Could not update availability'));
     } finally {
       setAvailabilityLoading(false);
     }

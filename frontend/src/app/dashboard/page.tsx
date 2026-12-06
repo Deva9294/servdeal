@@ -113,10 +113,6 @@ export default function CustomerDashboard() {
     staleTime: 5 * 60 * 1000,
   });
 
-  useEffect(() => {
-    if (!nearbyService && activeServices.length) setNearbyService(activeServices[0].slug);
-  }, [activeServices, nearbyService]);
-
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['bookings', 'dashboard-recent'],
     queryFn: async () => {
@@ -137,10 +133,10 @@ export default function CustomerDashboard() {
     queryKey: ['nearby-providers', location?.lat, location?.lng, nearbyService],
     queryFn: async () => {
       if (!location) return [];
-      const res = await api.get('/providers/nearby', { params: { lat: location.lat, lng: location.lng, category: nearbyService } });
+      const res = await api.get('/providers/nearby', { params: { lat: location.lat, lng: location.lng, ...(nearbyService ? { category: nearbyService } : {}) } });
       return res.data.data || [];
     },
-    enabled: !!location && !!nearbyService,
+    enabled: !!location,
   });
 
   const filteredBookings = (bookings || []).filter((b: { status: string }) => {
@@ -237,7 +233,7 @@ export default function CustomerDashboard() {
         <div>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-semibold text-brand-navy">Providers Near You</h2>
-            <div className="flex items-center gap-2"><label htmlFor="nearby-service" className="text-xs text-slate-500">Service</label><select id="nearby-service" value={nearbyService} onChange={(e) => setNearbyService(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs">{activeServices.map((service: { slug: string; name: string }) => <option key={service.slug} value={service.slug}>{service.name}</option>)}</select><span className="text-xs text-slate-500">Within 20 km</span></div>
+            <div className="flex items-center gap-2"><label htmlFor="nearby-service" className="text-xs text-slate-500">Service</label><select id="nearby-service" value={nearbyService} onChange={(e) => setNearbyService(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"><option value="">All services</option>{activeServices.map((service: { slug: string; name: string }) => <option key={service.slug} value={service.slug}>{service.name}</option>)}</select><span className="text-xs text-slate-500">Within 20 km</span></div>
           </div>
 
           {!location && !locationError && !requestingLoc && (
@@ -331,7 +327,7 @@ export default function CustomerDashboard() {
                           )}
                         </div>
                       )}
-                      <Link href={`/dashboard/book?provider=${p._id}&service=${nearbyService}`}>
+                      <Link href={`/dashboard/book?provider=${p._id}&service=${nearbyService || p.categories?.[0] || 'electrician'}`}>
                         <Button size="sm" className="mt-3 w-full text-xs bg-brand-orange hover:bg-brand-orange/90">Book Now</Button>
                       </Link>
                     </Card>
