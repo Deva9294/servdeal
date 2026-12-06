@@ -60,9 +60,9 @@ export default function BookingDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['booking', id] });
       queryClient.invalidateQueries({ queryKey: ['booking-tracking', id] });
     };
-    socket.on('booking:location', (payload: { bookingId: string; lat: number; lng: number; etaMinutes?: number }) => {
+    socket.on('booking:location', (payload: { bookingId: string; lat: number; lng: number; etaMinutes?: number; updatedAt?: string }) => {
       if (payload.bookingId !== id) return;
-      queryClient.setQueryData(['booking-tracking', id], (old: Record<string, unknown> | undefined) => ({ ...(old || {}), providerLocation: { lat: payload.lat, lng: payload.lng, updatedAt: new Date().toISOString() }, etaMinutes: payload.etaMinutes }));
+      queryClient.setQueryData(['booking-tracking', id], (old: Record<string, unknown> | undefined) => ({ ...(old || {}), providerLocation: { lat: payload.lat, lng: payload.lng, updatedAt: payload.updatedAt || new Date().toISOString() }, locationFresh: true, locationAgeSeconds: 0, etaMinutes: payload.etaMinutes }));
     });
     ['booking:accepted', 'booking:rejected', 'booking:started', 'booking:arrived', 'booking:work_started', 'booking:completed'].forEach((event) => socket.on(event, refresh));
     return () => {
@@ -126,7 +126,16 @@ export default function BookingDetailPage() {
       </Card>
 
       {['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && booking.address?.lat != null && booking.address?.lng != null && (
-        <TrackingMap center={customerCenter} providerPosition={providerPos} etaMinutes={tracking?.etaMinutes} status={booking.status} height="450px" />
+        <Card className="space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">Provider live tracking</h3>
+            {tracking?.locationFresh
+              ? <span className="text-xs font-medium text-green-700">Live · updated just now</span>
+              : <span className="text-xs font-medium text-amber-700">{tracking?.locationAgeSeconds != null ? `Last location update ${Math.floor(tracking.locationAgeSeconds / 60)} min ago` : 'Waiting for provider GPS'}</span>}
+          </div>
+          <TrackingMap center={customerCenter} providerPosition={tracking?.locationFresh ? providerPos : undefined} etaMinutes={tracking?.locationFresh ? tracking?.etaMinutes : undefined} status={booking.status} height="450px" />
+          {!tracking?.locationFresh && <p className="text-xs text-slate-500">Provider GPS is not updating right now. The map will refresh when the provider&apos;s phone shares a new location. ETA is hidden until a fresh GPS update arrives.</p>}
+        </Card>
       )}
       {booking.status === 'completed' && finalBalanceDue > 0 && booking.finalPaymentStatus !== 'paid' && (
         <Card className="space-y-3 p-5">
