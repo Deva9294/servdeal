@@ -134,7 +134,7 @@ export default function BookingDetailPage() {
               : <span className="text-xs font-medium text-amber-700">{tracking?.locationAgeSeconds != null ? `Last location update ${Math.floor(tracking.locationAgeSeconds / 60)} min ago` : 'Waiting for provider GPS'}</span>}
           </div>
           <TrackingMap center={customerCenter} providerPosition={tracking?.locationFresh ? providerPos : undefined} etaMinutes={tracking?.locationFresh ? tracking?.etaMinutes : undefined} status={booking.status} height="450px" />
-          {!tracking?.locationFresh && <p className="text-xs text-slate-500">Provider GPS is not updating right now. The map will refresh when the provider's phone shares a new location. ETA is hidden until a fresh GPS update arrives.</p>}
+          {!tracking?.locationFresh && <p className="text-xs text-slate-500">Provider GPS is not updating right now. The map will refresh when the provider&apos;s phone shares a new location. ETA is hidden until a fresh GPS update arrives.</p>}
         </Card>
       )}
       {booking.status === 'completed' && finalBalanceDue > 0 && booking.finalPaymentStatus !== 'paid' && (
