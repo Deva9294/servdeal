@@ -1,111 +1,80 @@
 import Provider from '../models/Provider.js';
+import Service from '../models/Service.js';
 import Booking from '../models/Booking.js';
 import Review from '../models/Review.js';
 
 /**
- * Calculate distance between two coordinates in km using Haversine formula
+ * Calculate distance between two coordinates in km using Haversine formula.
  */
 export const calculateDistance = (lat1, lng1, lat2, lng2) => {
   const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLng = ((lng2 - lng1) * Math.PI) / 180;
   const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.sin(dLat / 2) ** 2 +
     Math.cos((lat1 * Math.PI) / 180) *
       Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLng / 2) *
-      Math.sin(dLng / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
+      Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 };
 
-/**
- * Calculate normalized distance score (closer = higher score)
- */
 const calculateDistanceScore = (distanceKm, maxRadius = 20) => {
   if (distanceKm <= 0) return 1;
   if (distanceKm >= maxRadius) return 0;
   return 1 - distanceKm / maxRadius;
 };
 
-/**
- * Calculate normalized rating score
- */
 const calculateRatingScore = (rating, reviewCount) => {
   if (!reviewCount) return 0.5;
-  const normalizedRating = rating / 5;
   const confidence = Math.min(reviewCount / 50, 1);
-  return normalizedRating * confidence + 0.5 * (1 - confidence);
+  return (rating / 5) * confidence + 0.5 * (1 - confidence);
 };
 
-/**
- * Calculate job completion score
- */
-const calculateJobCompletionScore = (completed, total) => {
-  if (!total) return 0.5;
-  return completed / total;
+const calculateJobCompletionScore = (completed, total) => (total ? completed / total : 0.5);
+
+const calculateResponseTimeScore = (minutes) => {
+  if (!minutes || minutes <= 0) return 1;
+  return Math.max(0, Math.min(1, 1 - minutes / 60));
 };
 
-/**
- * Calculate response time score (faster = higher)
- */
-const calculateResponseTimeScore = (avgResponseTimeMinutes) => {
-  if (!avgResponseTimeMinutes || avgResponseTimeMinutes <= 0) return 1;
-  const score = 1 - avgResponseTimeMinutes / 60;
-  return Math.max(0, Math.min(1, score));
-};
-
-/**
- * Calculate availability score
- */
 const calculateAvailabilityScore = (isOnline, lastOnlineAt) => {
   if (isOnline) return 1;
   if (!lastOnlineAt) return 0.3;
-  const minutesSinceOnline = (Date.now() - new Date(lastOnlineAt).getTime()) / 60000;
-  if (minutesSinceOnline < 30) return 0.8;
-  if (minutesSinceOnline < 120) return 0.5;
+  const minutes = (Date.now() - new Date(lastOnlineAt).getTime()) / 60000;
+  if (minutes < 30) return 0.8;
+  if (minutes < 120) return 0.5;
   return 0.3;
 };
 
-/**
- * Calculate acceptance rate score
- */
-const calculateAcceptanceRateScore = (accepted, totalRequests) => {
-  if (!totalRequests) return 0.5;
-  return accepted / totalRequests;
-};
+const calculateAcceptanceRateScore = (accepted, total) => (total ? accepted / total : 0.5);
 
 /**
- * Final Ranking Formula:
- * Distance(35%) + Rating(25%) + Jobs(15%) + ResponseTime(10%) + Availability(10%) + Acceptance(5%)
+ * Final ranking: distance 35%, rating 25%, completed jobs 15%,
+ * response time 10%, availability 10%, acceptance rate 5%.
  */
 export const calculateProviderScore = (provider, customerLat, customerLng) => {
-  const distanceKm = calculateDistance(
-    customerLat,
-    customerLng,
-    provider.currentLocation?.coordinates?.[1] || 0,
-    provider.currentLocation?.coordinates?.[0] || 0
-  );
-
-  const distanceScore = calculateDistanceScore(distanceKm, provider.serviceRadiusKm || 20);
+  const [lng, lat] = provider.currentLocation?.coordinates || [];
+  const distanceKm = calculateDistance(customerLat, customerLng, lat, lng);
+  const providerRadius = Math.min(20, Math.max(1, Number(provider.serviceRadiusKm) || 20));
+  const distanceScore = calculateDistanceScore(distanceKm, providerRadius);
   const ratingScore = calculateRatingScore(provider.rating || 0, provider.reviewCount || 0);
   const jobCompletionScore = calculateJobCompletionScore(
     provider.completedJobs || 0,
-    (provider.completedJobs || 0) + (provider.cancelledJobs || 0) || 1
+    (provider.completedJobs || 0) + (provider.cancelledJobs || 0)
   );
   const responseTimeScore = calculateResponseTimeScore(provider.avgResponseTimeMinutes);
   const availabilityScore = calculateAvailabilityScore(provider.isOnline, provider.lastOnlineAt);
   const acceptanceRateScore = calculateAcceptanceRateScore(
     provider.acceptedJobs || 0,
-    provider.totalJobRequests || 1
+    provider.totalJobRequests || 0
   );
 
   const finalScore =
     distanceScore * 0.35 +
     ratingScore * 0.25 +
     jobCompletionScore * 0.15 +
-    responseTimeScore * 0.10 +
-    availabilityScore * 0.10 +
+    responseTimeScore * 0.1 +
+    availabilityScore * 0.1 +
     acceptanceRateScore * 0.05;
 
   return {
@@ -124,7 +93,8 @@ export const calculateProviderScore = (provider, customerLat, customerLng) => {
 };
 
 /**
- * Find and rank nearby providers for a given service and location
+ * Find providers using the same canonical Provider fields as registration,
+ * verification, availability and the customer nearby-provider endpoint.
  */
 export const findRankedProviders = async ({
   serviceId,
@@ -133,39 +103,54 @@ export const findRankedProviders = async ({
   radiusKm = 20,
   limit = 20,
 }) => {
+  const lat = Number(customerLat);
+  const lng = Number(customerLng);
+  const radius = Math.min(20, Math.max(1, Number(radiusKm) || 20));
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    throw new TypeError('A valid customer latitude and longitude are required to find providers.');
+  }
+
+  const service = await Service.findById(serviceId).select('_id slug isActive');
+  if (!service || service.isActive === false) return [];
+
   const providers = await Provider.find({
-    services: serviceId,
-    verificationStatus: 'approved',
+    verificationStatus: 'verified',
+    isOnline: true,
+    $or: [
+      { services: service._id },
+      { categories: service.slug },
+    ],
     currentLocation: {
       $near: {
-        $geometry: {
-          type: 'Point',
-          coordinates: [customerLng, customerLat],
-        },
-        $maxDistance: radiusKm * 1000,
+        $geometry: { type: 'Point', coordinates: [lng, lat] },
+        $maxDistance: radius * 1000,
       },
     },
-  }).limit(limit * 2);
-
-  const scored = providers.map((p) => calculateProviderScore(p, customerLat, customerLng));
-  scored.sort((a, b) => b.finalScore - a.finalScore);
-
-  const rankedProviders = scored.slice(0, limit);
-  const providerIds = rankedProviders.map((s) => s.providerId);
-  const fullProviders = await Provider.find({ _id: { $in: providerIds } })
+  })
+    .limit(Math.max(limit * 5, limit))
     .populate('user', 'name phone avatar')
-    .populate('services', 'name');
+    .populate('services', 'name slug');
 
-  const providerMap = new Map(fullProviders.map((p) => [String(p._id), p]));
+  const scored = providers
+    .map((provider) => ({
+      provider,
+      score: calculateProviderScore(provider, lat, lng),
+    }))
+    .filter(({ provider, score }) => {
+      const providerRadius = Math.min(20, Math.max(1, Number(provider.serviceRadiusKm) || 20));
+      return score.distanceKm <= Math.min(radius, providerRadius);
+    })
+    .sort((a, b) => b.score.finalScore - a.score.finalScore)
+    .slice(0, limit);
 
-  return rankedProviders.map((s) => ({
-    ...s,
-    provider: providerMap.get(String(s.providerId)),
+  return scored.map(({ provider, score }) => ({
+    ...score,
+    provider,
   }));
 };
 
 /**
- * Update provider analytics after job completion
+ * Update provider analytics after job completion.
  */
 export const updateProviderStats = async (providerId) => {
   const provider = await Provider.findById(providerId);
@@ -174,7 +159,7 @@ export const updateProviderStats = async (providerId) => {
   const completed = await Booking.countDocuments({ provider: providerId, status: 'completed' });
   const cancelled = await Booking.countDocuments({ provider: providerId, status: 'cancelled' });
   const totalRequests = await Booking.countDocuments({ provider: providerId });
-  const accepted = totalRequests - cancelled;
+  const accepted = Math.max(0, totalRequests - cancelled);
 
   const avgRating = await Review.aggregate([
     { $match: { provider: providerId } },
@@ -185,12 +170,7 @@ export const updateProviderStats = async (providerId) => {
   provider.cancelledJobs = cancelled;
   provider.totalJobRequests = totalRequests;
   provider.acceptedJobs = accepted;
-  provider.rating = avgRating[0]?.avg || provider.rating || 0;
+  if (avgRating.length) provider.rating = avgRating[0].avg;
   provider.reviewCount = await Review.countDocuments({ provider: providerId });
-
-  if (totalRequests > 0) {
-    provider.acceptedJobs = accepted;
-  }
-
   await provider.save();
 };
