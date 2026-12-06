@@ -151,6 +151,37 @@ class ServViewModel : ViewModel() {
             } finally { loading = false }
         }
     }
+    var tracking by mutableStateOf<TrackingDto?>(null); private set
+    var trackingBookingId by mutableStateOf<String?>(null); private set
+    var reviewBookingId by mutableStateOf<String?>(null); private set
+    fun loadTracking(id: String) {
+        viewModelScope.launch {
+            loading = true
+            try {
+                tracking = Api.client.tracking("Bearer ${token ?: ""}", id).data
+                    ?: throw IllegalStateException("Tracking information is unavailable.")
+                trackingBookingId = id
+                message = ""
+            } catch (e: Exception) { message = e.message ?: "Could not load provider tracking" }
+            finally { loading = false }
+        }
+    }
+    fun closeTracking() { tracking = null; trackingBookingId = null }
+    fun openReview(id: String) { reviewBookingId = id }
+    fun closeReview() { reviewBookingId = null }
+    fun submitReview(rating: Int, comment: String) {
+        val id = reviewBookingId ?: return
+        viewModelScope.launch {
+            loading = true
+            try {
+                Api.client.createReview("Bearer ${token ?: ""}", mapOf("booking" to id, "rating" to rating, "comment" to comment))
+                message = "Thank you. Your review was submitted."
+                closeReview()
+                loadBookings()
+            } catch (e: Exception) { message = e.message ?: "Review could not be submitted" }
+            finally { loading = false }
+        }
+    }
     fun logout(){ SessionStore.clear(); token=null; userName="Guest"; userRole="customer"; providerJobs=emptyList(); providerOnline=false; bookings=emptyList(); nearby=emptyList(); message="Logged out" }
 }
 
@@ -311,7 +342,40 @@ class ServViewModel : ViewModel() {
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically){Text("My bookings",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Navy);Spacer(Modifier.weight(1f));TextButton(onClick={vm.loadBookings()}){Text("Refresh",color=Orange)}}
         if(vm.bookings.isEmpty()) EmptyState("No bookings found in your account.",onRetry={vm.loadBookings()})
-        else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){items(vm.bookings){b->Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Column(Modifier.padding(16.dp)){Text(b.bookingId ?: "ServDeal booking",fontWeight=FontWeight.Bold,color=Navy);Text(b.status ?: "pending",color=Orange);Text(b.category ?: b.service?.name ?: "Home service",color=Color.Gray)}}}}
+        else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){items(vm.bookings){b->
+            Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                Text(b.bookingId ?: "ServDeal booking",fontWeight=FontWeight.Bold,color=Navy)
+                Text(b.status ?: "pending",color=Orange)
+                Text(b.category ?: b.service?.name ?: "Home service",color=Color.Gray)
+                val id=b._id
+                if(b.status in listOf("upcoming","accepted","on_the_way","arrived","in_progress") && id!=null) {
+                    OutlinedButton(onClick={vm.loadTracking(id)}) { Text("Track provider & ETA") }
+                }
+                if(b.status=="completed" && b.customerRating==null && id!=null) {
+                    Button(onClick={vm.openReview(id)},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Rate your service")}
+                } else if(b.customerRating!=null) {
+                    Text("Your rating: ${b.customerRating}/5",fontSize=12.sp,color=Color.Gray)
+                }
+            }}
+        }}
+        if(vm.message.isNotBlank()) Text(vm.message,color=Color.Gray,fontSize=12.sp)
+    }
+    vm.tracking?.let { info ->
+        AlertDialog(onDismissRequest={vm.closeTracking()},title={Text("Provider tracking")},
+            text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text("Booking status: ${info.status ?: "Updating"}")
+                Text(if(info.locationFresh) "Provider GPS: Live / recently updated" else "Provider GPS: Waiting for a fresh location")
+                Text("Estimated arrival: ${info.etaMinutes?.let { "${it} min" } ?: "Not available"}")
+                val lat=info.providerLocation?.get("lat") ?: info.providerLocation?.get("latitude")
+                val lng=info.providerLocation?.get("lng") ?: info.providerLocation?.get("longitude")
+                if(lat!=null && lng!=null) Text("Location: $lat, $lng",fontSize=12.sp,color=Color.Gray)
+                Text("Refresh to get the latest available update.",fontSize=11.sp,color=Color.Gray)
+            }},
+            confirmButton={TextButton(onClick={vm.trackingBookingId?.let{vm.loadTracking(it)}}){Text("Refresh")}},
+            dismissButton={TextButton(onClick={vm.closeTracking()}){Text("Close")}})
+    }
+    vm.reviewBookingId?.let { id ->
+        ReviewDialog(loading=vm.loading,onDismiss={vm.closeReview()},onSubmit={rating,comment->vm.submitReview(rating,comment)})
     }
 }
 
@@ -324,6 +388,23 @@ class ServViewModel : ViewModel() {
 }
 
 @Composable private fun EmptyState(text:String,onRetry:()->Unit) { Column(Modifier.fillMaxWidth().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.CloudOff,null,tint=Color.Gray,modifier=Modifier.size(34.dp));Spacer(Modifier.height(10.dp));Text(text,color=Color.Gray);TextButton(onClick=onRetry){Text("Try again",color=Orange)}} }
+
+@Composable private fun ReviewDialog(loading:Boolean,onDismiss:()->Unit,onSubmit:(Int,String)->Unit) {
+    var rating by remember { mutableIntStateOf(5) }
+    var comment by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest=onDismiss,title={Text("Rate your service")},
+        text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+            Text("How was your experience?")
+            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                (1..5).forEach { value ->
+                    IconButton(onClick={rating=value}) { Icon(if(value<=rating) Icons.Default.Star else Icons.Default.StarBorder,contentDescription="$value stars",tint=Orange) }
+                }
+            }
+            OutlinedTextField(value=comment,onValueChange={comment=it},label={Text("Write a review (optional)")},minLines=2)
+        }},
+        confirmButton={Button(onClick={onSubmit(rating,comment)},enabled=!loading,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Submit review")}},
+        dismissButton={TextButton(onClick=onDismiss){Text("Cancel")}})
+}
 
 @Composable private fun LoginDialog(onDismiss:()->Unit,onLogin:(String,String)->Unit,loading:Boolean) {
     var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
