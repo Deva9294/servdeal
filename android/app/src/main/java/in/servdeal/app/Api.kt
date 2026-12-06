@@ -13,25 +13,63 @@ data class ApiResponse<T>(
     val refreshToken: String? = null,
     val user: UserDto? = null,
     val message: String? = null,
-    val requiresPayment: Boolean = false
+    val requiresPayment: Boolean = false,
+    val advanceAmount: Double? = null,
+    val payu: PayuDto? = null
 )
+data class PayuDto(val action: String? = null, val params: Map<String, String>? = null)
 data class UserDto(val id: String? = null, val name: String? = null, val email: String? = null, val phone: String? = null, val role: String? = null)
 data class ServiceItem(val _id: String? = null, val name: String? = null, val slug: String? = null, val icon: String? = null, val description: String? = null, val shortDescription: String? = null, val basePrice: Double? = null)
-data class BookingItem(val _id: String? = null, val bookingId: String? = null, val status: String? = null, val category: String? = null, val service: ServiceItem? = null, val scheduledAt: String? = null, val timeSlot: String? = null, val estimatedAmount: Double? = null)
+data class BookingItem(val _id: String? = null, val bookingId: String? = null, val status: String? = null, val category: String? = null, val service: ServiceItem? = null, val scheduledAt: String? = null, val timeSlot: String? = null, val estimatedAmount: Double? = null, val advanceAmount: Double? = null, val paymentStatus: String? = null)
+data class ProviderItem(
+    val _id: String? = null,
+    val fullName: String? = null,
+    val shopName: String? = null,
+    val categories: List<String>? = null,
+    val profilePicture: String? = null,
+    val distance: Double? = null,
+    val rating: Double? = null,
+    val labourCharge: Double? = null,
+    val travelRatePerKm: Double? = null,
+    val serviceRadiusKm: Double? = null
+)
+data class ServiceAddress(val line1: String, val lat: Double, val lng: Double)
+data class CreateBookingRequest(
+    val serviceId: String,
+    val providerId: String,
+    val scheduledAt: String,
+    val timeSlot: String,
+    val address: ServiceAddress,
+    val customerNotes: String = "",
+    val paymentMethod: String = "payu"
+)
+data class TrackingDto(
+    val bookingId: String? = null,
+    val status: String? = null,
+    val providerLocation: Map<String, Double>? = null,
+    val locationFresh: Boolean = false,
+    val etaMinutes: Int? = null
+)
 
 interface ServDealApi {
     @POST("auth/login") suspend fun login(@Body body: Map<String, String>): ApiResponse<Any>
+    @POST("auth/register") suspend fun register(@Body body: Map<String, String>): ApiResponse<Any>
     @GET("auth/me") suspend fun me(@Header("Authorization") token: String): ApiResponse<UserDto>
     @GET("services") suspend fun services(): ApiResponse<List<ServiceItem>>
     @GET("services/categories") suspend fun categories(): ApiResponse<List<Map<String, Any>>>
+    @GET("providers/nearby") suspend fun nearbyProviders(@Query("lat") lat: Double, @Query("lng") lng: Double, @Query("service") serviceSlug: String): ApiResponse<List<ProviderItem>>
     @GET("bookings/my") suspend fun myBookings(@Header("Authorization") token: String): ApiResponse<List<BookingItem>>
     @GET("bookings/provider") suspend fun providerBookings(@Header("Authorization") token: String): ApiResponse<List<BookingItem>>
+    @POST("bookings") suspend fun createBooking(@Header("Authorization") token: String, @Body body: CreateBookingRequest): ApiResponse<BookingItem>
+    @GET("bookings/{id}/tracking") suspend fun tracking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<TrackingDto>
     @POST("bookings/{id}/accept") suspend fun acceptBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
     @POST("bookings/{id}/reject") suspend fun rejectBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
     @POST("bookings/{id}/start") suspend fun startBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
     @POST("bookings/{id}/arrived") suspend fun markArrived(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
     @POST("bookings/{id}/work/start") suspend fun startWork(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
     @POST("bookings/{id}/complete") suspend fun completeBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
+    @PATCH("providers/location") suspend fun updateProviderLocation(@Header("Authorization") token: String, @Body location: Map<String, Double>): ApiResponse<Any>
+    @PATCH("bookings/{id}/location") suspend fun updateBookingLocation(@Header("Authorization") token: String, @Path("id") id: String, @Body location: Map<String, Double>): ApiResponse<Any>
 }
 object Api {
     val client: ServDealApi by lazy {
