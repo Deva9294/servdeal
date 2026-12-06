@@ -41,11 +41,12 @@ class PayuCheckoutActivity : ComponentActivity() {
         }
         val callback = params["surl"].orEmpty()
         val callbackUri = runCatching { Uri.parse(callback) }.getOrNull()
-        if (callbackUri?.scheme != "https" || callbackUri.host.isNullOrBlank()) {
+        val callbackHostValue = callbackUri?.host
+        if (callbackUri?.scheme != "https" || callbackHostValue.isNullOrBlank()) {
             finishWithError("Secure payment callback is missing.")
             return
         }
-        callbackHost = callbackUri.host
+        callbackHost = callbackHostValue
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
