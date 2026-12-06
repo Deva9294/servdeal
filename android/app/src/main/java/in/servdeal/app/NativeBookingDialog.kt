@@ -5,6 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,7 +31,9 @@ fun NativeBookingDialog(service: ServiceItem, vm: ServViewModel, onDismiss: () -
     var latitude by remember { mutableStateOf<Double?>(null) }
     var longitude by remember { mutableStateOf<Double?>(null) }
     var address by remember { mutableStateOf("") }
-    var scheduledAt by remember { mutableStateOf("") }
+    var selectedDate by remember { mutableStateOf<Calendar?>(null) }
+    var selectedHour by remember { mutableIntStateOf(10) }
+    var selectedMinute by remember { mutableIntStateOf(0) }
     var slot by remember { mutableStateOf("10:00 AM - 12:00 PM") }
     var status by remember { mutableStateOf("Location is required to find verified providers within 20 km.") }
     var selected by remember { mutableStateOf<ProviderItem?>(null) }
@@ -73,7 +80,33 @@ fun NativeBookingDialog(service: ServiceItem, vm: ServViewModel, onDismiss: () -
                     }, modifier = Modifier.fillMaxWidth()) { Text("Use my current GPS location") }
                 }
                 item { OutlinedTextField(address, { address = it }, label = { Text("Full service address") }, modifier = Modifier.fillMaxWidth()) }
-                item { OutlinedTextField(scheduledAt, { scheduledAt = it }, label = { Text("Date/time: 2026-12-31T10:00:00Z") }, modifier = Modifier.fillMaxWidth()) }
+                item {
+                    OutlinedButton(onClick = {
+                        val now = Calendar.getInstance()
+                        DatePickerDialog(context, { _, year, month, day ->
+                            val chosen = Calendar.getInstance().apply {
+                                set(Calendar.YEAR, year); set(Calendar.MONTH, month); set(Calendar.DAY_OF_MONTH, day)
+                                set(Calendar.HOUR_OF_DAY, selectedHour); set(Calendar.MINUTE, selectedMinute); set(Calendar.SECOND, 0)
+                            }
+                            selectedDate = chosen
+                        }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).apply {
+                            datePicker.minDate = System.currentTimeMillis()
+                        }.show()
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(selectedDate?.let { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(it.time) } ?: "Choose service date")
+                    }
+                }
+                item {
+                    OutlinedButton(onClick = {
+                        TimePickerDialog(context, { _, hour, minute ->
+                            selectedHour = hour; selectedMinute = minute
+                            selectedDate?.let { it.set(Calendar.HOUR_OF_DAY, hour); it.set(Calendar.MINUTE, minute) }
+                        }, selectedHour, selectedMinute, false).show()
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        val displayHour = if (selectedHour % 12 == 0) 12 else selectedHour % 12
+                        Text(String.format(Locale.getDefault(), "Choose time • %02d:%02d %s", displayHour, selectedMinute, if (selectedHour < 12) "AM" else "PM"))
+                    }
+                }
                 item { OutlinedTextField(slot, { slot = it }, label = { Text("Preferred time slot") }, modifier = Modifier.fillMaxWidth()) }
                 item { Text("Available verified providers", style = MaterialTheme.typography.titleMedium) }
                 if (vm.loading) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
@@ -101,10 +134,18 @@ fun NativeBookingDialog(service: ServiceItem, vm: ServViewModel, onDismiss: () -
                     val lat = latitude
                     val lng = longitude
                     val provider = selected
-                    if (lat == null || lng == null || provider == null || address.isBlank() || scheduledAt.isBlank()) {
-                        status = "GPS, provider, full address and future date/time are required."
+                    val date = selectedDate
+                    if (lat == null || lng == null || provider == null || address.isBlank() || date == null) {
+                        status = "GPS, provider, full address and service date/time are required."
                     } else {
-                        val iso = if (scheduledAt.endsWith("Z")) scheduledAt else scheduledAt + "Z"
+                        date.set(Calendar.HOUR_OF_DAY, selectedHour)
+                        date.set(Calendar.MINUTE, selectedMinute)
+                        date.set(Calendar.SECOND, 0)
+                        if (!date.after(Calendar.getInstance())) {
+                            status = "Choose a future service date and time."
+                            return@Button
+                        }
+                        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(date.time)
                         vm.createBooking(
                             CreateBookingRequest(service._id ?: service.slug ?: "", provider._id ?: "", iso, slot, ServiceAddress(address, lat, lng))
                         ) { url ->
