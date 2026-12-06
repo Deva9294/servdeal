@@ -243,6 +243,17 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
         query: matchStage,
       },
     },
+    // Enforce each provider's own service radius in addition to the platform 20 km cap.
+    {
+      $match: {
+        $expr: {
+          $lte: [
+            '$distance',
+            { $multiply: [{ $min: [20, { $max: [1, { $ifNull: ['$serviceRadiusKm', 20] }] }] }, 1000] },
+          ],
+        },
+      },
+    },
     { $sort: { distance: 1 } },
     { $limit: 200 },
     {
