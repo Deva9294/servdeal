@@ -13,7 +13,6 @@ import android.app.TimePickerDialog
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -205,9 +204,9 @@ fun NativeBookingDialog(service: ServiceItem, vm: ServViewModel, onDismiss: () -
                         val iso = rawIso.replace(Regex("([+-]\\d{2})(\\d{2})$"), "$1:$2")
                         vm.createBooking(
                             CreateBookingRequest(service._id ?: service.slug ?: "", provider._id ?: "", iso, slot, ServiceAddress(address, lat, lng))
-                        ) { url ->
-                            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                            catch (_: Exception) { status = "Could not open the secure payment page." }
+                        ) { payu ->
+                            try { context.startActivity(PayuCheckoutActivity.createIntent(context, payu)) }
+                            catch (_: Exception) { status = "Could not open the secure PayU checkout." }
                         }
                     }
                 }
