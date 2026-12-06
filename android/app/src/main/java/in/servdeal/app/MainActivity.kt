@@ -1,6 +1,10 @@
 package com.servdeal.app
 
 import android.os.Bundle
+import android.net.Uri
+import android.content.Context
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.toRequestBody
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -128,6 +132,25 @@ class ServViewModel : ViewModel() {
             finally { loading = false }
         }
     }
+    fun uploadWorkPhoto(context: Context, bookingId: String, uri: Uri) {
+        viewModelScope.launch {
+            loading = true
+            try {
+                val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                require(mime in listOf("image/jpeg", "image/png", "image/webp")) { "Choose a JPG, PNG or WEBP image." }
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("Could not read selected photo.")
+                require(bytes.isNotEmpty() && bytes.size <= 8 * 1024 * 1024) { "Photo must be under 8 MB." }
+                val body = bytes.toRequestBody(mime.toMediaTypeOrNull())
+                val part = okhttp3.MultipartBody.Part.createFormData("photo", "work-proof.${mime.substringAfter('/')}", body)
+                Api.client.uploadWorkPhoto("Bearer ${token ?: ""}", bookingId, part)
+                message = "Work photo uploaded successfully"
+                loadProviderDashboard()
+            } catch (e: Exception) {
+                message = e.message ?: "Work photo upload failed"
+            } finally { loading = false }
+        }
+    }
     fun logout(){ SessionStore.clear(); token=null; userName="Guest"; userRole="customer"; providerJobs=emptyList(); providerOnline=false; bookings=emptyList(); nearby=emptyList(); message="Logged out" }
 }
 
@@ -223,7 +246,17 @@ class ServViewModel : ViewModel() {
                             "accepted" -> Button(onClick={job._id?.let{vm.providerAction(it,"start")}},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("On the way")}
                             "on_the_way" -> Button(onClick={job._id?.let{vm.providerAction(it,"arrived")}},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Arrived")}
                             "arrived" -> Button(onClick={job._id?.let{vm.providerAction(it,"work")}},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Start work")}
-                            "in_progress" -> Button(onClick={job._id?.let{vm.providerAction(it,"complete")}},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Complete job")}
+                            "in_progress" -> {
+                                val bookingId = job._id
+                                val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+                                    androidx.activity.result.contract.ActivityResultContracts.GetContent()
+                                ) { uri -> if (uri != null && bookingId != null) vm.uploadWorkPhoto(context, bookingId, uri) }
+                                Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(onClick={photoPicker.launch("image/*")}) { Text(if((job.workPhotos?.size ?: 0)>0) "Add another work photo" else "Upload work photo") }
+                                    Text("${job.workPhotos?.size ?: 0} work photo(s) uploaded",fontSize=11.sp,color=Color.Gray)
+                                    Button(onClick={bookingId?.let{vm.providerAction(it,"complete")},enabled=(job.workPhotos?.isNotEmpty()==true),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Complete job")}
+                                }
+                            }
                         }
                     }
                 }
