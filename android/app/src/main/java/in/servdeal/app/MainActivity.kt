@@ -167,6 +167,22 @@ class ServViewModel : ViewModel() {
 
 @Composable private fun ProviderDashboard(vm: ServViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    fun captureProviderLocation() {
+        val manager=context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+        val location=try {
+            manager.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
+                ?: manager.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
+        } catch (_: SecurityException) { null }
+        if(location!=null) vm.refreshProviderLocation(location.latitude,location.longitude)
+        else vm.message="Current GPS fix is unavailable. Turn on device location and try again."
+    }
+    val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if(grants[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true) captureProviderLocation()
+        else vm.message="Location permission is required to update your provider GPS."
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding=PaddingValues(16.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
             Card(colors=CardDefaults.cardColors(containerColor=Color.White), shape=RoundedCornerShape(18.dp)) {
@@ -178,13 +194,10 @@ class ServViewModel : ViewModel() {
                         Button(onClick={vm.toggleProviderAvailability()},enabled=vm.providerVerification=="verified",colors=ButtonDefaults.buttonColors(containerColor=if(vm.providerOnline) Navy else Orange)) { Text(if(vm.providerOnline) "Go offline" else "Go online") }
                     }
                     OutlinedButton(onClick={
-                        val manager=context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
-                        val location=try {
-                            manager.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
-                                ?: manager.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
-                        } catch (_: SecurityException) { null }
-                        if(location!=null) vm.refreshProviderLocation(location.latitude,location.longitude)
-                        else vm.message="Turn on GPS and grant location permission in Android settings, then retry."
+                        val fine=androidx.core.content.ContextCompat.checkSelfPermission(context,android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED
+                        val coarse=androidx.core.content.ContextCompat.checkSelfPermission(context,android.Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if(fine || coarse) captureProviderLocation()
+                        else locationPermissionLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION))
                     },modifier=Modifier.fillMaxWidth()) { Text("Refresh shop GPS location") }
                     Text("Keep your shop location updated before going online. Only verified providers can receive requests.",fontSize=11.sp,color=Color.Gray)
                 }
