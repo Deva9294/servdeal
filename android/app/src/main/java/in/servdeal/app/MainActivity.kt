@@ -254,7 +254,7 @@ class ServViewModel : ViewModel() {
                                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                                     OutlinedButton(onClick={photoPicker.launch("image/*")}) { Text(if((job.workPhotos?.size ?: 0)>0) "Add another work photo" else "Upload work photo") }
                                     Text("${job.workPhotos?.size ?: 0} work photo(s) uploaded",fontSize=11.sp,color=Color.Gray)
-                                    Button(onClick={bookingId?.let{vm.providerAction(it,"complete")},enabled=(job.workPhotos?.isNotEmpty()==true),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Complete job")}
+                                    Button(onClick={bookingId?.let{vm.providerAction(it,"complete")}},enabled=(job.workPhotos?.isNotEmpty()==true),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Complete job")}
                                 }
                             }
                         }
