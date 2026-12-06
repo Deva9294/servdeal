@@ -145,7 +145,8 @@ fun NativeBookingDialog(service: ServiceItem, vm: ServViewModel, onDismiss: () -
                             status = "Choose a future service date and time."
                             return@Button
                         }
-                        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(date.time)
+                        val rawIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US).format(date.time)
+                        val iso = rawIso.replace(Regex("([+-]\\d{2})(\\d{2})$"), "$1:$2")
                         vm.createBooking(
                             CreateBookingRequest(service._id ?: service.slug ?: "", provider._id ?: "", iso, slot, ServiceAddress(address, lat, lng))
                         ) { url ->
