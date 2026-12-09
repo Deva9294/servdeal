@@ -274,7 +274,7 @@ class ServViewModel : ViewModel() {
                     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                         when(job.status) {
                             "pending" -> { Button(onClick={job._id?.let{vm.providerAction(it,"accept")}},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Accept")}; OutlinedButton(onClick={job._id?.let{vm.providerAction(it,"reject")}}){Text("Reject")} }
-                            "accepted" -> Button(onClick={job._id?.let{vm.providerAction(it,"start")}},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("On the way")}
+                            "upcoming", "accepted" -> Button(onClick={job._id?.let{vm.providerAction(it,"start")}},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("On the way")}
                             "on_the_way" -> Button(onClick={job._id?.let{vm.providerAction(it,"arrived")}},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Arrived")}
                             "arrived" -> Button(onClick={job._id?.let{vm.providerAction(it,"work")}},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Start work")}
                             "in_progress" -> {
