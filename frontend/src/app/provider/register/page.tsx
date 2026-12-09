@@ -123,7 +123,7 @@ export default function ProviderRegisterPage() {
     );
   }, []);
 
-  const uploadFile = async (file: File, type: string) => {
+  const uploadFile = async (file: File, type: string, skillSlug?: string) => {
     const fd = new FormData();
     if (type === 'shopPhoto' || type === 'profilePhoto') {
       fd.append('image', file);
@@ -133,6 +133,7 @@ export default function ProviderRegisterPage() {
     }
     fd.append('document', file);
     fd.append('docType', type);
+    if (skillSlug) fd.append('skillSlug', skillSlug);
     const res = await api.post('/providers/document', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
     return res.data.url;
   };
@@ -185,7 +186,7 @@ export default function ProviderRegisterPage() {
       let aadhaarUrl = '', panUrl = '', certificateUrl = '', udyamUrl = '', shopLicenseUrl = '', shopPhotoUrl = '', profilePhotoUrl = '';
       if (form.aadhaarFile) aadhaarUrl = await uploadFile(form.aadhaarFile, 'aadhaar');
       if (form.panFile) panUrl = await uploadFile(form.panFile, 'pan');
-      if (form.certificateFile) certificateUrl = await uploadFile(form.certificateFile, 'certificate');
+      if (form.certificateFile) certificateUrl = await uploadFile(form.certificateFile, 'certificate', form.selectedServices[0]);
       if (form.udyamFile) udyamUrl = await uploadFile(form.udyamFile, 'udyam');
       if (form.shopLicenseFile) shopLicenseUrl = await uploadFile(form.shopLicenseFile, 'shop_license');
       if (form.shopPhoto) shopPhotoUrl = await uploadFile(form.shopPhoto, 'shopPhoto');

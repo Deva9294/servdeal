@@ -255,7 +255,7 @@ export const uploadDocument = catchAsync(async (req, res) => {
     if (req.body.skillSlug) {
       const service = await Service.findOne({ slug: req.body.skillSlug, isActive: true }).select('name slug');
       if (!service) throw new AppError('Selected service was not found in the active catalogue.', 404);
-      selectedSkill = profile.skills.find((skill) => skill.name.toLowerCase() === service.name.toLowerCase());
+      selectedSkill = profile.skills.find((skill) => [service.name.toLowerCase(), service.slug.toLowerCase()].includes(skill.name.trim().toLowerCase()));
       if (!selectedSkill) {
         profile.skills.push({ name: service.name, experienceYears: 0 });
         selectedSkill = profile.skills[profile.skills.length - 1];
