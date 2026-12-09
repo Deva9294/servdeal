@@ -1,6 +1,8 @@
 import Provider from '../models/Provider.js';
 import User from '../models/User.js';
 import ProviderProfile from '../models/ProviderProfile.js';
+import Service from '../models/Service.js';
+import mongoose from 'mongoose';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -133,7 +135,7 @@ export const updateProvider = catchAsync(async (req, res) => {
   if (!provider) throw new AppError('Provider profile not found', 404);
 
   const allowedFields = [
-    'fullName', 'shopName', 'phone', 'profilePicture', 'categories',
+    'fullName', 'shopName', 'phone', 'profilePicture',
     'bio', 'skills', 'experienceYears', 'bankDetails', 'availability',
     'shopAddress', 'shopPhoto', 'travelRatePerKm', 'labourCharge',
   ];
@@ -141,6 +143,49 @@ export const updateProvider = catchAsync(async (req, res) => {
   allowedFields.forEach((f) => {
     if (req.body[f] !== undefined) update[f] = req.body[f];
   });
+
+  // The provider services screen submits service slugs. Resolve them against
+  // the active database catalogue and keep both legacy Provider fields and
+  // ProviderProfile's canonical serviceSlugs in sync.
+  const requestedServices = req.body.services ?? req.body.categories;
+  if (requestedServices !== undefined) {
+    if (!Array.isArray(requestedServices)) {
+      throw new AppError('Services must be selected from the active service catalogue.', 400);
+    }
+    const values = [...new Set(requestedServices.map((value) => String(value).trim()).filter(Boolean))];
+    const ids = values.filter((value) => mongoose.Types.ObjectId.isValid(value));
+    const slugs = values.filter((value) => !mongoose.Types.ObjectId.isValid(value)).map((value) => value.toLowerCase());
+    const serviceFilter = { isActive: true, $or: [] };
+    if (slugs.length) serviceFilter.$or.push({ slug: { $in: slugs } });
+    if (ids.length) serviceFilter.$or.push({ _id: { $in: ids } });
+    const serviceDocs = values.length ? await Service.find(serviceFilter).select('_id slug') : [];
+    if (values.length && serviceDocs.length !== values.length) {
+      throw new AppError('One or more selected services are not in the active catalogue. Refresh the service list and try again.', 400);
+    }
+    if (!serviceDocs.length) {
+      throw new AppError('Select at least one active service you provide.', 400);
+    }
+    update.services = serviceDocs.map((service) => service._id);
+    update.categories = serviceDocs.map((service) => service.slug);
+    await ProviderProfile.findOneAndUpdate(
+      { user: req.user._id },
+      { $set: { serviceSlugs: update.categories } },
+      { new: true }
+    );
+  }
+
+  if (req.body.serviceRadiusKm !== undefined) {
+    const radius = Number(req.body.serviceRadiusKm);
+    if (!Number.isFinite(radius) || radius < 1 || radius > 20) {
+      throw new AppError('Service radius must be between 1 and 20 km.', 400);
+    }
+    update.serviceRadiusKm = radius;
+    await ProviderProfile.findOneAndUpdate(
+      { user: req.user._id },
+      { $set: { maxTravelDistanceKm: radius } },
+      { new: true }
+    );
+  }
 
   if (req.body.labourCharge !== undefined) {
     const labour = Number(req.body.labourCharge);
