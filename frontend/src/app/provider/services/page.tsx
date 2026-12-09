@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -58,12 +58,15 @@ export default function ProviderServicesPage() {
   });
 
   const myServiceIds = new Set((profile?.services || []).map((s) => s._id));
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(myServiceIds);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // Keep selectedIds in sync when profile loads
-  if (loadingProfile === false && myServiceIds.size !== selectedIds.size && selectedIds.size === 0) {
-    setSelectedIds(myServiceIds);
-  }
+  // Load the provider's saved services only after the API profile arrives.
+  useEffect(() => {
+    if (!loadingProfile && profile) {
+      setSelectedIds(new Set((profile.services || []).map((service) => service._id)));
+      setRadius(String(profile.serviceRadiusKm || 10));
+    }
+  }, [loadingProfile, profile]);
 
   const saveMutation = useMutation({
     mutationFn: async (data: { services: string[]; serviceRadiusKm?: number; location?: { lat: number; lng: number } }) => {
@@ -209,9 +212,9 @@ export default function ProviderServicesPage() {
               value={radius}
               onChange={(e) => setRadius(e.target.value)}
               min={1}
-              max={100}
+              max={20}
             />
-            <p className="text-xs text-slate-500 mt-1">Customers within this radius will see you</p>
+            <p className="text-xs text-slate-500 mt-1">Customers within this radius (up to 20 km) will see you</p>
           </div>
           <div>
             <label className="text-sm font-medium">Current Location</label>
