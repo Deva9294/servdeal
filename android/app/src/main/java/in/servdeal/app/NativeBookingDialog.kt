@@ -117,6 +117,14 @@ fun NativeBookingDialog(service: ServiceItem, vm: ServViewModel, onDismiss: () -
         else status = "Location permission is needed for nearby provider search."
     }
 
+    // Refresh the customer's booking list after the hosted PayU hand-off returns.
+    val payuCheckoutLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        vm.loadBookings()
+        status = "Payment hand-off finished. Refresh bookings to confirm the server-verified payment status."
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Book " + (service.name ?: "service")) },
@@ -205,7 +213,7 @@ fun NativeBookingDialog(service: ServiceItem, vm: ServViewModel, onDismiss: () -
                         vm.createBooking(
                             CreateBookingRequest(service._id ?: service.slug ?: "", provider._id ?: "", iso, slot, ServiceAddress(address, lat, lng))
                         ) { payu ->
-                            try { context.startActivity(PayuCheckoutActivity.createIntent(context, payu)) }
+                            try { payuCheckoutLauncher.launch(PayuCheckoutActivity.createIntent(context, payu)) }
                             catch (_: Exception) { status = "Could not open the secure PayU checkout." }
                         }
                     }
