@@ -361,7 +361,7 @@ class ServViewModel : ViewModel() {
         item { Text("Popular services",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Navy) }
         if(vm.loading && vm.services.isEmpty()) item { LinearProgressIndicator(Modifier.fillMaxWidth(),color=Orange) }
         if(vm.services.isEmpty()) item { EmptyState(vm.message.ifBlank{"Services are loading from the live ServDeal server."}, onRetry={vm.loadServices()}) }
-        items(vm.services.take(30)) { service ->
+        items(vm.services) { service ->
             Card(Modifier.fillMaxWidth().clickable{onSelect(service)},shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color.White)) {
                 Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.size(50.dp).background(Color(0xFFFFF1E5),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.Handyman,null,tint=Orange)}
