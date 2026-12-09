@@ -107,6 +107,20 @@ class ServViewModel : ViewModel() {
             } catch (e: Exception) { message = e.message ?: "Could not update GPS location" }
         }
     }
+
+    fun updateActiveBookingLocation(bookingId: String, lat: Double, lng: Double) {
+        viewModelScope.launch {
+            try {
+                Api.client.updateBookingLocation(
+                    "Bearer ${token ?: ""}",
+                    bookingId,
+                    mapOf("lat" to lat, "lng" to lng)
+                )
+            } catch (e: Exception) {
+                message = e.message ?: "Live job location update failed"
+            }
+        }
+    }
     fun toggleProviderAvailability() {
         viewModelScope.launch {
             try {
@@ -239,6 +253,40 @@ class ServViewModel : ViewModel() {
         if(grants[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true) captureProviderLocation()
         else vm.message="Location permission is required to update your provider GPS."
+    }
+    val locationPermissionGranted =
+        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    val activeJobId = vm.providerJobs.firstOrNull { it.status in listOf("on_the_way", "arrived", "in_progress") }?._id
+    DisposableEffect(activeJobId, locationPermissionGranted) {
+        val jobId = activeJobId
+        if (jobId != null && locationPermissionGranted) {
+            val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+            val listener = object : android.location.LocationListener {
+                override fun onLocationChanged(location: android.location.Location) {
+                    vm.updateActiveBookingLocation(jobId, location.latitude, location.longitude)
+                }
+            }
+            try {
+                val provider = when {
+                    manager.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) -> android.location.LocationManager.GPS_PROVIDER
+                    manager.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) -> android.location.LocationManager.NETWORK_PROVIDER
+                    else -> null
+                }
+                if (provider != null) {
+                    manager.requestLocationUpdates(provider, 15_000L, 10f, listener, android.os.Looper.getMainLooper())
+                } else {
+                    vm.message = "Turn on device location to share live job tracking."
+                }
+            } catch (_: SecurityException) {
+                vm.message = "Allow location permission to share live job tracking."
+            }
+            onDispose {
+                try { manager.removeUpdates(listener) } catch (_: SecurityException) { }
+            }
+        } else {
+            onDispose { }
+        }
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding=PaddingValues(16.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
