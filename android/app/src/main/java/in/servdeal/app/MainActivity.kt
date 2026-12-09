@@ -349,6 +349,11 @@ class ServViewModel : ViewModel() {
 }
 
 @Composable private fun HomeContent(vm:ServViewModel,onSelect:(ServiceItem)->Unit) {
+    var serviceQuery by remember { mutableStateOf("") }
+    val visibleServices = vm.services.filter { service ->
+        service.name.orEmpty().contains(serviceQuery, ignoreCase = true) ||
+            service.slug.orEmpty().contains(serviceQuery, ignoreCase = true)
+    }
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         item {
             Column(Modifier.fillMaxWidth().background(Navy,RoundedCornerShape(22.dp)).padding(20.dp)) {
@@ -358,10 +363,21 @@ class ServViewModel : ViewModel() {
                 Spacer(Modifier.height(16.dp));Button(onClick={vm.loadServices()},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Explore services")}
             }
         }
-        item { Text("Popular services",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Navy) }
+        item { Text("All services",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Navy) }
+        item {
+            OutlinedTextField(
+                value = serviceQuery,
+                onValueChange = { serviceQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Search all services") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
+            )
+        }
         if(vm.loading && vm.services.isEmpty()) item { LinearProgressIndicator(Modifier.fillMaxWidth(),color=Orange) }
         if(vm.services.isEmpty()) item { EmptyState(vm.message.ifBlank{"Services are loading from the live ServDeal server."}, onRetry={vm.loadServices()}) }
-        items(vm.services) { service ->
+        if(vm.services.isNotEmpty() && visibleServices.isEmpty()) item { Text("No services match your search.", color=Color.Gray) }
+        items(visibleServices) { service ->
             Card(Modifier.fillMaxWidth().clickable{onSelect(service)},shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color.White)) {
                 Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.size(50.dp).background(Color(0xFFFFF1E5),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.Handyman,null,tint=Orange)}
