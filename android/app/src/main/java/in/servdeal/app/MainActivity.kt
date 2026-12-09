@@ -63,8 +63,10 @@ class ServViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val response = Api.client.me("Bearer $savedToken")
-                userName = response.data?.name ?: "ServDeal User"
-                userRole = response.data?.role ?: "customer"
+                // The backend /auth/me contract returns the authenticated account in the top-level user field.
+                // Login already uses that same shape; restore must do so too or providers reopen as customers.
+                userName = response.user?.name ?: "ServDeal User"
+                userRole = response.user?.role ?: "customer"
                 loadBookings()
                 if (userRole == "provider") loadProviderDashboard()
             } catch (e: Exception) {
