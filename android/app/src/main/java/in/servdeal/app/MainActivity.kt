@@ -28,6 +28,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private val Orange = Color(0xFFFF7A00)
 private val Navy = Color(0xFF10264A)
@@ -360,6 +361,14 @@ class ServViewModel : ViewModel() {
         }}
         if(vm.message.isNotBlank()) Text(vm.message,color=Color.Gray,fontSize=12.sp)
     }
+    LaunchedEffect(vm.trackingBookingId) {
+        val activeBookingId = vm.trackingBookingId
+        while (activeBookingId != null) {
+            delay(15_000L)
+            if (vm.trackingBookingId == activeBookingId) vm.loadTracking(activeBookingId)
+            else break
+        }
+    }
     vm.tracking?.let { info ->
         AlertDialog(onDismissRequest={vm.closeTracking()},title={Text("Provider tracking")},
             text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -369,9 +378,9 @@ class ServViewModel : ViewModel() {
                 val lat=info.providerLocation?.get("lat") ?: info.providerLocation?.get("latitude")
                 val lng=info.providerLocation?.get("lng") ?: info.providerLocation?.get("longitude")
                 if(lat!=null && lng!=null) Text("Location: $lat, $lng",fontSize=12.sp,color=Color.Gray)
-                Text("Refresh to get the latest available update.",fontSize=11.sp,color=Color.Gray)
+                Text("Tracking refreshes automatically every 15 seconds while this screen is open.",fontSize=11.sp,color=Color.Gray)
             }},
-            confirmButton={TextButton(onClick={vm.trackingBookingId?.let{vm.loadTracking(it)}}){Text("Refresh")}},
+            confirmButton={TextButton(onClick={vm.trackingBookingId?.let{vm.loadTracking(it)}}){Text("Refresh now")}},
             dismissButton={TextButton(onClick={vm.closeTracking()}){Text("Close")}})
     }
     vm.reviewBookingId?.let { id ->
