@@ -53,6 +53,8 @@ data class BookingItem(
     val workPhotos: List<String>? = null,
     val customerRating: Int? = null,
     val customerReview: String? = null,
+    val paymentMethod: String? = null,
+    val finalPaymentStatus: String? = null,
     val provider: ProviderItem? = null
 )
 data class ServiceAddress(val line1: String, val lat: Double, val lng: Double)
@@ -110,6 +112,7 @@ interface ServDealApi {
         @Part photo: MultipartBody.Part
     ): ApiResponse<Any>
     @POST("bookings/{id}/complete") suspend fun completeBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
+    @POST("bookings/{id}/cash-payment/received") suspend fun confirmCashPayment(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
 }
 object Api {
     val client: ServDealApi by lazy {
