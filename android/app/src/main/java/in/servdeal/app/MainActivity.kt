@@ -1,12 +1,19 @@
 package com.servdeal.app
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.ActivityCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -54,10 +61,89 @@ class ServViewModel : ViewModel() {
     var userRole by mutableStateOf("guest"); private set
     var loading by mutableStateOf(false); private set
     var message by mutableStateOf("")
+    var providerProfile by mutableStateOf<ProviderProfileDto?>(null); private set
     val trackingByBooking = mutableStateMapOf<String, TrackingDto>()
     init { loadServices() }
     fun loadServices() { viewModelScope.launch { loading=true; try { services=Api.client.services().data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Unable to connect to ServDeal"; } finally { loading=false } } }
-    fun login(email:String,password:String) { viewModelScope.launch { loading=true; try { val r=Api.client.login(mapOf("email" to email,"password" to password)); token=r.token; userName=r.user?.name ?: "ServDeal User"; userRole=r.user?.role ?: "customer"; loadBookings(); message="Login successful" } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
+    fun login(email:String,password:String) { viewModelScope.launch { loading=true; try { val r=Api.client.login(mapOf("email" to email,"password" to password)); token=r.token; userName=r.user?.name ?: "ServDeal User"; userRole=r.user?.role ?: "customer"; loadBookings(); if(userRole=="provider") loadProviderProfile(); message="Login successful" } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
+    fun loadProviderProfile() {
+        viewModelScope.launch {
+            try {
+                providerProfile = Api.client.myProviderProfile("Bearer ${token ?: ""}").data
+            } catch (e: Exception) {
+                message = e.message ?: "Could not load provider profile"
+            }
+        }
+    }
+    fun captureProviderLocation(context: Context) {
+        if (userRole != "provider" || token.isNullOrBlank()) {
+            message = "Sign in with your provider account first."
+            return
+        }
+        val fine = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) {
+            message = "Allow location permission to update your provider GPS."
+            return
+        }
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val providerName = when {
+            manager.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+            manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+            else -> null
+        }
+        if (providerName == null) {
+            message = "Turn on Location/GPS and try again."
+            return
+        }
+        fun saveLocation(location: Location?) {
+            if (location == null || System.currentTimeMillis() - location.time > 2 * 60 * 1000) {
+                message = "Could not get a fresh GPS fix. Turn on Location and retry."
+                return
+            }
+            viewModelScope.launch {
+                try {
+                    Api.client.updateProviderLocation(
+                        "Bearer ${token ?: ""}",
+                        mapOf("lat" to location.latitude, "lng" to location.longitude)
+                    )
+                    message = "Provider GPS location updated successfully."
+                    loadProviderProfile()
+                } catch (e: Exception) {
+                    message = e.message ?: "Could not save provider location."
+                }
+            }
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                manager.getCurrentLocation(providerName, CancellationSignal(), context.mainExecutor) { location ->
+                    saveLocation(location)
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                saveLocation(manager.getLastKnownLocation(providerName))
+            }
+        } catch (e: SecurityException) {
+            message = "Location permission is required."
+        } catch (e: Exception) {
+            message = e.message ?: "Unable to read GPS location."
+        }
+    }
+    fun toggleProviderOnline() {
+        viewModelScope.launch {
+            loading = true
+            try {
+                val response = Api.client.toggleProviderOnline("Bearer ${token ?: ""}")
+                providerProfile = providerProfile?.copy(isOnline = response.data?.get("isOnline") as? Boolean ?: providerProfile?.isOnline ?: false)
+                message = if (providerProfile?.isOnline == true) "You are now online." else "You are now offline."
+                loadProviderProfile()
+            } catch (e: Exception) {
+                message = e.message ?: "Could not change online status."
+            } finally {
+                loading = false
+            }
+        }
+    }
     fun loadBookings() { viewModelScope.launch { try { val auth="Bearer ${token ?: ""}"; bookings=if(userRole=="provider") Api.client.providerBookings(auth).data ?: emptyList() else Api.client.myBookings(auth).data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Could not load bookings" } } }
     fun loadTracking(bookingId:String) { viewModelScope.launch { try { val r=Api.client.bookingTracking("Bearer ${token ?: ""}",bookingId); r.data?.let { trackingByBooking[bookingId]=it }; message="" } catch(e:Exception) { message=e.message ?: "Tracking is not available yet" } } }
     fun providerAction(bookingId:String, action:String) { viewModelScope.launch { loading=true; try { val auth="Bearer ${token ?: ""}"; when(action) { "accept" -> Api.client.acceptBooking(auth,bookingId); "reject" -> Api.client.rejectBooking(auth,bookingId); "start" -> Api.client.startBooking(auth,bookingId, emptyMap()); "arrived" -> Api.client.markArrived(auth,bookingId); "work" -> Api.client.startWork(auth,bookingId); "complete" -> Api.client.completeBooking(auth,bookingId) }; message="Booking updated"; loadBookings() } catch(e:Exception) { message=e.message ?: "Booking update failed" } finally { loading=false } } }
@@ -87,10 +173,15 @@ class ServViewModel : ViewModel() {
             }
         }
     }
-    fun logout(){ token=null; userName="Guest"; userRole="guest"; bookings=emptyList(); trackingByBooking.clear() }
+    fun logout(){ token=null; userName="Guest"; userRole="guest"; bookings=emptyList(); providerProfile=null; trackingByBooking.clear() }
 }
 
 @Composable fun ServDealApp(vm: ServViewModel = viewModel()) {
+    val context = LocalContext.current
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants.values.any { it }) vm.captureProviderLocation(context)
+        else vm.message = "Location permission denied. Allow it to share provider GPS."
+    }
     var tab by remember { mutableStateOf(0) }
     var selected by remember { mutableStateOf<ServiceItem?>(null) }
     var showLogin by remember { mutableStateOf(false) }
@@ -111,7 +202,7 @@ class ServViewModel : ViewModel() {
                 selected!=null -> ServiceDetail(selected!!, onBack={selected=null}, onLogin={showLogin=true}, loggedIn=vm.token!=null)
                 tab==0 || tab==1 -> HomeContent(vm, onSelect={selected=it})
                 tab==2 -> BookingContent(vm, onLogin={showLogin=true})
-                else -> AccountContent(vm,onLogin={showLogin=true})
+                else -> AccountContent(vm,onLogin={showLogin=true},onCaptureLocation={locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))},onToggleOnline={vm.toggleProviderOnline()})
             }
         }
     }
@@ -182,10 +273,29 @@ class ServViewModel : ViewModel() {
     }
 }
 
-@Composable private fun AccountContent(vm:ServViewModel,onLogin:()->Unit) {
+@Composable private fun AccountContent(vm:ServViewModel,onLogin:()->Unit,onCaptureLocation:()->Unit,onToggleOnline:()->Unit) {
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         Text("My account",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Navy);Spacer(Modifier.height(16.dp))
         Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.AccountCircle,null,tint=Orange,modifier=Modifier.size(42.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(vm.userName,fontWeight=FontWeight.Bold,color=Navy);Text(if(vm.token==null)"Sign in to sync your account" else "Connected to ServDeal",color=Color.Gray,fontSize=12.sp)};if(vm.token==null)Button(onClick=onLogin,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Login")}else TextButton(onClick={vm.logout()}){Text("Logout",color=Orange)}}}
+        if (vm.token != null && vm.userRole == "provider") {
+            Spacer(Modifier.height(16.dp))
+            Card(colors=CardDefaults.cardColors(containerColor=Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Text("Provider availability",fontWeight=FontWeight.Bold,color=Navy)
+                    Text("Verification: ${vm.providerProfile?.verificationStatus ?: "Loading"}",color=Color.Gray,fontSize=13.sp)
+                    Text(if(vm.providerProfile?.isOnline == true) "Status: Online" else "Status: Offline",color=if(vm.providerProfile?.isOnline == true) Color(0xFF16834A) else Color.Gray,fontWeight=FontWeight.SemiBold)
+                    OutlinedButton(onClick=onCaptureLocation,modifier=Modifier.fillMaxWidth()) { Text("Capture & update GPS location") }
+                    Button(onClick=onToggleOnline,enabled=vm.providerProfile?.verificationStatus=="verified" && !vm.loading,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=if(vm.providerProfile?.isOnline==true) Navy else Orange)) {
+                        Text(if(vm.providerProfile?.isOnline==true) "Go offline" else "Go online")
+                    }
+                    Text("A verified profile and a fresh GPS location are required to go online.",color=Color.Gray,fontSize=11.sp)
+                }
+            }
+        }
+        if (vm.message.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(vm.message,color=Orange,fontSize=12.sp)
+        }
         Spacer(Modifier.height(14.dp));Text("ServDeal • Powered by your existing account and database",color=Color.Gray,fontSize=12.sp)
     }
 }
