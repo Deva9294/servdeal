@@ -1,6 +1,10 @@
 name: Build ServDeal Android APK
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
   push:
     branches: [main]
     paths:
