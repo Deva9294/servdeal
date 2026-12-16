@@ -1,7 +1,9 @@
 package com.servdeal.app
 
 import okhttp3.Interceptor
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
@@ -100,6 +102,13 @@ interface ServDealApi {
     @POST("bookings/{id}/arrived") suspend fun markArrived(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
     @POST("bookings/{id}/work/start") suspend fun startWork(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
     @PATCH("bookings/{id}/location") suspend fun updateBookingLocation(@Header("Authorization") token: String, @Path("id") id: String, @Body location: Map<String, Double>): ApiResponse<Any>
+    @Multipart
+    @POST("bookings/{id}/work-photos")
+    suspend fun uploadWorkPhoto(
+        @Header("Authorization") token: String,
+        @Path("id") id: String,
+        @Part photo: MultipartBody.Part
+    ): ApiResponse<Any>
     @POST("bookings/{id}/complete") suspend fun completeBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
 }
 object Api {
