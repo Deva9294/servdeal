@@ -12,7 +12,7 @@ services:
       - key: PORT
         value: 5000
       - key: CLIENT_URL
-        value: https://servdeal-frontend.onrender.com
+        value: https://servdeal.in,https://www.servdeal.in,https://servdeal-frontend.onrender.com
       - key: SERVER_URL
         value: https://servdeal-backend.onrender.com
       - key: OTP_EXPOSE_IN_RESPONSE
@@ -50,6 +50,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://servdeal.in
       - key: NEXT_PUBLIC_API_URL
         value: https://servdeal-backend.onrender.com/api/v1
       - key: NEXT_PUBLIC_SOCKET_URL
