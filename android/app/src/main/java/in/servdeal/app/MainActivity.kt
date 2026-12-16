@@ -247,7 +247,7 @@ class ServViewModel : ViewModel() {
     }
 }
 
-@Composable private fun BookingContent(vm:ServViewModel,onLogin:()->Unit) {
+@Composable private fun BookingContent(vm: ServViewModel, onLogin: () -> Unit) {
     val context = LocalContext.current
     var pendingProofBookingId by remember { mutableStateOf<String?>(null) }
     val proofPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -255,21 +255,71 @@ class ServViewModel : ViewModel() {
         pendingProofBookingId = null
         if (uri != null && bookingId != null) vm.completeWithPhoto(context, bookingId, uri)
     }
-    if(vm.token==null) { EmptyState("Login to view your real bookings.",onRetry=onLogin);return }
+    if (vm.token == null) {
+        EmptyState("Login to view your real bookings.", onRetry = onLogin)
+        return
+    }
     Column(Modifier.fillMaxSize().padding(18.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically){Text(if(vm.userRole=="provider") "Provider jobs" else "My bookings",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Navy);Spacer(Modifier.weight(1f));TextButton(onClick={vm.loadBookings()}){Text("Refresh",color=Orange)}}
-        if(vm.bookings.isEmpty()) EmptyState("No bookings found in your account.",onRetry={vm.loadBookings()})
-        else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){items(vm.bookings){b->Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(b.bookingId ?: "ServDeal booking",fontWeight=FontWeight.Bold,color=Navy);Text(b.status ?: "pending",color=Orange);Text(b.category ?: b.service?.name ?: "Home service",color=Color.Gray)
-            if(vm.userRole!="provider" && b.status in listOf("upcoming","on_the_way","arrived","in_progress")) {
-                val id=b._id
-                if(id!=null) {
-                    TextButton(onClick={vm.loadTracking(id)}) { Text("Track provider",color=Orange) }
-                    vm.trackingByBooking[id]?.let { t ->
-                        Text(if(t.locationFresh) "Provider GPS updated • ETA ${t.etaMinutes?.let { "${it} min" } ?: "calculating"}" else "Waiting for a fresh provider GPS update",color=Color.Gray,fontSize=12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (vm.userRole == "provider") "Provider jobs" else "My bookings", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { vm.loadBookings() }) { Text("Refresh", color = Orange) }
+        }
+        if (vm.bookings.isEmpty()) {
+            EmptyState("No bookings found in your account.", onRetry = { vm.loadBookings() })
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(vm.bookings) { booking ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(booking.bookingId ?: "ServDeal booking", fontWeight = FontWeight.Bold, color = Navy)
+                            Text(booking.status ?: "pending", color = Orange)
+                            Text(booking.category ?: booking.service?.name ?: "Home service", color = Color.Gray)
+                            if (vm.userRole != "provider" && booking.status in listOf("upcoming", "on_the_way", "arrived", "in_progress")) {
+                                val id = booking._id
+                                if (id != null) {
+                                    TextButton(onClick = { vm.loadTracking(id) }) { Text("Track provider", color = Orange) }
+                                    vm.trackingByBooking[id]?.let { tracking ->
+                                        Text(
+                                            if (tracking.locationFresh) "Provider GPS updated • ETA ${tracking.etaMinutes?.let { "${it} min" } ?: "calculating"}"
+                                            else "Waiting for a fresh provider GPS update",
+                                            color = Color.Gray,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                            }
+                            if (vm.userRole == "provider") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    when (booking.status) {
+                                        "pending" -> {
+                                            TextButton(onClick = { booking._id?.let { vm.providerAction(it, "accept") } }) { Text("Accept", color = Orange) }
+                                            TextButton(onClick = { booking._id?.let { vm.providerAction(it, "reject") } }) { Text("Decline", color = Color.Red) }
+                                        }
+                                        "upcoming" -> TextButton(onClick = { booking._id?.let { vm.providerAction(it, "start") } }) { Text("On the way", color = Orange) }
+                                        "on_the_way" -> TextButton(onClick = { booking._id?.let { vm.providerAction(it, "arrived") } }) { Text("Mark arrived", color = Orange) }
+                                        "arrived" -> TextButton(onClick = { booking._id?.let { vm.providerAction(it, "work") } }) { Text("Start work", color = Orange) }
+                                        "in_progress" -> {
+                                            val id = booking._id
+                                            if (id != null) TextButton(onClick = { pendingProofBookingId = id; proofPicker.launch("image/*") }) {
+                                                Text("Upload photo & complete", color = Orange)
+                                            }
+                                        }
+                                        "completed" -> {
+                                            val id = booking._id
+                                            if (booking.paymentMethod == "cod" && booking.finalPaymentStatus != "paid" && id != null) {
+                                                TextButton(onClick = { vm.providerAction(id, "cash") }) { Text("Confirm cash balance received", color = Orange) }
+                                            }
+                                            if (booking.finalPaymentStatus == "paid") Text("Cash balance received", color = Color(0xFF16834A), fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
-            if(vm.userRole=="provider"){Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){when(b.status){"pending"->{TextButton(onClick={b._id?.let{vm.providerAction(it,"accept")}}){Text("Accept",color=Orange)};TextButton(onClick={b._id?.let{vm.providerAction(it,"reject")}}){Text("Decline",color=Color.Red)}};"upcoming"->TextButton(onClick={b._id?.let{vm.providerAction(it,"start")}}){Text("On the way",color=Orange)};"on_the_way"->TextButton(onClick={b._id?.let{vm.providerAction(it,"arrived")}}){Text("Mark arrived",color=Orange)};"arrived"->TextButton(onClick={b._id?.let{vm.providerAction(it,"work")}}){Text("Start work",color=Orange)};"in_progress"->{val id=b._id; if(id!=null) TextButton(onClick={pendingProofBookingId=id;proofPicker.launch("image/*")}){Text("Upload photo & complete",color=Orange)}};"completed"->{val id=b._id; if(b.paymentMethod=="cod" && b.finalPaymentStatus!="paid" && id!=null) TextButton(onClick={vm.providerAction(id,"cash")}){Text("Confirm cash balance received",color=Orange)}; if(b.finalPaymentStatus=="paid") Text("Cash balance received",color=Color(0xFF16834A),fontSize=12.sp)}}}}}}}}}
+        }
     }
 }
 
