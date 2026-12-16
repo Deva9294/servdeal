@@ -47,6 +47,7 @@ function BookForm() {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [providers, setProviders] = useState<NearbyProvider[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<string>('');
+  const [paymentMethod, setPaymentMethod] = useState<'payu' | 'cod'>('payu');
 
   const price = service?.basePrice || 0;
 
@@ -121,7 +122,7 @@ function BookForm() {
         scheduledAt,
         time,
         estimatedAmount: price,
-        paymentMethod: 'payu',
+        paymentMethod,
         address: {
           line1: address,
           city,
@@ -134,7 +135,7 @@ function BookForm() {
 
       const booking = data.data;
       if (data.requiresPayment && data.payu) {
-        toast.loading('Redirecting to PayU...', { id: 'payu' });
+        toast.loading(paymentMethod === 'cod' ? `Paying travel and labour advance ₹${Number(data.advanceAmount || 0).toFixed(2)}...` : `Paying booking advance ₹${Number(data.advanceAmount || 0).toFixed(2)}...`, { id: 'payu' });
         await payWithPayU({ payuPayload: data.payu });
         return;
       }
@@ -241,13 +242,21 @@ function BookForm() {
       </Card>
 
       <Card className="space-y-3 p-5">
-        <h3 className="font-semibold flex items-center gap-2"><CreditCard className="h-5 w-5 text-brand-orange" /> Payment</h3>
-        <p className="text-sm text-slate-600">Pay securely via PayU (UPI, cards, netbanking)</p>
+        <h3 className="font-semibold flex items-center gap-2"><CreditCard className="h-5 w-5 text-brand-orange" /> Payment method</h3>
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-3">
+          <input type="radio" name="paymentMethod" value="payu" checked={paymentMethod === "payu"} onChange={() => setPaymentMethod("payu")} className="mt-1" />
+          <span><span className="block font-medium text-slate-800">Pay online</span><span className="block text-xs text-slate-500">Pay the required advance online, including estimated parts.</span></span>
+        </label>
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-3">
+          <input type="radio" name="paymentMethod" value="cod" checked={paymentMethod === "cod"} onChange={() => setPaymentMethod("cod")} className="mt-1" />
+          <span><span className="block font-medium text-slate-800">COD for parts</span><span className="block text-xs text-slate-500">Pay travel and labour advance online. Pay parts cost in cash after the work.</span></span>
+        </label>
+        <p className="text-xs text-slate-500">Advance is processed securely through PayU (UPI, cards or netbanking). Provider dispatch begins only after payment confirmation.</p>
       </Card>
 
       {!serviceLoading && !service ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">This service is not currently active. Please return and select an active service.</p> : null}
       <Button className="w-full" size="lg" onClick={handleBook} disabled={loading || serviceLoading || !service || !providers.some((p) => p._id === selectedProvider)}>
-        {loading ? 'Processing...' : `Pay ${formatCurrency(price)} & Book`}
+        {loading ? 'Processing...' : paymentMethod === 'cod' ? 'Pay advance & Book (COD parts)' : 'Pay advance & Book'}
       </Button>
     </div>
   );
