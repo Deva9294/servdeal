@@ -13,7 +13,7 @@ import { ServiceGuarantee } from '@/components/home/ServiceGuarantee';
 import { CustomerSuccessStories } from '@/components/home/CustomerSuccessStories';
 import { MediaCoverage } from '@/components/home/MediaCoverage';
 import { PWAInstallPrompt } from '@/components/home/PWAInstallPrompt';
-import { BRAND } from '@/lib/constants';
+import { BRAND, SITE_URL } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: `${BRAND.name} | ${BRAND.tagline}`,
@@ -26,7 +26,7 @@ const jsonLd = {
   '@type': 'LocalBusiness',
   name: BRAND.name,
   description: `Book trusted professionals for all your home and daily services in ${BRAND.defaultCity} — fast, easy and reliable.`,
-  url: process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+  url: SITE_URL,
   telephone: BRAND.phone,
   email: BRAND.email,
   areaServed: {
@@ -35,11 +35,6 @@ const jsonLd = {
     addressCountry: 'IN',
   },
   priceRange: '₹₹',
-  aggregateRating: {
-    '@type': 'AggregateRating',
-    ratingValue: '4.8',
-    reviewCount: '10000',
-  },
 };
 
 export default function HomePage() {
