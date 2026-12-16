@@ -1,8 +1,12 @@
 package com.servdeal.app
 
+import android.content.Context
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,6 +29,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 
 private val Orange = Color(0xFFFF7A00)
 private val Navy = Color(0xFF10264A)
@@ -53,6 +61,32 @@ class ServViewModel : ViewModel() {
     fun loadBookings() { viewModelScope.launch { try { val auth="Bearer ${token ?: ""}"; bookings=if(userRole=="provider") Api.client.providerBookings(auth).data ?: emptyList() else Api.client.myBookings(auth).data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Could not load bookings" } } }
     fun loadTracking(bookingId:String) { viewModelScope.launch { try { val r=Api.client.bookingTracking("Bearer ${token ?: ""}",bookingId); r.data?.let { trackingByBooking[bookingId]=it }; message="" } catch(e:Exception) { message=e.message ?: "Tracking is not available yet" } } }
     fun providerAction(bookingId:String, action:String) { viewModelScope.launch { loading=true; try { val auth="Bearer ${token ?: ""}"; when(action) { "accept" -> Api.client.acceptBooking(auth,bookingId); "reject" -> Api.client.rejectBooking(auth,bookingId); "start" -> Api.client.startBooking(auth,bookingId, emptyMap()); "arrived" -> Api.client.markArrived(auth,bookingId); "work" -> Api.client.startWork(auth,bookingId); "complete" -> Api.client.completeBooking(auth,bookingId) }; message="Booking updated"; loadBookings() } catch(e:Exception) { message=e.message ?: "Booking update failed" } finally { loading=false } } }
+    fun completeWithPhoto(context: Context, bookingId: String, uri: Uri) {
+        viewModelScope.launch {
+            loading = true
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("Unable to read the selected work photo.")
+                if (bytes.isEmpty()) throw IllegalStateException("The selected photo is empty.")
+                val mimeType = context.contentResolver.getType(uri) ?: "image/jpeg"
+                val requestBody = bytes.toRequestBody(mimeType.toMediaType())
+                val photo = MultipartBody.Part.createFormData(
+                    "photo",
+                    "completion-${System.currentTimeMillis()}.jpg",
+                    requestBody
+                )
+                val auth = "Bearer ${token ?: ""}"
+                Api.client.uploadWorkPhoto(auth, bookingId, photo)
+                Api.client.completeBooking(auth, bookingId)
+                message = "Work photo uploaded and job completed."
+                loadBookings()
+            } catch (e: Exception) {
+                message = e.message ?: "Could not upload the work photo."
+            } finally {
+                loading = false
+            }
+        }
+    }
     fun logout(){ token=null; userName="Guest"; userRole="guest"; bookings=emptyList(); trackingByBooking.clear() }
 }
 
@@ -123,6 +157,13 @@ class ServViewModel : ViewModel() {
 }
 
 @Composable private fun BookingContent(vm:ServViewModel,onLogin:()->Unit) {
+    val context = LocalContext.current
+    var pendingProofBookingId by remember { mutableStateOf<String?>(null) }
+    val proofPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val bookingId = pendingProofBookingId
+        pendingProofBookingId = null
+        if (uri != null && bookingId != null) vm.completeWithPhoto(context, bookingId, uri)
+    }
     if(vm.token==null) { EmptyState("Login to view your real bookings.",onRetry=onLogin);return }
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically){Text(if(vm.userRole=="provider") "Provider jobs" else "My bookings",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Navy);Spacer(Modifier.weight(1f));TextButton(onClick={vm.loadBookings()}){Text("Refresh",color=Orange)}}
@@ -137,7 +178,7 @@ class ServViewModel : ViewModel() {
                     }
                 }
             }
-            if(vm.userRole=="provider"){Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){when(b.status){"pending"->{TextButton(onClick={b._id?.let{vm.providerAction(it,"accept")}}){Text("Accept",color=Orange)};TextButton(onClick={b._id?.let{vm.providerAction(it,"reject")}}){Text("Decline",color=Color.Red)}};"upcoming"->TextButton(onClick={b._id?.let{vm.providerAction(it,"start")}}){Text("On the way",color=Orange)};"on_the_way"->TextButton(onClick={b._id?.let{vm.providerAction(it,"arrived")}}){Text("Mark arrived",color=Orange)};"arrived"->TextButton(onClick={b._id?.let{vm.providerAction(it,"work")}}){Text("Start work",color=Orange)};"in_progress"->TextButton(onClick={b._id?.let{vm.providerAction(it,"complete")}}){Text("Complete job",color=Orange)}}}}}}}}
+            if(vm.userRole=="provider"){Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){when(b.status){"pending"->{TextButton(onClick={b._id?.let{vm.providerAction(it,"accept")}}){Text("Accept",color=Orange)};TextButton(onClick={b._id?.let{vm.providerAction(it,"reject")}}){Text("Decline",color=Color.Red)}};"upcoming"->TextButton(onClick={b._id?.let{vm.providerAction(it,"start")}}){Text("On the way",color=Orange)};"on_the_way"->TextButton(onClick={b._id?.let{vm.providerAction(it,"arrived")}}){Text("Mark arrived",color=Orange)};"arrived"->TextButton(onClick={b._id?.let{vm.providerAction(it,"work")}}){Text("Start work",color=Orange)};"in_progress"->{val id=b._id; if(id!=null) TextButton(onClick={pendingProofBookingId=id;proofPicker.launch("image/*")}){Text("Upload photo & complete",color=Orange)}}}}}}}}}
     }
 }
 
