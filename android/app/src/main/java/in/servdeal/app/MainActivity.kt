@@ -46,12 +46,14 @@ class ServViewModel : ViewModel() {
     var userRole by mutableStateOf("guest"); private set
     var loading by mutableStateOf(false); private set
     var message by mutableStateOf("")
+    val trackingByBooking = mutableStateMapOf<String, TrackingDto>()
     init { loadServices() }
     fun loadServices() { viewModelScope.launch { loading=true; try { services=Api.client.services().data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Unable to connect to ServDeal"; } finally { loading=false } } }
     fun login(email:String,password:String) { viewModelScope.launch { loading=true; try { val r=Api.client.login(mapOf("email" to email,"password" to password)); token=r.token; userName=r.user?.name ?: "ServDeal User"; userRole=r.user?.role ?: "customer"; loadBookings(); message="Login successful" } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
     fun loadBookings() { viewModelScope.launch { try { val auth="Bearer ${token ?: ""}"; bookings=if(userRole=="provider") Api.client.providerBookings(auth).data ?: emptyList() else Api.client.myBookings(auth).data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Could not load bookings" } } }
+    fun loadTracking(bookingId:String) { viewModelScope.launch { try { val r=Api.client.bookingTracking("Bearer ${token ?: ""}",bookingId); r.data?.let { trackingByBooking[bookingId]=it }; message="" } catch(e:Exception) { message=e.message ?: "Tracking is not available yet" } } }
     fun providerAction(bookingId:String, action:String) { viewModelScope.launch { loading=true; try { val auth="Bearer ${token ?: ""}"; when(action) { "accept" -> Api.client.acceptBooking(auth,bookingId); "reject" -> Api.client.rejectBooking(auth,bookingId); "start" -> Api.client.startBooking(auth,bookingId, emptyMap()); "arrived" -> Api.client.markArrived(auth,bookingId); "work" -> Api.client.startWork(auth,bookingId); "complete" -> Api.client.completeBooking(auth,bookingId) }; message="Booking updated"; loadBookings() } catch(e:Exception) { message=e.message ?: "Booking update failed" } finally { loading=false } } }
-    fun logout(){ token=null; userName="Guest"; userRole="guest"; bookings=emptyList() }
+    fun logout(){ token=null; userName="Guest"; userRole="guest"; bookings=emptyList(); trackingByBooking.clear() }
 }
 
 @Composable fun ServDealApp(vm: ServViewModel = viewModel()) {
@@ -125,7 +127,17 @@ class ServViewModel : ViewModel() {
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically){Text(if(vm.userRole=="provider") "Provider jobs" else "My bookings",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Navy);Spacer(Modifier.weight(1f));TextButton(onClick={vm.loadBookings()}){Text("Refresh",color=Orange)}}
         if(vm.bookings.isEmpty()) EmptyState("No bookings found in your account.",onRetry={vm.loadBookings()})
-        else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){items(vm.bookings){b->Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(b.bookingId ?: "ServDeal booking",fontWeight=FontWeight.Bold,color=Navy);Text(b.status ?: "pending",color=Orange);Text(b.category ?: b.service?.name ?: "Home service",color=Color.Gray);if(vm.userRole=="provider"){Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){when(b.status){"pending"->{TextButton(onClick={b._id?.let{vm.providerAction(it,"accept")}}){Text("Accept",color=Orange)};TextButton(onClick={b._id?.let{vm.providerAction(it,"reject")}}){Text("Decline",color=Color.Red)}};"upcoming"->TextButton(onClick={b._id?.let{vm.providerAction(it,"start")}}){Text("On the way",color=Orange)};"on_the_way"->TextButton(onClick={b._id?.let{vm.providerAction(it,"arrived")}}){Text("Mark arrived",color=Orange)};"arrived"->TextButton(onClick={b._id?.let{vm.providerAction(it,"work")}}){Text("Start work",color=Orange)};"in_progress"->TextButton(onClick={b._id?.let{vm.providerAction(it,"complete")}}){Text("Complete job",color=Orange)}}}}}}}}
+        else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){items(vm.bookings){b->Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(b.bookingId ?: "ServDeal booking",fontWeight=FontWeight.Bold,color=Navy);Text(b.status ?: "pending",color=Orange);Text(b.category ?: b.service?.name ?: "Home service",color=Color.Gray)
+            if(vm.userRole!="provider" && b.status in listOf("upcoming","on_the_way","arrived","in_progress")) {
+                val id=b._id
+                if(id!=null) {
+                    TextButton(onClick={vm.loadTracking(id)}) { Text("Track provider",color=Orange) }
+                    vm.trackingByBooking[id]?.let { t ->
+                        Text(if(t.locationFresh) "Provider GPS updated • ETA ${t.etaMinutes?.let { "${it} min" } ?: "calculating"}" else "Waiting for a fresh provider GPS update",color=Color.Gray,fontSize=12.sp)
+                    }
+                }
+            }
+            if(vm.userRole=="provider"){Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){when(b.status){"pending"->{TextButton(onClick={b._id?.let{vm.providerAction(it,"accept")}}){Text("Accept",color=Orange)};TextButton(onClick={b._id?.let{vm.providerAction(it,"reject")}}){Text("Decline",color=Color.Red)}};"upcoming"->TextButton(onClick={b._id?.let{vm.providerAction(it,"start")}}){Text("On the way",color=Orange)};"on_the_way"->TextButton(onClick={b._id?.let{vm.providerAction(it,"arrived")}}){Text("Mark arrived",color=Orange)};"arrived"->TextButton(onClick={b._id?.let{vm.providerAction(it,"work")}}){Text("Start work",color=Orange)};"in_progress"->TextButton(onClick={b._id?.let{vm.providerAction(it,"complete")}}){Text("Complete job",color=Orange)}}}}}}}}
     }
 }
 
