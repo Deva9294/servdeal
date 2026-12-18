@@ -46,6 +46,27 @@ const isLocationFresh = (provider, maxAgeMs = 10 * 60 * 1000) => {
   return updatedAt > 0 && Date.now() - updatedAt >= 0 && Date.now() - updatedAt <= maxAgeMs;
 };
 
+const getScheduleDayRange = (scheduledAt) => {
+  const start = new Date(scheduledAt);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  return { start, end };
+};
+
+const findScheduledConflicts = async (providerIds, scheduledAt, timeSlot) => {
+  if (!scheduledAt || !providerIds.length) return new Set();
+  const { start, end } = getScheduleDayRange(scheduledAt);
+  const conflicts = await Booking.distinct('provider', {
+    provider: { $in: providerIds },
+    scheduledAt: { $gte: start, $lt: end },
+    timeSlot: timeSlot || '',
+    status: { $nin: ['cancelled'] },
+    $or: [{ paymentStatus: 'paid' }, { status: { $in: ACTIVE_BOOKING_STATUSES } }],
+  });
+  return new Set(conflicts.map(String));
+};
+
 export const getEligibleProvider = async ({
   providerId, service, customerLat, customerLng, scheduledAt, timeSlot,
 }) => {
@@ -73,24 +94,15 @@ export const getEligibleProvider = async ({
   });
   if (activeJob) throw new AppError('Provider is currently completing another job. Choose another nearby provider.', 409);
 
-  if (scheduledAt) {
-    const start = new Date(scheduledAt);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 1);
-    const slotConflict = await Booking.exists({
-      provider: provider._id,
-      scheduledAt: { $gte: new Date(start.setHours(0, 0, 0, 0)), $lt: new Date(end.setHours(0, 0, 0, 0)) },
-      timeSlot: timeSlot || '',
-      status: { $nin: ['cancelled'] },
-      $or: [{ paymentStatus: 'paid' }, { status: { $in: ACTIVE_BOOKING_STATUSES } }],
-    });
-    if (slotConflict) throw new AppError('Provider is already booked for this date and time.', 409);
+  const scheduleConflicts = await findScheduledConflicts([provider._id], scheduledAt, timeSlot);
+  if (scheduleConflicts.has(String(provider._id))) {
+    throw new AppError('Provider is already booked for this date and time.', 409);
   }
 
   return { provider, distance: km };
 };
 
-export const findEligibleProviders = async ({ service, customerLat, customerLng, limit = 50 }) => {
+export const findEligibleProviders = async ({ service, customerLat, customerLng, scheduledAt, timeSlot, limit = 50 }) => {
   const providerFilter = {
     verificationStatus: 'verified',
     isOnline: true,
@@ -109,14 +121,19 @@ export const findEligibleProviders = async ({ service, customerLat, customerLng,
     .limit(Math.min(200, Math.max(1, limit)))
     .lean();
 
-  const busyProviderIds = await Booking.distinct('provider', {
-    provider: { $in: candidates.map((provider) => provider._id) },
-    status: { $in: ACTIVE_BOOKING_STATUSES },
-  });
+  const candidateIds = candidates.map((provider) => provider._id);
+  const [busyProviderIds, scheduleConflicts] = await Promise.all([
+    Booking.distinct('provider', {
+      provider: { $in: candidateIds },
+      status: { $in: ACTIVE_BOOKING_STATUSES },
+    }),
+    findScheduledConflicts(candidateIds, scheduledAt, timeSlot),
+  ]);
   const busy = new Set(busyProviderIds.map(String));
 
   return candidates
     .filter((provider) => !busy.has(String(provider._id))
+      && !scheduleConflicts.has(String(provider._id))
       && (!service || providerOffersService(provider, service))
       && hasValidGps(provider) && isLocationFresh(provider))
     .map((provider) => {
