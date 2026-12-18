@@ -31,6 +31,8 @@ interface ServiceCategory {
 interface ProviderProfile {
   services: ServiceItem[];
   serviceRadiusKm?: number;
+  travelRatePerKm?: number;
+  labourCharge?: number;
   currentLocation?: { coordinates: [number, number] };
   city?: string;
 }
@@ -38,6 +40,8 @@ interface ProviderProfile {
 export default function ProviderServicesPage() {
   const qc = useQueryClient();
   const [radius, setRadius] = useState('10');
+  const [travelRate, setTravelRate] = useState('0');
+  const [labourCharge, setLabourCharge] = useState('0');
   const [locLoading, setLocLoading] = useState(false);
   const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({});
 
@@ -64,10 +68,12 @@ export default function ProviderServicesPage() {
     if (!profile) return;
     setSelectedIds(new Set((profile.services || []).map((service) => service._id)));
     setRadius(String(Math.min(20, Math.max(1, Number(profile.serviceRadiusKm) || 20))));
+    setTravelRate(String(profile.travelRatePerKm ?? 0));
+    setLabourCharge(String(profile.labourCharge ?? 0));
   }, [profile]);
 
   const saveMutation = useMutation({
-    mutationFn: async (data: { services: string[]; serviceRadiusKm?: number; location?: { lat: number; lng: number } }) => {
+    mutationFn: async (data: { services: string[]; serviceRadiusKm?: number; travelRatePerKm?: number; labourCharge?: number; location?: { lat: number; lng: number } }) => {
       const res = await api.patch('/providers/me', data);
       return res.data.data;
     },
@@ -104,6 +110,8 @@ export default function ProviderServicesPage() {
     saveMutation.mutate({
       services: slugs,
       serviceRadiusKm: Number(radius) || 10,
+      travelRatePerKm: Number(travelRate),
+      labourCharge: Number(labourCharge),
     });
   };
 
@@ -120,6 +128,8 @@ export default function ProviderServicesPage() {
         saveMutation.mutate({
           services: Array.from(selectedIds).map((id) => allServices.find((s) => s._id === id)?.slug).filter(Boolean) as string[],
           serviceRadiusKm: Number(radius) || 10,
+          travelRatePerKm: Number(travelRate),
+          labourCharge: Number(labourCharge),
           location: { lat: pos.coords.latitude, lng: pos.coords.longitude },
         });
         setLocLoading(false);
@@ -199,6 +209,22 @@ export default function ProviderServicesPage() {
           </div>
         ))}
       </div>
+
+      <Card className="p-5 space-y-4">
+        <h3 className="font-semibold text-brand-navy">Travel & Labour Pricing</h3>
+        <p className="text-xs text-slate-500">Set the charges customers will see before confirming a booking. Travel is calculated using your distance from the customer.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="text-sm font-medium">Travel charge (₹ per km)</label>
+            <Input type="number" min={0} max={1000} step="0.5" value={travelRate} onChange={(e) => setTravelRate(e.target.value)} />
+          </div>
+          <div>
+            <label className="text-sm font-medium">Labour charge (₹ per job)</label>
+            <Input type="number" min={0} max={100000} step="1" value={labourCharge} onChange={(e) => setLabourCharge(e.target.value)} />
+          </div>
+        </div>
+        <p className="text-xs text-slate-500">Set a non-zero travel or labour charge. These values are saved with your provider profile.</p>
+      </Card>
 
       <Card className="p-5 space-y-4">
         <h3 className="font-semibold text-brand-navy">Service Area Settings</h3>
