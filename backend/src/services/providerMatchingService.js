@@ -21,7 +21,7 @@ export const resolveActiveService = async (serviceIdOrSlug) => {
   const service = await Service.findOne({
     isActive: true,
     $or: [
-      ...( /^[a-f\\d]{24}$/i.test(value) ? [{ _id: value }] : []),
+      ...( /^[a-f\d]{24}$/i.test(value) ? [{ _id: value }] : []),
       { slug: value.toLowerCase() },
     ],
   });
