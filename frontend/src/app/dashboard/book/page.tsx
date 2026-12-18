@@ -82,7 +82,10 @@ function BookForm() {
     if (!service) { setProviders([]); return; }
     try {
       const { data } = await api.get('/providers/nearby', {
-        params: { lat, lng, category: slug },
+        params: {
+          lat, lng, category: slug,
+          ...(date ? { scheduledAt: new Date(`${date}T${time}:00`).toISOString(), timeSlot: time } : {}),
+        },
       });
       setProviders(data.data || []);
       if (!data.data?.length) toast.error('No available providers within 20 km for this service');
@@ -90,12 +93,12 @@ function BookForm() {
       const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       toast.error(message || 'Could not load nearby providers');
     }
-  }, [slug, service]);
+  }, [slug, service, date, time]);
 
   useEffect(() => {
     if (coords && service) loadProviders(coords.lat, coords.lng);
     else setProviders([]);
-  }, [coords, slug, service, loadProviders]);
+  }, [coords, slug, service, date, time, loadProviders]);
 
   useEffect(() => { requestCoords(); }, [requestCoords]);
 
