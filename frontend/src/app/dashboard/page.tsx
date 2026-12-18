@@ -201,9 +201,9 @@ export default function CustomerDashboard() {
         <div>
           <h2 className="mb-4 font-semibold text-brand-navy">What would you like to book?</h2>
           <div className="flex gap-3 overflow-x-auto pb-2">
-            {featuredServices.map((s) => (
-              <Link key={s.slug} href={`/services/${s.slug}`} className="flex shrink-0 flex-col items-center gap-2">
-                <ServiceIcon name={s.icon} className={s.color} />
+            {(activeServices as { _id: string; slug: string; name: string; icon?: string; color?: string }[]).slice(0, 6).map((s) => (
+              <Link key={s._id} href={`/services/${s.slug}`} className="flex shrink-0 flex-col items-center gap-2">
+                <ServiceIcon name={s.icon || 'Wrench'} className={s.color || 'bg-orange-100 text-brand-orange'} />
                 <span className="text-xs font-medium text-center">{s.name}</span>
               </Link>
             ))}
