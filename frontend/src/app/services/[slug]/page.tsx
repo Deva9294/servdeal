@@ -25,7 +25,9 @@ async function getService(slug: string) {
   }
 }
 
-async function getActiveServices() {
+type ServiceCardData = { _id?: string; name: string; slug: string; icon?: string; color?: string; basePrice?: number; };
+
+async function getActiveServices(): Promise<ServiceCardData[]> {
   try {
     const response = await fetch(`${API_URL.replace(/\/$/, '')}/services`, { next: { revalidate: 60 } });
     if (!response.ok) return [];
@@ -91,7 +93,7 @@ export default async function ServiceDetailPage({ params }: Props) {
 
   const packages = getPackages(service.basePrice);
   const faqs = faqsByCategory[slug] || faqsByCategory.default;
-  const related = (await getActiveServices()).filter((s: { slug: string }) => s.slug !== slug).slice(0, 4);
+  const related = (await getActiveServices()).filter((serviceItem) => serviceItem.slug !== slug).slice(0, 4);
 
   return (
     <PublicLayout>
@@ -201,7 +203,7 @@ export default async function ServiceDetailPage({ params }: Props) {
         <div className="mx-auto max-w-7xl px-4 lg:px-6">
           <h2 className="text-2xl font-bold text-brand-navy">Related Services</h2>
           <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
-            {related.map((s) => (
+            {related.map((s: ServiceCardData) => (
               <Link
                 key={s.slug}
                 href={`/services/${s.slug}`}
