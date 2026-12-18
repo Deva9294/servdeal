@@ -79,7 +79,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
                 href={`/services?category=${cat.slug}`}
                 className="flex items-center gap-3 rounded-xl bg-white p-3 border border-slate-100 card-shadow transition hover:-translate-y-0.5 hover:border-brand-orange/30"
               >
-                <ServiceIcon name={cat.icon} className="bg-brand-orange/10 text-brand-orange shrink-0" iconClassName="h-5 w-5" />
+                <ServiceIcon name={cat.icon || "Wrench"} className="bg-brand-orange/10 text-brand-orange shrink-0" iconClassName="h-5 w-5" />
                 <span className="text-sm font-semibold text-brand-navy">{cat.name}</span>
               </Link>
             ))}
@@ -99,7 +99,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
                 href={`/services/${service.slug}`}
                 className="group rounded-2xl bg-white p-5 card-shadow border border-slate-100 transition hover:-translate-y-1 hover:border-brand-orange/30"
               >
-                <ServiceIcon name={service.icon} className={service.color} />
+                <ServiceIcon name={service.icon || "Wrench"} className={service.color || "bg-orange-100 text-brand-orange"} />
                 <h2 className="mt-4 font-semibold text-brand-navy group-hover:text-brand-orange">
                   {service.name}
                 </h2>
