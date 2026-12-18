@@ -265,11 +265,10 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
   }
 
   const serviceSlug = String(requestedService || category || '').trim().toLowerCase();
-  if (!serviceSlug) {
-    return res.json({ success: true, count: 0, data: [], message: 'Select an active service to find matching providers.' });
-  }
-  const service = await Service.findOne({ slug: serviceSlug, isActive: true }).select('_id slug');
-  if (!service) throw new AppError('Selected service is not active in the catalogue.', 404);
+  const service = serviceSlug
+    ? await Service.findOne({ slug: serviceSlug, isActive: true }).select('_id slug')
+    : null;
+  if (serviceSlug && !service) throw new AppError('Selected service is not active in the catalogue.', 404);
 
   const providers = await findEligibleProviders({
     service,
