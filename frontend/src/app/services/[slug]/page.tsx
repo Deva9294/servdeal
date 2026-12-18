@@ -16,10 +16,10 @@ export const revalidate = 60;
 
 async function getService(slug: string) {
   try {
-    const response = await fetch(`${API_URL.replace(/\\/$/, '')}/services/${encodeURIComponent(slug)}`, { next: { revalidate: 60 } });
+    const response = await fetch(`${API_URL.replace(/\/$/, '')}/services/${encodeURIComponent(slug)}`, { next: { revalidate: 60 } });
     if (!response.ok) return null;
     const payload = await response.json();
-    return payload.data || null;
+    return payload.data ? { ...payload.data, reviews: payload.reviews || [] } : null;
   } catch {
     return null;
   }
@@ -27,7 +27,7 @@ async function getService(slug: string) {
 
 async function getActiveServices() {
   try {
-    const response = await fetch(`${API_URL.replace(/\\/$/, '')}/services`, { next: { revalidate: 60 } });
+    const response = await fetch(`${API_URL.replace(/\/$/, '')}/services`, { next: { revalidate: 60 } });
     if (!response.ok) return [];
     const payload = await response.json();
     return payload.data || [];
