@@ -4,7 +4,7 @@ import Service from '../models/Service.js';
 import { AppError } from '../utils/AppError.js';
 
 export const PLATFORM_RADIUS_KM = 20;
-const ACTIVE_BOOKING_STATUSES = ['upcoming', 'on_the_way', 'arrived', 'in_progress'];
+const ACTIVE_BOOKING_STATUSES = ['on_the_way', 'arrived', 'in_progress'];
 
 export const distanceKm = (a, b) => {
   const toRad = (value) => (value * Math.PI) / 180;
