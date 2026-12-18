@@ -17,10 +17,10 @@ export function MobileNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t bg-white px-2 py-2 lg:hidden">
+    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-stone-200 bg-white/95 px-2 py-2 pb-[max(8px,env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(32,24,20,.08)] backdrop-blur lg:hidden">
       <div className="flex items-center justify-around">
         {items.map((item) => {
-          const active = pathname === item.href;
+          const active = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href + '/'));
           if (item.center) {
             return (
               <Link
@@ -36,7 +36,8 @@ export function MobileNav() {
             <Link
               key={item.href}
               href={item.href}
-              className={cn('flex flex-col items-center gap-0.5 text-xs', active ? 'text-brand-orange' : 'text-slate-500')}
+              aria-current={active ? 'page' : undefined}
+              className={cn('relative flex min-w-12 flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-medium transition', active ? 'text-orange-700' : 'text-stone-500')}
             >
               <item.icon className="h-5 w-5" />
               {item.label}
