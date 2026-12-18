@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -60,10 +60,11 @@ export default function ProviderServicesPage() {
   const myServiceIds = new Set((profile?.services || []).map((s) => s._id));
   const [selectedIds, setSelectedIds] = useState<Set<string>>(myServiceIds);
 
-  // Keep selectedIds in sync when profile loads
-  if (loadingProfile === false && myServiceIds.size !== selectedIds.size && selectedIds.size === 0) {
-    setSelectedIds(myServiceIds);
-  }
+  useEffect(() => {
+    if (!profile) return;
+    setSelectedIds(new Set((profile.services || []).map((service) => service._id)));
+    setRadius(String(Math.min(20, Math.max(1, Number(profile.serviceRadiusKm) || 20))));
+  }, [profile]);
 
   const saveMutation = useMutation({
     mutationFn: async (data: { services: string[]; serviceRadiusKm?: number; location?: { lat: number; lng: number } }) => {
@@ -209,7 +210,7 @@ export default function ProviderServicesPage() {
               value={radius}
               onChange={(e) => setRadius(e.target.value)}
               min={1}
-              max={100}
+              max={20}
             />
             <p className="text-xs text-slate-500 mt-1">Customers within this radius will see you</p>
           </div>

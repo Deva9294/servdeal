@@ -1,69 +1,49 @@
 'use client';
 
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { ArrowRight, Sparkles } from 'lucide-react';
-import { SERVICES } from '@/data/services';
-import { ServiceIcon } from '@/components/services/ServiceIcon';
-import { Button } from '@/components/ui/Button';
+import { useQuery } from '@tanstack/react-query';
+import api from '@/lib/api';
+import { ServiceShelf, type CatalogueService } from '@/components/ui-v2/ServiceShelf';
 
 export function PopularServices() {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['active-service-catalogue'],
+    queryFn: async () => {
+      const response = await api.get('/services');
+      return (response.data?.data || []) as CatalogueService[];
+    },
+    staleTime: 60_000,
+  });
+
+  const services = (data || []).filter((service) => Boolean(service.slug && service.name)).slice(0, 12);
+
   return (
-    <section className="py-16 lg:py-24 bg-gradient-to-b from-white to-slate-50">
-      <div className="mx-auto max-w-7xl px-4 lg:px-6">
-        <div className="text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-          >
-            <div className="inline-flex items-center gap-2 rounded-full bg-orange-100 px-4 py-2 mb-4">
-              <Sparkles className="h-4 w-4 text-orange-600" />
-              <span className="text-sm font-semibold text-orange-700">Most Booked</span>
+    <div className="sd-page">
+      <div className="mx-auto max-w-7xl px-4 pt-8 lg:px-6">
+        <div className="sd-espresso overflow-hidden rounded-[26px] p-6 sm:p-8">
+          <p className="text-xs font-semibold uppercase tracking-[.18em] text-orange-200">ServDeal • Home services</p>
+          <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <h2 className="max-w-xl text-2xl font-bold leading-tight sm:text-3xl">Everyday help, right where you need it.</h2>
+              <p className="mt-2 max-w-lg text-sm leading-6 text-white/70">Explore active services and choose a professional who matches the work you need.</p>
             </div>
-            <h2 className="text-3xl font-bold text-brand-navy md:text-4xl">
-              Our <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-orange to-red-500">Popular Services</span>
-            </h2>
-            <p className="mt-2 text-slate-600 max-w-2xl mx-auto">Quality service for every need, delivered by verified professionals</p>
-          </motion.div>
-        </div>
-
-        <div className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {SERVICES.slice(0, 8).map((service, i) => (
-            <motion.div
-              key={service.slug}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: i * 0.05 }}
-            >
-              <Link
-                href={`/services/${service.slug}`}
-                className="group flex flex-col items-start gap-4 rounded-2xl bg-white p-6 shadow-lg border border-slate-100 transition-all hover:-translate-y-2 hover:shadow-2xl hover:border-brand-orange/30"
-              >
-                <div className={`rounded-2xl p-3 ${service.color}`}>
-                  <ServiceIcon name={service.icon} className="h-6 w-6" />
-                </div>
-                <div className="flex w-full items-center justify-between">
-                  <div>
-                    <span className="font-semibold text-brand-navy block">{service.name}</span>
-                    <span className="text-xs text-slate-500">Starting ₹{service.basePrice}</span>
-                  </div>
-                  <ArrowRight className="h-4 w-4 text-brand-orange opacity-0 transition group-hover:opacity-100 group-hover:translate-x-1" />
-                </div>
-              </Link>
-            </motion.div>
-          ))}
-        </div>
-
-        <div className="mt-12 text-center">
-          <Link href="/services">
-            <Button className="bg-gradient-to-r from-brand-orange to-red-500 hover:from-orange-600 hover:to-red-600 shadow-lg">
-              View All 70+ Services <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
-          </Link>
+            <Link href="/services" className="inline-flex w-fit items-center rounded-full bg-white px-5 py-3 text-sm font-bold text-stone-900 transition hover:bg-orange-50">Explore services <span className="ml-2">→</span></Link>
+          </div>
         </div>
       </div>
-    </section>
+      {isError ? (
+        <div className="mx-auto max-w-7xl px-4 py-8 lg:px-6">
+          <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Services could not be loaded right now. Please try again shortly.</div>
+        </div>
+      ) : (
+        <ServiceShelf
+          title="Explore services"
+          subtitle="Only services currently active in the ServDeal catalogue are shown."
+          services={services}
+          loading={isLoading}
+          emptyText="There are no active services to show right now."
+        />
+      )}
+    </div>
   );
 }

@@ -3,6 +3,8 @@ import Provider from '../models/Provider.js';
 import User from '../models/User.js';
 import ProviderProfile from '../models/ProviderProfile.js';
 import Service from '../models/Service.js';
+import Booking from '../models/Booking.js';
+import { findEligibleProviders } from '../services/providerMatchingService.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -46,6 +48,19 @@ export const registerProvider = catchAsync(async (req, res) => {
   if (!services || !Array.isArray(services) || services.length === 0) {
     throw new AppError('Select at least one service category.', 400);
   }
+  const requestedServices = [...new Set(services.map((value) => String(value).trim()).filter(Boolean))];
+  const serviceIds = requestedServices.filter((value) => mongoose.Types.ObjectId.isValid(value));
+  const serviceSlugs = requestedServices.filter((value) => !mongoose.Types.ObjectId.isValid(value)).map((value) => value.toLowerCase());
+  const activeServices = await Service.find({
+    isActive: true,
+    $or: [
+      ...(serviceIds.length ? [{ _id: { $in: serviceIds } }] : []),
+      ...(serviceSlugs.length ? [{ slug: { $in: serviceSlugs } }] : []),
+    ],
+  }).select('_id slug');
+  if (activeServices.length !== requestedServices.length) {
+    throw new AppError('One or more selected services are not active in the catalogue.', 400);
+  }
   if (!shopName || !shopAddress || !city || !state || !pincode) {
     throw new AppError('Shop details are required.', 400);
   }
@@ -86,7 +101,8 @@ export const registerProvider = catchAsync(async (req, res) => {
     phone: req.user.phone || '',
     profilePicture: profilePhoto || '',
     shopPhoto: shopPhoto || '',
-    categories: services || [],
+    categories: activeServices.map((service) => service.slug),
+    services: activeServices.map((service) => service._id),
     kycDocuments,
     bio: skills || '',
     skills: Array.isArray(skills) ? skills : (skills ? skills.split(',').map(s => s.trim()) : []),
@@ -241,91 +257,28 @@ export const toggleOnline = catchAsync(async (req, res) => {
 });
 
 export const getNearbyProviders = catchAsync(async (req, res) => {
-  const { lat, lng, category, service: requestedService } = req.query;
-  const serviceSlug = String(requestedService || category || '').trim().toLowerCase();
+  const { lat, lng, category, service: requestedService, scheduledAt, timeSlot } = req.query;
   const latitude = Number(lat);
   const longitude = Number(lng);
-  if (lat == null || lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+  if (lat == null || lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude)
+    || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
     throw new AppError('A valid customer location (lat, lng) is required.', 400);
   }
 
-  const customerCoords = [longitude, latitude];
-  // Provider shop GPS is a registered service-base location, not a short-lived live-tracking ping.
-  // The geo query itself enforces the platform-wide 20 km customer radius.
-  const maxDistanceMeters = 20_000;
-  const matchStage = {
-    verificationStatus: 'verified',
-    isOnline: true,
-  };
+  const serviceSlug = String(requestedService || category || '').trim().toLowerCase();
+  const service = serviceSlug
+    ? await Service.findOne({ slug: serviceSlug, isActive: true }).select('_id slug')
+    : null;
+  if (serviceSlug && !service) throw new AppError('Selected service is not active in the catalogue.', 404);
 
-  // An empty category means "show every eligible nearby provider".
-  // When a service is selected, resolve it against the same active catalogue used by customers.
-  if (serviceSlug) {
-    const service = await (await import('../models/Service.js')).default.findOne({ slug: serviceSlug, isActive: true }).select('_id slug');
-    if (!service) throw new AppError('Selected service is not available.', 404);
-    matchStage.$or = [
-      { services: service._id },
-      { categories: service.slug },
-    ];
-  }
-
-  const pipeline = [
-    {
-      $geoNear: {
-        near: { type: 'Point', coordinates: customerCoords },
-        distanceField: 'distance',
-        maxDistance: maxDistanceMeters,
-        spherical: true,
-        query: matchStage,
-      },
-    },
-    // Enforce each provider's own service radius in addition to the platform 20 km cap.
-    {
-      $match: {
-        $expr: {
-          $lte: [
-            '$distance',
-            { $multiply: [{ $min: [20, { $max: [1, { $ifNull: ['$serviceRadiusKm', 20] }] }] }, 1000] },
-          ],
-        },
-      },
-    },
-    { $sort: { distance: 1 } },
-    { $limit: 200 },
-    {
-      $lookup: {
-        from: 'users',
-        localField: 'user',
-        foreignField: '_id',
-        as: 'user',
-        pipeline: [{ $project: { name: 1, email: 1, phone: 1, avatar: 1 } }],
-      },
-    },
-    { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } },
-    {
-      $project: {
-        fullName: 1,
-        shopName: 1,
-        categories: 1,
-        skills: 1,
-        experienceYears: 1,
-        rating: 1,
-        reviewCount: 1,
-        completedJobs: 1,
-        profilePicture: 1,
-        shopPhoto: 1,
-        shopAddress: 1,
-        currentLocation: 1,
-        serviceRadiusKm: 1,
-        travelRatePerKm: 1,
-        labourCharge: 1,
-        distance: { $round: [{ $divide: ['$distance', 1000] }, 1] }, // km rounded
-        user: 1,
-      },
-    },
-  ];
-
-  const providers = await Provider.aggregate(pipeline);
+  const providers = await findEligibleProviders({
+    service,
+    customerLat: latitude,
+    customerLng: longitude,
+    scheduledAt,
+    timeSlot,
+    limit: 100,
+  });
   res.json({ success: true, count: providers.length, data: providers });
 });
 
@@ -343,7 +296,6 @@ export const updateLocation = catchAsync(async (req, res) => {
     {
       $set: {
         currentLocation: { type: 'Point', coordinates: [longitude, latitude] },
-        shopLocation: { type: 'Point', coordinates: [longitude, latitude] },
         locationUpdatedAt: updatedAt,
       },
     },
@@ -351,16 +303,35 @@ export const updateLocation = catchAsync(async (req, res) => {
   );
   if (!provider) throw new AppError('Provider profile not found', 404);
 
-  await ProviderProfile.findOneAndUpdate(
-    { user: req.user._id },
-    {
-      $set: {
-        'shopLocation.lat': latitude,
-        'shopLocation.lng': longitude,
-        'address.lat': latitude,
-        'address.lng': longitude,
-      },
+  // Propagate live GPS only to this provider's active customer bookings.
+  // Do not overwrite the registered shop/service-base address with moving GPS.
+  const activeBookings = await Booking.find({
+    provider: provider._id,
+    status: { $in: ['upcoming', 'on_the_way', 'arrived', 'in_progress'] },
+  }).select('_id address status');
+  const toRad = (value) => (value * Math.PI) / 180;
+  const distanceKm = (a, b) => {
+    const dLat = toRad(b.lat - a.lat);
+    const dLng = toRad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2
+      + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  };
+  await Promise.all(activeBookings.map((booking) => {
+    const update = {
+      providerLocation: { lat: latitude, lng: longitude, updatedAt },
+    };
+    const customerLat = Number(booking.address?.lat);
+    const customerLng = Number(booking.address?.lng);
+    if (Number.isFinite(customerLat) && Number.isFinite(customerLng)) {
+      const km = distanceKm({ lat: latitude, lng: longitude }, { lat: customerLat, lng: customerLng });
+      update.etaMinutes = Math.max(1, Math.ceil((km / 25) * 60));
     }
-  );
-  res.json({ success: true, data: provider.currentLocation });
+    return Booking.updateOne({ _id: booking._id }, { $set: update });
+  }));
+
+  res.json({
+    success: true,
+    data: { location: provider.currentLocation, activeBookingsUpdated: activeBookings.length },
+  });
 });

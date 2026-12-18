@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Menu, X, MapPin, ChevronDown, ChevronUp } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { Menu, X, MapPin, ChevronDown, ChevronUp, UserRound } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/Button';
 import { BRAND } from '@/lib/constants';
@@ -18,119 +19,45 @@ const links = [
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },
 ];
-
-const moreLinks = [
-  { href: '/provider/register', label: 'Become a Provider' },
-];
+const moreLinks = [{ href: '/provider/register', label: 'Become a Provider' }];
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [locationOpen, setLocationOpen] = useState(false);
+  const [location, setLocation] = useState(BRAND.defaultCity);
+  const [locationDraft, setLocationDraft] = useState(BRAND.defaultCity);
+  const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-50 glass border-b border-slate-100">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 lg:px-6">
-        {/* Logo + City */}
-        <div className="flex items-center gap-2 shrink-0">
-          <Logo className="[&_img]:h-11" />
-          <button className="hidden items-center gap-1 rounded-md border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-brand-navy md:flex">
-            <MapPin className="h-3 w-3 text-brand-orange" />
-            {BRAND.defaultCity}
+    <header className="sticky top-0 z-50 border-b border-white/10 bg-[#34251f] text-white shadow-[0_5px_24px_rgba(32,24,20,.16)]">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 lg:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <Logo className="[&_img]:h-9" />
+          <button type="button" onClick={() => { setLocationDraft(location); setLocationOpen(true); }} className="sd-focus hidden max-w-52 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-white sm:flex" aria-label="Change service location">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-orange-200" /><span className="truncate">{location}</span><ChevronDown className="h-3.5 w-3.5" />
           </button>
         </div>
-
-        {/* Desktop Nav */}
-        <nav className="hidden items-center gap-3 xl:gap-4 lg:flex">
-          {links.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className={cn(
-                'text-xs font-medium whitespace-nowrap transition hover:text-brand-orange',
-                l.href === '/' ? 'text-brand-orange' : 'text-brand-navy/80'
-              )}
-            >
-              {l.label}
-            </Link>
-          ))}
-          {/* More Dropdown */}
+        <nav className="hidden items-center gap-4 lg:flex">
+          {links.map((link) => <Link key={link.href} href={link.href} className={cn('whitespace-nowrap text-sm transition hover:text-orange-200', pathname === link.href ? 'font-bold text-orange-200' : 'text-white/80')}>{link.label}</Link>)}
           <div className="relative">
-            <button
-              onClick={() => setMoreOpen(!moreOpen)}
-              className="flex items-center gap-0.5 text-xs font-medium text-brand-navy/80 hover:text-brand-orange whitespace-nowrap"
-            >
-              More
-              {moreOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-            </button>
-            <AnimatePresence>
-              {moreOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  className="absolute right-0 top-full mt-2 w-48 rounded-xl border border-slate-100 bg-white py-2 shadow-lg"
-                >
-                  {moreLinks.map((l) => (
-                    <Link
-                      key={l.href}
-                      href={l.href}
-                      className="block px-4 py-2 text-xs font-medium text-brand-navy/80 hover:bg-slate-50 hover:text-brand-orange"
-                      onClick={() => setMoreOpen(false)}
-                    >
-                      {l.label}
-                    </Link>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <button type="button" onClick={() => setMoreOpen(!moreOpen)} className="flex items-center gap-1 text-sm text-white/80 hover:text-orange-200">More {moreOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}</button>
+            <AnimatePresence>{moreOpen && <motion.div initial={{opacity:0,y:-4}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-4}} className="absolute right-0 top-full mt-3 w-52 rounded-2xl border border-stone-200 bg-white py-2 text-slate-900 shadow-xl">{moreLinks.map((link)=><Link key={link.href} href={link.href} onClick={()=>setMoreOpen(false)} className="block px-4 py-2.5 text-sm hover:bg-orange-50">{link.label}</Link>)}</motion.div>}</AnimatePresence>
           </div>
         </nav>
-
-        {/* Search */}
-        <div className="hidden lg:block flex-1 max-w-xs mx-4">
-          <VoiceSearch />
+        <div className="hidden max-w-xs flex-1 lg:block"><VoiceSearch /></div>
+        <div className="hidden shrink-0 items-center gap-2 lg:flex"><ThemeToggle /><Link href="/login"><Button variant="ghost" size="sm" className="text-white hover:bg-white/10 hover:text-white">Login</Button></Link><Link href="/signup"><Button size="sm" className="bg-orange-600 text-white hover:bg-orange-700">Create account</Button></Link></div>
+        <div className="flex items-center gap-2 lg:hidden">
+          <Link href="/login" aria-label="Account" className="sd-focus rounded-full border border-white/20 bg-white/10 p-2"><UserRound className="h-5 w-5" /></Link>
+          <button type="button" className="sd-focus rounded-full p-2 hover:bg-white/10" onClick={()=>setOpen(!open)} aria-label={open ? 'Close menu' : 'Open menu'}>{open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button>
         </div>
-
-        {/* Right: Login/Signup */}
-        <div className="hidden items-center gap-2 lg:flex shrink-0">
-          <ThemeToggle />
-          <Link href="/login">
-            <Button variant="ghost" size="sm" className="text-xs h-8">Login</Button>
-          </Link>
-          <Link href="/signup">
-            <Button size="sm" className="text-xs h-8">Sign Up</Button>
-          </Link>
-        </div>
-
-        {/* Mobile Hamburger */}
-        <button className="lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu">
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
       </div>
-
-      {/* Mobile Menu */}
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            className="border-t border-slate-100 bg-white lg:hidden"
-          >
-            <div className="flex flex-col gap-1 p-4">
-              {[...links, ...moreLinks].map((l) => (
-                <Link key={l.href} href={l.href} className="py-2 text-sm font-medium" onClick={() => setOpen(false)}>
-                  {l.label}
-                </Link>
-              ))}
-              <div className="mt-2 flex gap-2">
-                <Link href="/login" className="flex-1"><Button variant="outline" className="w-full text-xs">Login</Button></Link>
-                <Link href="/signup" className="flex-1"><Button className="w-full text-xs">Sign Up</Button></Link>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div className="mx-auto max-w-7xl px-4 pb-3 sm:hidden">
+        <button type="button" onClick={()=>{setLocationDraft(location);setLocationOpen(true);}} className="mb-2 inline-flex items-center gap-1.5 text-xs text-white/80"><MapPin className="h-3.5 w-3.5 text-orange-200" />{location}<ChevronDown className="h-3 w-3" /></button>
+        <VoiceSearch />
+      </div>
+      <AnimatePresence>{open && <motion.div initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}} className="border-t border-white/10 bg-[#49352c] lg:hidden"><div className="flex flex-col gap-1 p-4">{[...links,...moreLinks].map((link)=><Link key={link.href} href={link.href} onClick={()=>setOpen(false)} className="rounded-xl px-3 py-2.5 text-sm text-white/90 hover:bg-white/10">{link.label}</Link>)}<div className="mt-2 flex gap-2"><Link href="/login" className="flex-1"><Button variant="outline" className="w-full border-white/30 bg-transparent text-white">Login</Button></Link><Link href="/signup" className="flex-1"><Button className="w-full bg-orange-600">Create account</Button></Link></div></div></motion.div>}</AnimatePresence>
+      <AnimatePresence>{locationOpen && <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={()=>setLocationOpen(false)}><motion.div initial={{y:12,opacity:0}} animate={{y:0,opacity:1}} exit={{y:12,opacity:0}} role="dialog" aria-modal="true" aria-labelledby="location-title" className="w-full max-w-sm rounded-3xl bg-white p-5 text-slate-900 shadow-2xl" onClick={(event)=>event.stopPropagation()}><div className="flex items-center justify-between"><h2 id="location-title" className="text-lg font-bold">Service location</h2><button type="button" onClick={()=>setLocationOpen(false)} aria-label="Close location dialog" className="rounded-full p-2 hover:bg-slate-100"><X className="h-5 w-5" /></button></div><label htmlFor="location-draft" className="mt-4 block text-sm font-medium">City or area</label><input id="location-draft" value={locationDraft} onChange={(event)=>setLocationDraft(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-orange-500" /><button type="button" onClick={()=>{if(locationDraft.trim())setLocation(locationDraft.trim());setLocationOpen(false);}} className="mt-4 w-full rounded-xl bg-[#34251f] px-4 py-3 text-sm font-bold text-white">Save location</button><p className="mt-2 text-xs text-slate-500">This updates the location label for browsing. Booking uses the address and GPS selected during checkout.</p></motion.div></motion.div>}</AnimatePresence>
     </header>
   );
 }

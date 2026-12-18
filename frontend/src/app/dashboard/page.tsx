@@ -6,14 +6,13 @@ import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { SERVICES } from '@/data/services';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
 import { formatCurrency } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 
 const quickActions = [
   { icon: RotateCcw, label: 'Book Again', desc: 'Repeat last booking', href: '/dashboard/bookings' },
@@ -141,7 +140,10 @@ export default function CustomerDashboard() {
 
   const lastCompleted = (bookings || []).find((b: { status: string }) => b.status === 'completed');
   const matchingServices = serviceSearch.trim().length >= 2
-    ? SERVICES.filter((service) => service.name.toLowerCase().includes(serviceSearch.trim().toLowerCase()) || service.description.toLowerCase().includes(serviceSearch.trim().toLowerCase())).slice(0, 6)
+    ? activeServices.filter((service: { name: string; slug: string; description?: string; shortDescription?: string }) =>
+        service.name.toLowerCase().includes(serviceSearch.trim().toLowerCase())
+        || (service.description || service.shortDescription || '').toLowerCase().includes(serviceSearch.trim().toLowerCase())
+      ).slice(0, 6)
     : [];
 
   return (
@@ -157,7 +159,7 @@ export default function CustomerDashboard() {
                 <Input placeholder="Search for a service..." value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} className="pl-10" />
                 {serviceSearch.trim().length >= 2 && (
                   <div className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-xl border bg-white shadow-lg">
-                    {matchingServices.length ? matchingServices.map((service) => (
+                    {matchingServices.length ? matchingServices.map((service: { slug: string; name: string; basePrice: number }) => (
                       <Link key={service.slug} href={'/services/' + service.slug} onClick={() => setServiceSearch('')} className="block border-b px-4 py-3 text-sm last:border-0 hover:bg-orange-50">
                         <span className="font-semibold text-brand-navy">{service.name}</span>
                         <span className="ml-2 text-xs text-slate-500">From {formatCurrency(service.basePrice)}</span>
@@ -354,12 +356,11 @@ export default function CustomerDashboard() {
             {bookingsLoading ? (
               <Skeleton className="h-24" />
             ) : (
-              filteredBookings.slice(0, 5).map((b: { _id: string; bookingId: string; service: { name: string }; status: string; scheduledAt: string; address?: { city?: string }; estimatedAmount?: number; finalAmount?: number }) => {
-                const slug = SERVICES.find((s) => b.service?.name?.includes(s.name.split(' ')[0]))?.slug || 'electrician';
+              filteredBookings.slice(0, 5).map((b: { _id: string; bookingId: string; service: { name: string; slug?: string; icon?: string }; status: string; scheduledAt: string; address?: { city?: string }; estimatedAmount?: number; finalAmount?: number }) => {
                 return (
                   <Link key={b._id} href={`/dashboard/bookings/${b._id}`}>
                     <Card className="flex items-center gap-4 p-4">
-                      <ServiceIcon name={SERVICES.find((s) => s.slug === slug)?.icon || 'Zap'} className="bg-amber-100" />
+                      <ServiceIcon name={b.service?.icon || 'Wrench'} className="bg-amber-100" />
                       <div className="flex-1">
                         <p className="font-semibold">{b.service?.name}</p>
                         <p className="text-xs text-slate-500">#{b.bookingId} · {new Date(b.scheduledAt).toLocaleString('en-IN')} · {b.address?.city}</p>

@@ -25,10 +25,14 @@ function TrackContent() {
   if (!id) return <p className="text-sm text-slate-500">Booking ID missing.</p>;
   if (isLoading) return <p className="text-sm text-slate-500">Loading live tracking...</p>;
 
-  const customerCenter = tracking?.address?.lat && tracking?.address?.lng
-    ? [tracking.address.lat, tracking.address.lng] as [number, number]
-    : [25.5941, 85.1376] as [number, number];
-  const providerPos = tracking?.providerLocation
+  const hasCustomerLocation = tracking?.address?.lat != null
+    && tracking?.address?.lng != null
+    && Number.isFinite(Number(tracking.address.lat))
+    && Number.isFinite(Number(tracking.address.lng));
+  const customerCenter = hasCustomerLocation
+    ? [Number(tracking.address.lat), Number(tracking.address.lng)] as [number, number]
+    : null;
+  const providerPos = tracking?.locationFresh && tracking?.providerLocation
     ? [tracking.providerLocation.lat, tracking.providerLocation.lng] as [number, number]
     : undefined;
 
@@ -41,9 +45,13 @@ function TrackContent() {
         </div>
         <Badge status={tracking?.status || 'pending'}>{tracking?.status || 'pending'}</Badge>
       </div>
-      <TrackingMap center={customerCenter} providerPosition={providerPos} height="450px" />
+      {customerCenter ? (
+        <TrackingMap center={customerCenter} providerPosition={providerPos} etaMinutes={tracking?.locationFresh ? tracking?.etaMinutes : undefined} status={tracking?.status} height="450px" />
+      ) : (
+        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Customer location is not available for this booking yet. Please update the service address before using the map.</p>
+      )}
       <p className="mt-4 text-center text-sm text-slate-500">
-        {providerPos ? 'Provider location updating every few seconds' : 'Waiting for provider location...'}
+        {providerPos ? `Live · ETA ${tracking?.etaMinutes ?? '—'} min · updating every few seconds` : 'Waiting for a fresh provider GPS update...'}
       </p>
     </Card>
   );

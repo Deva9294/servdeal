@@ -35,7 +35,7 @@ type NearbyProvider = {
 function BookForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const slug = params.get('service') || 'electrician';
+  const slug = params.get('service') || '';
   const [service, setService] = useState<ActiveService | null>(null);
   const [serviceLoading, setServiceLoading] = useState(true);
 
@@ -53,11 +53,42 @@ function BookForm() {
 
   useEffect(() => {
     let active = true;
+    if (!slug) {
+      setService(null);
+      setServiceLoading(false);
+      return () => { active = false; };
+    }
     setServiceLoading(true);
-    api.get(`/services/${encodeURIComponent(slug)}`)
-      .then(({ data }) => { if (active) setService(data.data || null); })
-      .catch(() => { if (active) setService(null); })
-      .finally(() => { if (active) setServiceLoading(false); });
+    const loadActiveService = async () => {
+      try {
+        // Prefer the canonical slug endpoint, then fall back to the live active
+        // catalogue in case an older service card points to a renamed slug.
+        const detail = await api.get(`/services/${encodeURIComponent(slug)}`, {
+          headers: { 'Cache-Control': 'no-cache' },
+        });
+        if (active && detail.data?.data?.isActive !== false) {
+          setService(detail.data?.data || null);
+          return;
+        }
+      } catch {
+        // Resolve from the active catalogue below.
+      }
+      try {
+        const catalogue = await api.get('/services', {
+          headers: { 'Cache-Control': 'no-cache' },
+          params: { _ts: Date.now() },
+        });
+        const services = Array.isArray(catalogue.data?.data) ? catalogue.data.data : [];
+        const normalizedSlug = decodeURIComponent(slug).trim().toLowerCase();
+        const match = services.find((item: ActiveService & { isActive?: boolean }) =>
+          item.isActive !== false && String(item.slug || '').trim().toLowerCase() === normalizedSlug
+        );
+        if (active) setService(match || null);
+      } catch {
+        if (active) setService(null);
+      }
+    };
+    loadActiveService().finally(() => { if (active) setServiceLoading(false); });
     return () => { active = false; };
   }, [slug]);
 
@@ -77,7 +108,10 @@ function BookForm() {
     if (!service) { setProviders([]); return; }
     try {
       const { data } = await api.get('/providers/nearby', {
-        params: { lat, lng, category: slug },
+        params: {
+          lat, lng, category: slug,
+          ...(date ? { scheduledAt: new Date(`${date}T${time}:00`).toISOString(), timeSlot: time } : {}),
+        },
       });
       setProviders(data.data || []);
       if (!data.data?.length) toast.error('No available providers within 20 km for this service');
@@ -85,12 +119,12 @@ function BookForm() {
       const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       toast.error(message || 'Could not load nearby providers');
     }
-  }, [slug, service]);
+  }, [slug, service, date, time]);
 
   useEffect(() => {
     if (coords && service) loadProviders(coords.lat, coords.lng);
     else setProviders([]);
-  }, [coords, slug, service, loadProviders]);
+  }, [coords, slug, service, date, time, loadProviders]);
 
   useEffect(() => { requestCoords(); }, [requestCoords]);
 
@@ -117,7 +151,7 @@ function BookForm() {
       const scheduledAt = new Date(`${date}T${time}:00`);
       if (scheduledAt.getTime() <= Date.now()) { toast.error('Choose a future date and time'); return; }
       const { data } = await api.post('/bookings', {
-        serviceId: slug,
+        serviceId: service._id,
         providerId: selectedProvider,
         scheduledAt,
         time,
@@ -172,7 +206,7 @@ function BookForm() {
       <Card className="flex items-center gap-4 p-4">
         <ServiceIcon name={service?.icon || 'Wrench'} className="bg-orange-100 text-brand-orange" />
         <div>
-          <p className="font-semibold text-brand-navy">{serviceLoading ? 'Loading service…' : service?.name || 'Service unavailable'}</p>
+          <p className="font-semibold text-brand-navy">{serviceLoading ? 'Loading service…' : service?.name || (slug ? 'Service unavailable' : 'Select a service')}</p>
           <p className="text-lg font-bold text-brand-orange">{service ? formatCurrency(price) : '—'}</p>
         </div>
       </Card>
@@ -254,7 +288,7 @@ function BookForm() {
         <p className="text-xs text-slate-500">Advance is processed securely through PayU (UPI, cards or netbanking). Provider dispatch begins only after payment confirmation.</p>
       </Card>
 
-      {!serviceLoading && !service ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">This service is not currently active. Please return and select an active service.</p> : null}
+      {!serviceLoading && !service ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Choose an active service from the ServDeal service catalogue before booking.</p> : null}
       <Button className="w-full" size="lg" onClick={handleBook} disabled={loading || serviceLoading || !service || !providers.some((p) => p._id === selectedProvider)}>
         {loading ? 'Processing...' : paymentMethod === 'cod' ? 'Pay advance & Book (COD parts)' : 'Pay advance & Book'}
       </Button>

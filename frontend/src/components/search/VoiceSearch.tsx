@@ -14,7 +14,7 @@ export function VoiceSearch() {
 
   const handleSearch = useCallback((query: string) => {
     if (query.trim()) {
-      router.push(`/services?search=${encodeURIComponent(query.trim())}`);
+      router.push(`/services?q=${encodeURIComponent(query.trim())}`);
     }
   }, [router]);
 

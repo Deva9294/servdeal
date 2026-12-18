@@ -1,0 +1,148 @@
+import Booking from '../models/Booking.js';
+import Provider from '../models/Provider.js';
+import Service from '../models/Service.js';
+import { AppError } from '../utils/AppError.js';
+
+export const PLATFORM_RADIUS_KM = 20;
+const ACTIVE_BOOKING_STATUSES = ['on_the_way', 'arrived', 'in_progress'];
+
+export const distanceKm = (a, b) => {
+  const toRad = (value) => (value * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2
+    + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+};
+
+export const resolveActiveService = async (serviceIdOrSlug) => {
+  const value = String(serviceIdOrSlug || '').trim();
+  if (!value) throw new AppError('Select a service from the active catalogue.', 400);
+  const service = await Service.findOne({
+    isActive: true,
+    $or: [
+      ...( /^[a-f\d]{24}$/i.test(value) ? [{ _id: value }] : []),
+      { slug: value.toLowerCase() },
+    ],
+  });
+  if (!service) throw new AppError('Selected service is not active in the service catalogue.', 404);
+  return service;
+};
+
+export const providerOffersService = (provider, service) => (
+  (provider.services || []).some((id) => String(id?._id || id) === String(service._id))
+  || (provider.categories || []).some((slug) => String(slug).trim().toLowerCase() === service.slug)
+);
+
+const hasValidGps = (provider) => {
+  const coordinates = provider.currentLocation?.coordinates;
+  return Array.isArray(coordinates) && coordinates.length === 2
+    && coordinates.every(Number.isFinite)
+    && !(coordinates[0] === 0 && coordinates[1] === 0);
+};
+
+const isLocationFresh = (provider, maxAgeMs = 10 * 60 * 1000) => {
+  const updatedAt = provider.locationUpdatedAt ? new Date(provider.locationUpdatedAt).getTime() : 0;
+  return updatedAt > 0 && Date.now() - updatedAt >= 0 && Date.now() - updatedAt <= maxAgeMs;
+};
+
+const getScheduleDayRange = (scheduledAt) => {
+  const start = new Date(scheduledAt);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  return { start, end };
+};
+
+const findScheduledConflicts = async (providerIds, scheduledAt, timeSlot) => {
+  if (!scheduledAt || !providerIds.length) return new Set();
+  const { start, end } = getScheduleDayRange(scheduledAt);
+  const conflicts = await Booking.distinct('provider', {
+    provider: { $in: providerIds },
+    scheduledAt: { $gte: start, $lt: end },
+    timeSlot: timeSlot || '',
+    status: { $nin: ['cancelled'] },
+    $or: [{ paymentStatus: 'paid' }, { status: { $in: ACTIVE_BOOKING_STATUSES } }],
+  });
+  return new Set(conflicts.map(String));
+};
+
+export const getEligibleProvider = async ({
+  providerId, service, customerLat, customerLng, scheduledAt, timeSlot,
+}) => {
+  const provider = await Provider.findById(providerId);
+  if (!provider || provider.verificationStatus !== 'verified' || provider.isOnline !== true) {
+    throw new AppError('Provider is not verified and online. Please refresh nearby providers.', 409);
+  }
+  if (!providerOffersService(provider, service)) {
+    throw new AppError('This provider does not offer the selected active service.', 409);
+  }
+  if (!hasValidGps(provider) || !isLocationFresh(provider)) {
+    throw new AppError('Provider GPS location is not current. Please refresh nearby providers.', 409);
+  }
+
+  const [lng, lat] = provider.currentLocation.coordinates;
+  const km = distanceKm({ lat: customerLat, lng: customerLng }, { lat, lng });
+  const providerRadiusKm = Math.min(PLATFORM_RADIUS_KM, Math.max(1, Number(provider.serviceRadiusKm) || PLATFORM_RADIUS_KM));
+  if (km > providerRadiusKm) {
+    throw new AppError('Provider is outside the allowed service radius. Please refresh nearby providers.', 409);
+  }
+
+  const activeJob = await Booking.exists({
+    provider: provider._id,
+    status: { $in: ACTIVE_BOOKING_STATUSES },
+  });
+  if (activeJob) throw new AppError('Provider is currently completing another job. Choose another nearby provider.', 409);
+
+  const scheduleConflicts = await findScheduledConflicts([provider._id], scheduledAt, timeSlot);
+  if (scheduleConflicts.has(String(provider._id))) {
+    throw new AppError('Provider is already booked for this date and time.', 409);
+  }
+
+  return { provider, distance: km };
+};
+
+export const findEligibleProviders = async ({ service, customerLat, customerLng, scheduledAt, timeSlot, limit = 50 }) => {
+  const providerFilter = {
+    verificationStatus: 'verified',
+    isOnline: true,
+    ...(service ? { $or: [{ services: service._id }, { categories: service.slug }] } : {}),
+    currentLocation: {
+      $nearSphere: {
+        $geometry: { type: 'Point', coordinates: [customerLng, customerLat] },
+        $maxDistance: PLATFORM_RADIUS_KM * 1000,
+      },
+    },
+  };
+  const candidates = await Provider.find(providerFilter)
+    .populate('services', 'name slug icon color basePrice')
+    .populate('user', 'name email phone avatar')
+    .select('fullName shopName shopAddress user categories services experienceYears rating reviewCount profilePicture currentLocation serviceRadiusKm locationUpdatedAt')
+    .limit(Math.min(200, Math.max(1, limit)))
+    .lean();
+
+  const candidateIds = candidates.map((provider) => provider._id);
+  const [busyProviderIds, scheduleConflicts] = await Promise.all([
+    Booking.distinct('provider', {
+      provider: { $in: candidateIds },
+      status: { $in: ACTIVE_BOOKING_STATUSES },
+    }),
+    findScheduledConflicts(candidateIds, scheduledAt, timeSlot),
+  ]);
+  const busy = new Set(busyProviderIds.map(String));
+
+  return candidates
+    .filter((provider) => !busy.has(String(provider._id))
+      && !scheduleConflicts.has(String(provider._id))
+      && (!service || providerOffersService(provider, service))
+      && hasValidGps(provider) && isLocationFresh(provider))
+    .map((provider) => {
+      const [lng, lat] = provider.currentLocation.coordinates;
+      const distance = distanceKm({ lat: customerLat, lng: customerLng }, { lat, lng });
+      const radius = Math.min(PLATFORM_RADIUS_KM, Math.max(1, Number(provider.serviceRadiusKm) || PLATFORM_RADIUS_KM));
+      return { ...provider, distance: Math.round(distance * 10) / 10, _eligibleRadius: radius, _exactDistance: distance };
+    })
+    .filter((provider) => provider._exactDistance <= provider._eligibleRadius)
+    .sort((a, b) => a._exactDistance - b._exactDistance)
+    .map(({ _eligibleRadius, _exactDistance, ...provider }) => provider);
+};
