@@ -52,7 +52,7 @@ export function HeroSection() {
           <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-4 md:grid-cols-8">
             {quickServices.map((service) => (
               <Link key={service._id || service.slug} href={`/services/${service.slug}`} className="sd-focus flex min-w-0 flex-col items-center gap-2 rounded-2xl border border-stone-200/80 bg-white px-2 py-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-orange-700"><ServiceIcon name={service.icon} className={service.color || 'bg-orange-50 text-orange-700'} iconClassName="h-5 w-5" /></span>
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-orange-700"><ServiceIcon name={service.icon || 'Sparkles'} className={service.color || 'bg-orange-50 text-orange-700'} iconClassName="h-5 w-5" /></span>
                 <span className="line-clamp-2 text-[11px] font-semibold leading-4 text-slate-800 sm:text-xs">{service.name}</span>
               </Link>
             ))}
