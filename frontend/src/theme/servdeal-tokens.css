@@ -4,12 +4,12 @@
   --sd-ink: #20201e;
   --sd-muted: #77736d;
   --sd-border: #e9e5df;
-  --sd-espresso: #34251f;
-  --sd-espresso-soft: #49352c;
-  --sd-accent: #d97736;
-  --sd-accent-soft: #fff0e4;
+  --sd-espresso: #0b1f4d;
+  --sd-espresso-soft: #17366f;
+  --sd-accent: #ff7a00;
+  --sd-accent-soft: #fff0e0;
   --sd-radius-card: 22px;
-  --sd-shadow-card: 0 8px 28px rgba(45, 34, 27, .06);
+  --sd-shadow-card: 0 8px 28px rgba(11, 31, 77, .08);
 }
 .sd-page { background: var(--sd-page); color: var(--sd-ink); }
 .sd-surface { background: var(--sd-surface); border: 1px solid var(--sd-border); box-shadow: var(--sd-shadow-card); }
@@ -18,7 +18,7 @@
 .sd-pill { border: 1px solid var(--sd-border); border-radius: 999px; background: #fff; }
 .sd-scroll-shelf { scrollbar-width: none; -ms-overflow-style: none; }
 .sd-scroll-shelf::-webkit-scrollbar { display: none; }
-.sd-focus:focus-visible { outline: 3px solid rgba(217,119,54,.45); outline-offset: 3px; }
+.sd-focus:focus-visible { outline: 3px solid rgba(255,122,0,.45); outline-offset: 3px; }
 @media (max-width: 640px) {
   .sd-mobile-gutter { padding-left: 16px; padding-right: 16px; }
 }
