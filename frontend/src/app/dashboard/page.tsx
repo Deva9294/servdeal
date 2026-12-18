@@ -159,7 +159,7 @@ export default function CustomerDashboard() {
                 <Input placeholder="Search for a service..." value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} className="pl-10" />
                 {serviceSearch.trim().length >= 2 && (
                   <div className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-xl border bg-white shadow-lg">
-                    {matchingServices.length ? matchingServices.map((service) => (
+                    {matchingServices.length ? matchingServices.map((service: { slug: string; name: string; basePrice: number }) => (
                       <Link key={service.slug} href={'/services/' + service.slug} onClick={() => setServiceSearch('')} className="block border-b px-4 py-3 text-sm last:border-0 hover:bg-orange-50">
                         <span className="font-semibold text-brand-navy">{service.name}</span>
                         <span className="ml-2 text-xs text-slate-500">From {formatCurrency(service.basePrice)}</span>
