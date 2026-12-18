@@ -84,7 +84,7 @@ export const upsertProfile = catchAsync(async (req, res) => {
   const serviceSlugs = Array.isArray(profile.serviceSlugs)
     ? [...new Set(profile.serviceSlugs.map((slug) => String(slug).trim().toLowerCase()).filter(Boolean))]
     : [...new Set((profile.skills || []).map((s) => s.name?.toLowerCase().replace(/\s+/g, '-')).filter(Boolean))];
-  const serviceDocs = await Service.find({ slug: { $in: serviceSlugs } }).select('_id slug');
+  const serviceDocs = await Service.find({ slug: { $in: serviceSlugs }, isActive: true }).select('_id slug');
   const serviceIds = serviceDocs.map((s) => s._id);
   const coordinates = profile.shopLocation?.lat != null && profile.shopLocation?.lng != null
     ? [Number(profile.shopLocation.lng), Number(profile.shopLocation.lat)]
