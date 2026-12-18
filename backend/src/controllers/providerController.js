@@ -3,6 +3,7 @@ import Provider from '../models/Provider.js';
 import User from '../models/User.js';
 import ProviderProfile from '../models/ProviderProfile.js';
 import Service from '../models/Service.js';
+import Booking from '../models/Booking.js';
 import { findEligibleProviders } from '../services/providerMatchingService.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
@@ -295,7 +296,6 @@ export const updateLocation = catchAsync(async (req, res) => {
     {
       $set: {
         currentLocation: { type: 'Point', coordinates: [longitude, latitude] },
-        shopLocation: { type: 'Point', coordinates: [longitude, latitude] },
         locationUpdatedAt: updatedAt,
       },
     },
@@ -303,16 +303,35 @@ export const updateLocation = catchAsync(async (req, res) => {
   );
   if (!provider) throw new AppError('Provider profile not found', 404);
 
-  await ProviderProfile.findOneAndUpdate(
-    { user: req.user._id },
-    {
-      $set: {
-        'shopLocation.lat': latitude,
-        'shopLocation.lng': longitude,
-        'address.lat': latitude,
-        'address.lng': longitude,
-      },
+  // Propagate live GPS only to this provider's active customer bookings.
+  // Do not overwrite the registered shop/service-base address with moving GPS.
+  const activeBookings = await Booking.find({
+    provider: provider._id,
+    status: { $in: ['upcoming', 'on_the_way', 'arrived', 'in_progress'] },
+  }).select('_id address status');
+  const toRad = (value) => (value * Math.PI) / 180;
+  const distanceKm = (a, b) => {
+    const dLat = toRad(b.lat - a.lat);
+    const dLng = toRad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2
+      + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  };
+  await Promise.all(activeBookings.map((booking) => {
+    const update = {
+      providerLocation: { lat: latitude, lng: longitude, updatedAt },
+    };
+    const customerLat = Number(booking.address?.lat);
+    const customerLng = Number(booking.address?.lng);
+    if (Number.isFinite(customerLat) && Number.isFinite(customerLng)) {
+      const km = distanceKm({ lat: latitude, lng: longitude }, { lat: customerLat, lng: customerLng });
+      update.etaMinutes = Math.max(1, Math.ceil((km / 25) * 60));
     }
-  );
-  res.json({ success: true, data: provider.currentLocation });
+    return Booking.updateOne({ _id: booking._id }, { $set: update });
+  }));
+
+  res.json({
+    success: true,
+    data: { location: provider.currentLocation, activeBookingsUpdated: activeBookings.length },
+  });
 });
