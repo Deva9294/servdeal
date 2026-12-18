@@ -6,7 +6,6 @@ import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { SERVICES } from '@/data/services';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
 import { formatCurrency } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
@@ -141,7 +140,10 @@ export default function CustomerDashboard() {
 
   const lastCompleted = (bookings || []).find((b: { status: string }) => b.status === 'completed');
   const matchingServices = serviceSearch.trim().length >= 2
-    ? SERVICES.filter((service) => service.name.toLowerCase().includes(serviceSearch.trim().toLowerCase()) || service.description.toLowerCase().includes(serviceSearch.trim().toLowerCase())).slice(0, 6)
+    ? activeServices.filter((service: { name: string; slug: string; description?: string; shortDescription?: string }) =>
+        service.name.toLowerCase().includes(serviceSearch.trim().toLowerCase())
+        || (service.description || service.shortDescription || '').toLowerCase().includes(serviceSearch.trim().toLowerCase())
+      ).slice(0, 6)
     : [];
 
   return (
