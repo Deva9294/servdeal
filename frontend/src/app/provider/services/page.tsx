@@ -8,7 +8,7 @@ import { ServiceIcon } from '@/components/services/ServiceIcon';
 import api from '@/lib/api';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { MapPin, ChevronDown, ChevronUp, Search, CheckCheck } from 'lucide-react';
+import { MapPin, ChevronDown, ChevronUp, Search } from 'lucide-react';
 
 interface ServiceItem {
   _id: string;
