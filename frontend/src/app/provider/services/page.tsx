@@ -8,7 +8,7 @@ import { ServiceIcon } from '@/components/services/ServiceIcon';
 import api from '@/lib/api';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { MapPin, ChevronDown, ChevronUp } from 'lucide-react';
+import { MapPin, ChevronDown, ChevronUp, Search, CheckCheck } from 'lucide-react';
 
 interface ServiceItem {
   _id: string;
@@ -44,6 +44,7 @@ export default function ProviderServicesPage() {
   const [labourCharge, setLabourCharge] = useState('0');
   const [locLoading, setLocLoading] = useState(false);
   const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({});
+  const [searchTerm, setSearchTerm] = useState('');
 
   const { data: categoriesData, isLoading: loadingCats } = useQuery({
     queryKey: ['services-by-category'],
@@ -61,6 +62,11 @@ export default function ProviderServicesPage() {
     },
   });
 
+  const allCatalogueServices = (categoriesData || []).flatMap((cat) => cat.services);
+  const visibleCategories = (categoriesData || []).map((cat) => ({
+    ...cat,
+    services: cat.services.filter((service) => `${service.name} ${service.description || ''}`.toLowerCase().includes(searchTerm.trim().toLowerCase())),
+  })).filter((cat) => cat.services.length > 0);
   const myServiceIds = new Set((profile?.services || []).map((s) => s._id));
   const [selectedIds, setSelectedIds] = useState<Set<string>>(myServiceIds);
 
@@ -146,17 +152,28 @@ export default function ProviderServicesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-brand-navy">My Services</h1>
-        <Button onClick={handleSave} disabled={saveMutation.isPending || isLoading}>
+      <div className="overflow-hidden rounded-2xl bg-[#0B1F4D] p-5 text-white shadow-lg sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div><p className="text-xs font-semibold uppercase tracking-[.18em] text-orange-300">Provider workspace</p><h1 className="mt-1 text-2xl font-bold sm:text-3xl">My Services</h1><p className="mt-2 max-w-xl text-sm text-white/75">Choose every service you are qualified to provide. Customers can discover you only for the services you select.</p></div>
+          <div className="rounded-xl bg-white/10 px-4 py-3 text-right"><p className="text-2xl font-bold text-orange-300">{allCatalogueServices.length}+</p><p className="text-xs text-white/70">Available services</p></div>
+        </div>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4">
+          <p className="text-sm text-white/80">Selected: <strong className="text-white">{selectedIds.size}</strong> services</p>
+          <Button onClick={handleSave} disabled={saveMutation.isPending || isLoading}>
           {saveMutation.isPending ? 'Saving...' : 'Save Changes'}
-        </Button>
+          </Button>
+        </div>
       </div>
 
       {isLoading && <p className="text-sm text-slate-500">Loading services...</p>}
 
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <Input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search all services — e.g. electrician, AC repair, plumbing..." className="h-12 rounded-xl border-slate-200 bg-white pl-10" />
+      </div>
+
       <div className="space-y-4">
-        {(categoriesData || []).map((cat) => (
+        {visibleCategories.map((cat) => (
           <div key={cat._id} className="rounded-xl border border-slate-200 overflow-hidden">
             <button
               type="button"
@@ -168,13 +185,14 @@ export default function ProviderServicesPage() {
                 <span className="font-semibold text-brand-navy">{cat.name}</span>
                 <span className="text-xs text-slate-500">({cat.services.length})</span>
               </div>
-              {expandedCats[cat._id] ? (
+              <span className="mr-3 rounded-full bg-orange-100 px-2.5 py-1 text-xs font-bold text-orange-800">{cat.services.filter((s) => selectedIds.has(s._id)).length}/{cat.services.length} selected</span>
+              {expandedCats[cat._id] || Boolean(searchTerm.trim()) ? (
                 <ChevronUp className="h-4 w-4 text-slate-500" />
               ) : (
                 <ChevronDown className="h-4 w-4 text-slate-500" />
               )}
             </button>
-            {expandedCats[cat._id] && (
+            {(expandedCats[cat._id] || Boolean(searchTerm.trim())) && (
               <div className="p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {cat.services.map((s) => {
                   const active = selectedIds.has(s._id);
@@ -209,6 +227,7 @@ export default function ProviderServicesPage() {
           </div>
         ))}
       </div>
+      {!isLoading && visibleCategories.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No matching service found. Try another search.</p>}
 
       <Card className="p-5 space-y-4">
         <h3 className="font-semibold text-brand-navy">Travel & Labour Pricing</h3>
