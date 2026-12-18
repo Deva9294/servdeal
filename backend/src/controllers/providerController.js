@@ -3,6 +3,7 @@ import Provider from '../models/Provider.js';
 import User from '../models/User.js';
 import ProviderProfile from '../models/ProviderProfile.js';
 import Service from '../models/Service.js';
+import { findEligibleProviders } from '../services/providerMatchingService.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -46,6 +47,19 @@ export const registerProvider = catchAsync(async (req, res) => {
   if (!services || !Array.isArray(services) || services.length === 0) {
     throw new AppError('Select at least one service category.', 400);
   }
+  const requestedServices = [...new Set(services.map((value) => String(value).trim()).filter(Boolean))];
+  const serviceIds = requestedServices.filter((value) => mongoose.Types.ObjectId.isValid(value));
+  const serviceSlugs = requestedServices.filter((value) => !mongoose.Types.ObjectId.isValid(value)).map((value) => value.toLowerCase());
+  const activeServices = await Service.find({
+    isActive: true,
+    $or: [
+      ...(serviceIds.length ? [{ _id: { $in: serviceIds } }] : []),
+      ...(serviceSlugs.length ? [{ slug: { $in: serviceSlugs } }] : []),
+    ],
+  }).select('_id slug');
+  if (activeServices.length !== requestedServices.length) {
+    throw new AppError('One or more selected services are not active in the catalogue.', 400);
+  }
   if (!shopName || !shopAddress || !city || !state || !pincode) {
     throw new AppError('Shop details are required.', 400);
   }
@@ -86,7 +100,8 @@ export const registerProvider = catchAsync(async (req, res) => {
     phone: req.user.phone || '',
     profilePicture: profilePhoto || '',
     shopPhoto: shopPhoto || '',
-    categories: services || [],
+    categories: activeServices.map((service) => service.slug),
+    services: activeServices.map((service) => service._id),
     kycDocuments,
     bio: skills || '',
     skills: Array.isArray(skills) ? skills : (skills ? skills.split(',').map(s => s.trim()) : []),
@@ -242,90 +257,26 @@ export const toggleOnline = catchAsync(async (req, res) => {
 
 export const getNearbyProviders = catchAsync(async (req, res) => {
   const { lat, lng, category, service: requestedService } = req.query;
-  const serviceSlug = String(requestedService || category || '').trim().toLowerCase();
   const latitude = Number(lat);
   const longitude = Number(lng);
-  if (lat == null || lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+  if (lat == null || lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude)
+    || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
     throw new AppError('A valid customer location (lat, lng) is required.', 400);
   }
 
-  const customerCoords = [longitude, latitude];
-  // Provider shop GPS is a registered service-base location, not a short-lived live-tracking ping.
-  // The geo query itself enforces the platform-wide 20 km customer radius.
-  const maxDistanceMeters = 20_000;
-  const matchStage = {
-    verificationStatus: 'verified',
-    isOnline: true,
-  };
-
-  // An empty category means "show every eligible nearby provider".
-  // When a service is selected, resolve it against the same active catalogue used by customers.
-  if (serviceSlug) {
-    const service = await (await import('../models/Service.js')).default.findOne({ slug: serviceSlug, isActive: true }).select('_id slug');
-    if (!service) throw new AppError('Selected service is not available.', 404);
-    matchStage.$or = [
-      { services: service._id },
-      { categories: service.slug },
-    ];
+  const serviceSlug = String(requestedService || category || '').trim().toLowerCase();
+  if (!serviceSlug) {
+    return res.json({ success: true, count: 0, data: [], message: 'Select an active service to find matching providers.' });
   }
+  const service = await Service.findOne({ slug: serviceSlug, isActive: true }).select('_id slug');
+  if (!service) throw new AppError('Selected service is not active in the catalogue.', 404);
 
-  const pipeline = [
-    {
-      $geoNear: {
-        near: { type: 'Point', coordinates: customerCoords },
-        distanceField: 'distance',
-        maxDistance: maxDistanceMeters,
-        spherical: true,
-        query: matchStage,
-      },
-    },
-    // Enforce each provider's own service radius in addition to the platform 20 km cap.
-    {
-      $match: {
-        $expr: {
-          $lte: [
-            '$distance',
-            { $multiply: [{ $min: [20, { $max: [1, { $ifNull: ['$serviceRadiusKm', 20] }] }] }, 1000] },
-          ],
-        },
-      },
-    },
-    { $sort: { distance: 1 } },
-    { $limit: 200 },
-    {
-      $lookup: {
-        from: 'users',
-        localField: 'user',
-        foreignField: '_id',
-        as: 'user',
-        pipeline: [{ $project: { name: 1, email: 1, phone: 1, avatar: 1 } }],
-      },
-    },
-    { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } },
-    {
-      $project: {
-        fullName: 1,
-        shopName: 1,
-        categories: 1,
-        skills: 1,
-        experienceYears: 1,
-        rating: 1,
-        reviewCount: 1,
-        completedJobs: 1,
-        profilePicture: 1,
-        shopPhoto: 1,
-        shopAddress: 1,
-        currentLocation: 1,
-        serviceRadiusKm: 1,
-        travelRatePerKm: 1,
-        labourCharge: 1,
-        distance: { $round: [{ $divide: ['$distance', 1000] }, 1] }, // km rounded
-        user: 1,
-      },
-    },
-  ];
-
-  const providers = await Provider.aggregate(pipeline);
+  const providers = await findEligibleProviders({
+    service,
+    customerLat: latitude,
+    customerLng: longitude,
+    limit: 100,
+  });
   res.json({ success: true, count: providers.length, data: providers });
 });
 
