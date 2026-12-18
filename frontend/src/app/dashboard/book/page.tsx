@@ -59,10 +59,36 @@ function BookForm() {
       return () => { active = false; };
     }
     setServiceLoading(true);
-    api.get(`/services/${encodeURIComponent(slug)}`)
-      .then(({ data }) => { if (active) setService(data.data || null); })
-      .catch(() => { if (active) setService(null); })
-      .finally(() => { if (active) setServiceLoading(false); });
+    const loadActiveService = async () => {
+      try {
+        // Prefer the canonical slug endpoint, then fall back to the live active
+        // catalogue in case an older service card points to a renamed slug.
+        const detail = await api.get(`/services/${encodeURIComponent(slug)}`, {
+          headers: { 'Cache-Control': 'no-cache' },
+        });
+        if (active && detail.data?.data?.isActive !== false) {
+          setService(detail.data?.data || null);
+          return;
+        }
+      } catch {
+        // Resolve from the active catalogue below.
+      }
+      try {
+        const catalogue = await api.get('/services', {
+          headers: { 'Cache-Control': 'no-cache' },
+          params: { _ts: Date.now() },
+        });
+        const services = Array.isArray(catalogue.data?.data) ? catalogue.data.data : [];
+        const normalizedSlug = decodeURIComponent(slug).trim().toLowerCase();
+        const match = services.find((item: ActiveService & { isActive?: boolean }) =>
+          item.isActive !== false && String(item.slug || '').trim().toLowerCase() === normalizedSlug
+        );
+        if (active) setService(match || null);
+      } catch {
+        if (active) setService(null);
+      }
+    };
+    loadActiveService().finally(() => { if (active) setServiceLoading(false); });
     return () => { active = false; };
   }, [slug]);
 
@@ -125,7 +151,7 @@ function BookForm() {
       const scheduledAt = new Date(`${date}T${time}:00`);
       if (scheduledAt.getTime() <= Date.now()) { toast.error('Choose a future date and time'); return; }
       const { data } = await api.post('/bookings', {
-        serviceId: slug,
+        serviceId: service._id,
         providerId: selectedProvider,
         scheduledAt,
         time,
