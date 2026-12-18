@@ -45,7 +45,7 @@ export function ServiceShelf({ title, subtitle, services, loading = false, empty
             {services.map((service) => (
               <Link key={service._id || service.slug} href={`/services/${service.slug}`} className="sd-focus sd-surface group w-44 shrink-0 snap-start rounded-[22px] p-4 transition hover:-translate-y-1 hover:shadow-lg sm:w-52">
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-700">
-                  <ServiceIcon name={service.icon} className={service.color || 'bg-orange-50 text-orange-700'} iconClassName="h-6 w-6" />
+                  <ServiceIcon name={service.icon || 'Sparkles'} className={service.color || 'bg-orange-50 text-orange-700'} iconClassName="h-6 w-6" />
                 </div>
                 <h3 className="mt-4 line-clamp-2 min-h-10 text-sm font-bold text-slate-900">{service.name}</h3>
                 <div className="mt-2 flex items-center gap-2 text-xs text-slate-500">
