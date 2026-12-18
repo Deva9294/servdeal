@@ -25,13 +25,17 @@ export const getRazorpay = () => {
   return razorpay;
 };
 
-const PAYU_ACTION_URL =
-  process.env.PAYU_ENV === 'production'
-    ? 'https://secure.payu.in/_payment'
-    : 'https://sandboxsecure.payu.in/_payment';
+const getPayuKey = () => process.env.PAYU_MERCHANT_KEY || process.env.PAYU_KEY;
+const getPayuSalt = () => process.env.PAYU_MERCHANT_SALT || process.env.PAYU_SALT;
 
-export const isPayuConfigured = () =>
-  Boolean(process.env.PAYU_KEY && process.env.PAYU_SALT);
+const configuredPayuBaseUrl = (process.env.PAYU_BASE_URL || '').trim().replace(/\\/+$/, '');
+const PAYU_ACTION_URL = configuredPayuBaseUrl
+  ? (configuredPayuBaseUrl.endsWith('/_payment') ? configuredPayuBaseUrl : `${configuredPayuBaseUrl}/_payment`)
+  : process.env.PAYU_ENV === 'production'
+    ? 'https://secure.payu.in/_payment'
+    : 'https://test.payu.in/_payment';
+
+export const isPayuConfigured = () => Boolean(getPayuKey() && getPayuSalt());
 
 const buildPayuHash = ({
   key,
@@ -51,7 +55,7 @@ const buildPayuHash = ({
   udf9 = '',
   udf10 = '',
 }) => {
-  const salt = process.env.PAYU_SALT;
+  const salt = getPayuSalt();
   const values = [
     key,
     txnid,
@@ -86,11 +90,11 @@ export const buildPayuPayload = ({
   paymentId,
 }) => {
   if (!isPayuConfigured()) {
-    throw new Error('PayU is not configured. Add PAYU_KEY and PAYU_SALT to .env');
+    throw new Error('PayU is not configured. Add PAYU_MERCHANT_KEY and PAYU_MERCHANT_SALT to the backend environment.');
   }
 
   const payload = {
-    key: process.env.PAYU_KEY,
+    key: getPayuKey(),
     txnid,
     amount: Number(amount).toFixed(2),
     productinfo,
@@ -120,7 +124,7 @@ export const buildPayuPayload = ({
 };
 
 export const verifyPayuResponseHash = (data) => {
-  const salt = process.env.PAYU_SALT;
+  const salt = getPayuSalt();
   if (!salt) return false;
 
   const {
