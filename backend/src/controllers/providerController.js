@@ -1,6 +1,8 @@
+import mongoose from 'mongoose';
 import Provider from '../models/Provider.js';
 import User from '../models/User.js';
 import ProviderProfile from '../models/ProviderProfile.js';
+import Service from '../models/Service.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -141,6 +143,40 @@ export const updateProvider = catchAsync(async (req, res) => {
   allowedFields.forEach((f) => {
     if (req.body[f] !== undefined) update[f] = req.body[f];
   });
+
+  // The provider services screen submits catalogue slugs. Persist both the
+  // canonical Service ObjectIds and their slugs so nearby discovery and
+  // booking validation use the same active catalogue.
+  if (req.body.services !== undefined) {
+    if (!Array.isArray(req.body.services)) {
+      throw new AppError('Services must be an array of active service IDs or slugs.', 400);
+    }
+    const requested = [...new Set(req.body.services.map((value) => String(value).trim()).filter(Boolean))];
+    const idValues = requested.filter((value) => mongoose.Types.ObjectId.isValid(value));
+    const slugValues = requested.filter((value) => !mongoose.Types.ObjectId.isValid(value));
+    const activeServices = requested.length
+      ? await Service.find({
+          isActive: true,
+          $or: [
+            ...(idValues.length ? [{ _id: { $in: idValues } }] : []),
+            ...(slugValues.length ? [{ slug: { $in: slugValues } }] : []),
+          ],
+        }).select('_id slug')
+      : [];
+    if (activeServices.length !== requested.length) {
+      throw new AppError('One or more selected services are not active in the service catalogue. Refresh the service list and try again.', 400);
+    }
+    update.services = activeServices.map((service) => service._id);
+    update.categories = activeServices.map((service) => service.slug);
+  }
+
+  if (req.body.serviceRadiusKm !== undefined) {
+    const radius = Number(req.body.serviceRadiusKm);
+    if (!Number.isFinite(radius) || radius < 1 || radius > 20) {
+      throw new AppError('Service radius must be between 1 and 20 km.', 400);
+    }
+    update.serviceRadiusKm = radius;
+  }
 
   if (req.body.labourCharge !== undefined) {
     const labour = Number(req.body.labourCharge);
