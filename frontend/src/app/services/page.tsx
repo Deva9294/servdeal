@@ -35,8 +35,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function ServicesPage() {
-  const { services, categories } = await getCatalogue();
+export default async function ServicesPage({ searchParams }: { searchParams: Promise<{ q?: string; search?: string; category?: string }> }) {
+  const params = await searchParams;
+  const { services: catalogue, categories } = await getCatalogue();
+  const query = (params.q || params.search || '').trim().toLowerCase();
+  const services = catalogue.filter((service: { name: string; description?: string; shortDescription?: string; category?: { slug?: string } }) => {
+    const matchesQuery = !query || [service.name, service.description || '', service.shortDescription || ''].some((value) => value.toLowerCase().includes(query));
+    const matchesCategory = !params.category || service.category?.slug === params.category;
+    return matchesQuery && matchesCategory;
+  });
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
@@ -83,7 +90,8 @@ export default async function ServicesPage() {
       {/* All Services */}
       <section className="pb-20 pt-8">
         <div className="mx-auto max-w-7xl px-4 lg:px-6">
-          <h2 className="text-2xl font-bold text-brand-navy">All Services</h2>
+          <h2 className="text-2xl font-bold text-brand-navy">{query ? `Results for “${params.q || params.search}”` : 'All Services'}</h2>
+          {!services.length && <p className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">No active services match this search. Try another service name or browse all categories.</p>}
           <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {services.map((service: { slug: string; icon?: string; color?: string; name: string; description?: string; shortDescription?: string; basePrice?: number }) => (
               <Link
