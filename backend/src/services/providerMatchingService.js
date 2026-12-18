@@ -18,7 +18,7 @@ export const distanceKm = (a, b) => {
 export const resolveActiveService = async (serviceIdOrSlug) => {
   const value = String(serviceIdOrSlug || '').trim();
   if (!value) throw new AppError('Select a service from the active catalogue.', 400);
-  const service = await (await import('../models/Service.js')).default.findOne({
+  const service = await Service.findOne({
     isActive: true,
     $or: [
       ...( /^[a-f\\d]{24}$/i.test(value) ? [{ _id: value }] : []),
