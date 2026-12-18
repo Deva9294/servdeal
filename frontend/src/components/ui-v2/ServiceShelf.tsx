@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, Clock3, Plus, Star } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Clock3, Star } from 'lucide-react';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
 
 export type CatalogueService = {
@@ -54,7 +54,7 @@ export function ServiceShelf({ title, subtitle, services, loading = false, empty
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
                   <span className="text-xs text-slate-500">Starting <strong className="text-sm text-slate-900">₹{service.basePrice ?? '—'}</strong></span>
-                  <span aria-label={`View ${service.name}`} className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-600 text-white"><Plus className="h-4 w-4" /></span>
+                  <span aria-label={`View ${service.name}`} className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-600 text-white"><ArrowUpRight className="h-4 w-4" /></span>
                 </div>
               </Link>
             ))}
