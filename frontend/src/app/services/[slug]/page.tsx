@@ -209,7 +209,7 @@ export default async function ServiceDetailPage({ params }: Props) {
                 href={`/services/${s.slug}`}
                 className="rounded-2xl border border-slate-100 bg-white p-4 card-shadow hover:border-brand-orange/30"
               >
-                <ServiceIcon name={s.icon} className={s.color} />
+                <ServiceIcon name={s.icon || 'Wrench'} className={s.color || 'bg-orange-100 text-orange-700'} />
                 <p className="mt-3 font-semibold text-brand-navy">{s.name}</p>
                 <p className="text-sm text-brand-orange">From ₹{s.basePrice}</p>
               </Link>
