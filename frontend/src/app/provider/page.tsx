@@ -25,21 +25,30 @@ export default function ProviderDashboard() {
     },
   });
 
-  // Keep an online provider's GPS heartbeat current so nearby matching and
-  // customer tracking never advertise a stale location.
+  // Refresh a real GPS fix while online; this keeps discovery and tracking
+  // accurate even when a stationary phone does not emit watchPosition events.
   useEffect(() => {
     if (!providerProfile?.isOnline || !navigator.geolocation) return;
-    const watchId = navigator.geolocation.watchPosition(
-      (position) => {
-        api.patch('/providers/location', {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        }).catch(() => undefined);
-      },
-      () => undefined,
-      { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 }
-    );
-    return () => navigator.geolocation.clearWatch(watchId);
+    let active = true;
+    const publishLocation = () => {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          if (!active) return;
+          api.patch('/providers/location', {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          }).catch(() => undefined);
+        },
+        () => undefined,
+        { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 }
+      );
+    };
+    publishLocation();
+    const intervalId = window.setInterval(publishLocation, 120000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
   }, [providerProfile?.isOnline]);
 
   const { data: bookings, isLoading } = useQuery({
