@@ -35,7 +35,7 @@ type NearbyProvider = {
 function BookForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const slug = params.get('service') || 'electrician';
+  const slug = params.get('service') || '';
   const [service, setService] = useState<ActiveService | null>(null);
   const [serviceLoading, setServiceLoading] = useState(true);
 
@@ -53,6 +53,11 @@ function BookForm() {
 
   useEffect(() => {
     let active = true;
+    if (!slug) {
+      setService(null);
+      setServiceLoading(false);
+      return () => { active = false; };
+    }
     setServiceLoading(true);
     api.get(`/services/${encodeURIComponent(slug)}`)
       .then(({ data }) => { if (active) setService(data.data || null); })
@@ -172,7 +177,7 @@ function BookForm() {
       <Card className="flex items-center gap-4 p-4">
         <ServiceIcon name={service?.icon || 'Wrench'} className="bg-orange-100 text-brand-orange" />
         <div>
-          <p className="font-semibold text-brand-navy">{serviceLoading ? 'Loading service…' : service?.name || 'Service unavailable'}</p>
+          <p className="font-semibold text-brand-navy">{serviceLoading ? 'Loading service…' : service?.name || (slug ? 'Service unavailable' : 'Select a service')}</p>
           <p className="text-lg font-bold text-brand-orange">{service ? formatCurrency(price) : '—'}</p>
         </div>
       </Card>
@@ -254,7 +259,7 @@ function BookForm() {
         <p className="text-xs text-slate-500">Advance is processed securely through PayU (UPI, cards or netbanking). Provider dispatch begins only after payment confirmation.</p>
       </Card>
 
-      {!serviceLoading && !service ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">This service is not currently active. Please return and select an active service.</p> : null}
+      {!serviceLoading && !service ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Choose an active service from the ServDeal service catalogue before booking.</p> : null}
       <Button className="w-full" size="lg" onClick={handleBook} disabled={loading || serviceLoading || !service || !providers.some((p) => p._id === selectedProvider)}>
         {loading ? 'Processing...' : paymentMethod === 'cod' ? 'Pay advance & Book (COD parts)' : 'Pay advance & Book'}
       </Button>
