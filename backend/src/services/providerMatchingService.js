@@ -101,7 +101,8 @@ export const findEligibleProviders = async ({ service, customerLat, customerLng,
         $maxDistance: PLATFORM_RADIUS_KM * 1000,
       },
     },
-  })
+  };
+  const candidates = await Provider.find(providerFilter)
     .populate('services', 'name slug icon color basePrice')
     .select('fullName shopName categories services experienceYears rating reviewCount profilePicture currentLocation serviceRadiusKm locationUpdatedAt')
     .limit(Math.min(200, Math.max(1, limit)))
@@ -114,7 +115,8 @@ export const findEligibleProviders = async ({ service, customerLat, customerLng,
   const busy = new Set(busyProviderIds.map(String));
 
   return candidates
-    .filter((provider) => !busy.has(String(provider._id)) && (!service || providerOffersService(provider, service))
+    .filter((provider) => !busy.has(String(provider._id))
+      && (!service || providerOffersService(provider, service))
       && hasValidGps(provider) && isLocationFresh(provider))
     .map((provider) => {
       const [lng, lat] = provider.currentLocation.coordinates;
