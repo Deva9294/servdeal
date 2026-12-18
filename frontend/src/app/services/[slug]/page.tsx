@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PublicLayout } from '@/components/layout/PublicLayout';
-import { SERVICES, getServiceBySlug } from '@/data/services';
+import { API_URL } from '@/lib/constants';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -11,13 +11,34 @@ import { Star, CheckCircle2, HelpCircle } from 'lucide-react';
 
 type Props = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
-  return SERVICES.map((s) => ({ slug: s.slug }));
+export const dynamicParams = true;
+export const revalidate = 60;
+
+async function getService(slug: string) {
+  try {
+    const response = await fetch(`${API_URL.replace(/\\/$/, '')}/services/${encodeURIComponent(slug)}`, { next: { revalidate: 60 } });
+    if (!response.ok) return null;
+    const payload = await response.json();
+    return payload.data || null;
+  } catch {
+    return null;
+  }
+}
+
+async function getActiveServices() {
+  try {
+    const response = await fetch(`${API_URL.replace(/\\/$/, '')}/services`, { next: { revalidate: 60 } });
+    if (!response.ok) return [];
+    const payload = await response.json();
+    return payload.data || [];
+  } catch {
+    return [];
+  }
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const service = getServiceBySlug(slug);
+  const service = await getService(slug);
   if (!service) return { title: 'Service Not Found' };
   return {
     title: service.name,
@@ -61,20 +82,16 @@ const faqsByCategory: Record<string, { q: string; a: string }[]> = {
   ],
 };
 
-const sampleReviews = [
-  { name: 'Amit K.', city: 'Patna', rating: 5, text: 'Technician arrived on time, explained the issue clearly, and cleaned up after work. Highly recommend ServDeal.' },
-  { name: 'Sneha M.', city: 'Danapur', rating: 5, text: 'Transparent pricing — no hidden charges. Booking through the app took less than two minutes.' },
-  { name: 'Ravi P.', city: 'Gaya', rating: 4, text: 'Good service overall. Would appreciate slightly faster spare part availability for older appliances.' },
-];
+
 
 export default async function ServiceDetailPage({ params }: Props) {
   const { slug } = await params;
-  const service = getServiceBySlug(slug);
+  const service = await getService(slug);
   if (!service) notFound();
 
   const packages = getPackages(service.basePrice);
   const faqs = faqsByCategory[slug] || faqsByCategory.default;
-  const related = SERVICES.filter((s) => s.slug !== slug).slice(0, 4);
+  const related = (await getActiveServices()).filter((s: { slug: string }) => s.slug !== slug).slice(0, 4);
 
   return (
     <PublicLayout>
@@ -164,19 +181,18 @@ export default async function ServiceDetailPage({ params }: Props) {
         <div className="mx-auto max-w-7xl px-4 lg:px-6">
           <h2 className="text-2xl font-bold text-brand-navy">Customer Reviews</h2>
           <div className="mt-8 grid gap-6 md:grid-cols-3">
-            {sampleReviews.map((r) => (
-              <Card key={r.name} className="p-6">
+            {(service.reviews || []).slice(0, 6).map((review: { _id: string; rating: number; comment?: string; customer?: { name?: string } }) => (
+              <Card key={review._id} className="p-6">
                 <div className="flex gap-1">
-                  {Array.from({ length: r.rating }).map((_, i) => (
+                  {Array.from({ length: review.rating }).map((_, i) => (
                     <Star key={i} className="h-4 w-4 fill-brand-orange text-brand-orange" />
                   ))}
                 </div>
-                <p className="mt-3 text-sm text-slate-600">&ldquo;{r.text}&rdquo;</p>
-                <p className="mt-4 text-sm font-semibold text-brand-navy">
-                  {r.name} · {r.city}
-                </p>
+                <p className="mt-3 text-sm text-slate-600">&ldquo;{review.comment || 'Great service experience.'}&rdquo;</p>
+                <p className="mt-4 text-sm font-semibold text-brand-navy">{review.customer?.name || 'Verified Customer'}</p>
               </Card>
             ))}
+            {!service.reviews?.length && <p className="text-sm text-slate-500">No customer reviews yet. Book this service and share your experience.</p>}
           </div>
         </div>
       </section>
