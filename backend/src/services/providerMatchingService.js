@@ -104,7 +104,8 @@ export const findEligibleProviders = async ({ service, customerLat, customerLng,
   };
   const candidates = await Provider.find(providerFilter)
     .populate('services', 'name slug icon color basePrice')
-    .select('fullName shopName categories services experienceYears rating reviewCount profilePicture currentLocation serviceRadiusKm locationUpdatedAt')
+    .populate('user', 'name email phone avatar')
+    .select('fullName shopName shopAddress user categories services experienceYears rating reviewCount profilePicture currentLocation serviceRadiusKm locationUpdatedAt')
     .limit(Math.min(200, Math.max(1, limit)))
     .lean();
 
