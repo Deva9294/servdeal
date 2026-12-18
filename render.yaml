@@ -3,7 +3,7 @@ services:
     name: servdeal-backend
     runtime: node
     rootDir: backend
-    buildCommand: npm install
+    buildCommand: npm install && npm run build
     startCommand: node src/server.js
     healthCheckPath: /api/v1/health
     envVars:
