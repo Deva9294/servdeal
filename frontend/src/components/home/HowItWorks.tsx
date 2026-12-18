@@ -5,7 +5,7 @@ import { MapPin, ClipboardList, UserCheck, ShieldCheck } from 'lucide-react';
 
 const steps = [
   { icon: MapPin, title: 'Choose Location', desc: 'Select your city and area' },
-  { icon: ClipboardList, title: 'Select Service', desc: 'Pick from 16+ categories' },
+  { icon: ClipboardList, title: 'Choose Service', desc: 'Choose from active services' },
   { icon: UserCheck, title: 'Book Expert', desc: 'Schedule at your convenience' },
   { icon: ShieldCheck, title: 'Get It Done', desc: 'Track & pay securely' },
 ];
