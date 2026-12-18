@@ -28,7 +28,7 @@ function TrackContent() {
   const customerCenter = tracking?.address?.lat && tracking?.address?.lng
     ? [tracking.address.lat, tracking.address.lng] as [number, number]
     : [25.5941, 85.1376] as [number, number];
-  const providerPos = tracking?.providerLocation
+  const providerPos = tracking?.locationFresh && tracking?.providerLocation
     ? [tracking.providerLocation.lat, tracking.providerLocation.lng] as [number, number]
     : undefined;
 
@@ -41,9 +41,9 @@ function TrackContent() {
         </div>
         <Badge status={tracking?.status || 'pending'}>{tracking?.status || 'pending'}</Badge>
       </div>
-      <TrackingMap center={customerCenter} providerPosition={providerPos} height="450px" />
+      <TrackingMap center={customerCenter} providerPosition={providerPos} etaMinutes={tracking?.locationFresh ? tracking?.etaMinutes : undefined} status={tracking?.status} height="450px" />
       <p className="mt-4 text-center text-sm text-slate-500">
-        {providerPos ? 'Provider location updating every few seconds' : 'Waiting for provider location...'}
+        {providerPos ? `Live · ETA ${tracking?.etaMinutes ?? '—'} min · updating every few seconds` : 'Waiting for a fresh provider GPS update...'}
       </p>
     </Card>
   );
