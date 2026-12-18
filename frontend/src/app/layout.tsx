@@ -13,9 +13,8 @@ export const metadata: Metadata = {
     default: `${BRAND.name} | ${BRAND.tagline}`,
     template: `%s | ${BRAND.name}`,
   },
-  description:
-    'Book trusted home service professionals — AC repair, electrician, plumbing, cleaning and more. Fixing Problems, Delivering Trust.',
-  keywords: ['home services', 'AC repair', 'electrician', 'plumber', 'ServDeal', 'Rehti', 'Sehore', 'Madhya Pradesh'],
+  description: 'Discover active local services, compare available professionals and manage bookings with ServDeal.',
+  keywords: ['home services', 'local professionals', 'service booking', 'ServDeal'],
   verification: {
     google: 'pk5_eaVyybHjzd-Z80vsqn1W_KQkGD0h5igmLeioSV0',
   },
