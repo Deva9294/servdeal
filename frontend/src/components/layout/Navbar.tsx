@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { Menu, X, MapPin, ChevronDown, ChevronUp, UserRound, LocateFixed } from 'lucide-react';
+import { Menu, X, MapPin, ChevronDown, ChevronUp, UserRound } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/Button';
 import { BRAND } from '@/lib/constants';
