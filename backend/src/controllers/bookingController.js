@@ -224,14 +224,12 @@ export const rejectBooking = catchAsync(async (req, res) => {
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider not found', 404);
 
-  const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id });
-  if (!booking) throw new AppError('Booking not found', 404);
-  if (booking.status !== 'pending') throw new AppError('Booking already responded', 400);
-  if (booking.paymentStatus !== 'paid') throw new AppError('Customer advance payment is not confirmed.', 400);
-
-  booking.status = 'cancelled';
-  pushTimeline(booking, 'cancelled', 'Provider declined the booking');
-  await booking.save();
+  const booking = await Booking.findOneAndUpdate(
+    { _id: req.params.id, provider: provider._id, status: 'pending', paymentStatus: 'paid' },
+    { $set: { status: 'cancelled' }, $push: { timeline: { status: 'cancelled', note: 'Provider declined the booking' } } },
+    { new: true }
+  );
+  if (!booking) throw new AppError('Booking is no longer available or its advance payment is not confirmed.', 409);
 
   provider.cancelledJobs = Number(provider.cancelledJobs || 0) + 1;
   await provider.save();
