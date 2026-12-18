@@ -26,11 +26,11 @@ async function getCatalogue() {
 
 export const metadata: Metadata = {
   title: `All Services | ${BRAND.name}`,
-  description: `Browse 50+ verified home services — AC repair, electrician, plumbing, cleaning, construction, digital services and more in ${BRAND.defaultCity}. Book trusted professionals online.`,
+  description: `Browse all active home services in ${BRAND.defaultCity}. Find and book trusted professionals online.`,
   keywords: ['home services', 'AC repair', 'electrician', 'plumber', 'cleaning', 'construction', 'digital services', 'ServDeal', 'Rehti', 'Sehore'],
   openGraph: {
     title: `All Services | ${BRAND.name}`,
-    description: `Book 50+ verified services in ${BRAND.defaultCity}. Instant booking, upfront pricing.`,
+    description: `Browse active services in ${BRAND.defaultCity}. Instant booking and transparent pricing.`,
     url: '/services',
   },
 };
