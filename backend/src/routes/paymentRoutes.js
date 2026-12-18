@@ -17,6 +17,7 @@ const paymentLimiter = rateLimit({
 router.get('/config', ctrl.getConfig);
 // PayU posts the signed gateway response without the customer's bearer token.
 // The controller validates the PayU response hash before updating payment state.
+router.get('/payu/callback', ctrl.payuCallback);
 router.post('/payu/callback', ctrl.payuCallback);
 
 router.use(protect);
