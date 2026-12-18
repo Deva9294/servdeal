@@ -22,15 +22,6 @@ const quickActions = [
   { icon: Headphones, label: 'Help & Support', desc: '24/7 assistance', href: '/dashboard/support' },
 ];
 
-const featuredServices = [
-  { slug: 'ac-repair', name: 'AC Repair', icon: 'Snowflake', color: 'bg-sky-100 text-sky-600' },
-  { slug: 'electrician', name: 'Electrician', icon: 'Zap', color: 'bg-amber-100 text-amber-600' },
-  { slug: 'plumbing', name: 'Plumber', icon: 'Droplets', color: 'bg-cyan-100 text-cyan-600' },
-  { slug: 'car-wash', name: 'Car Wash', icon: 'Car', color: 'bg-blue-100 text-blue-600' },
-  { slug: 'bike-repair', name: 'Bike Repair', icon: 'Bike', color: 'bg-violet-100 text-violet-600' },
-  { slug: 'beauty-services', name: 'Beauty Services', icon: 'Sparkle', color: 'bg-pink-100 text-pink-600' },
-];
-
 const bookingTabs = ['All', 'Upcoming', 'Ongoing', 'Completed', 'Cancelled'] as const;
 
 const offers = [
