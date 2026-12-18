@@ -4,37 +4,21 @@ import { HeroSection } from '@/components/home/HeroSection';
 import { PopularServices } from '@/components/home/PopularServices';
 import { HowItWorks } from '@/components/home/HowItWorks';
 import { ProviderCTA } from '@/components/home/ProviderCTA';
-import { WhyChoose } from '@/components/home/WhyChoose';
-import { Testimonials } from '@/components/home/Testimonials';
-import { AppDownload } from '@/components/home/AppDownload';
-import { TrustedPartners } from '@/components/home/TrustedPartners';
-import { StatsCounter } from '@/components/home/StatsCounter';
-import { ServiceGuarantee } from '@/components/home/ServiceGuarantee';
-import { CustomerSuccessStories } from '@/components/home/CustomerSuccessStories';
-import { MediaCoverage } from '@/components/home/MediaCoverage';
 import { PWAInstallPrompt } from '@/components/home/PWAInstallPrompt';
 import { BRAND, SITE_URL } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: `${BRAND.name} | ${BRAND.tagline}`,
-  description: `Book 50+ verified home services — AC repair, electrician, plumber, cleaning, construction, digital services and more in ${BRAND.defaultCity}. Same-day booking, upfront pricing.`,
-  keywords: ['home services', 'AC repair', 'electrician', 'plumber', 'cleaning', 'construction', 'ServDeal', 'Rehti', 'Sehore', 'Madhya Pradesh'],
+  description: 'Discover active local services, compare available professionals and manage your service bookings with ServDeal.',
+  keywords: ['home services', 'local professionals', 'service booking', 'ServDeal'],
 };
 
 const jsonLd = {
   '@context': 'https://schema.org',
-  '@type': 'LocalBusiness',
+  '@type': 'WebSite',
   name: BRAND.name,
-  description: `Book trusted professionals for all your home and daily services in ${BRAND.defaultCity} — fast, easy and reliable.`,
+  description: 'Discover local services and manage service bookings.',
   url: SITE_URL,
-  telephone: BRAND.phone,
-  email: BRAND.email,
-  areaServed: {
-    '@type': 'City',
-    name: BRAND.defaultCity,
-    addressCountry: 'IN',
-  },
-  priceRange: '₹₹',
 };
 
 export default function HomePage() {
@@ -42,17 +26,9 @@ export default function HomePage() {
     <PublicLayout>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <HeroSection />
-      <TrustedPartners />
       <PopularServices />
-      <StatsCounter />
       <HowItWorks />
-      <ServiceGuarantee />
       <ProviderCTA />
-      <WhyChoose />
-      <CustomerSuccessStories />
-      <Testimonials />
-      <MediaCoverage />
-      <AppDownload />
       <PWAInstallPrompt />
     </PublicLayout>
   );
