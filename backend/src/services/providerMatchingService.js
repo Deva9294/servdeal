@@ -91,13 +91,10 @@ export const getEligibleProvider = async ({
 };
 
 export const findEligibleProviders = async ({ service, customerLat, customerLng, limit = 50 }) => {
-  const candidates = await Provider.find({
+  const providerFilter = {
     verificationStatus: 'verified',
     isOnline: true,
-    $or: [
-      { services: service._id },
-      { categories: service.slug },
-    ],
+    ...(service ? { $or: [{ services: service._id }, { categories: service.slug }] } : {}),
     currentLocation: {
       $nearSphere: {
         $geometry: { type: 'Point', coordinates: [customerLng, customerLat] },
@@ -105,6 +102,7 @@ export const findEligibleProviders = async ({ service, customerLat, customerLng,
       },
     },
   })
+    .populate('services', 'name slug icon color basePrice')
     .select('fullName shopName categories services experienceYears rating reviewCount profilePicture currentLocation serviceRadiusKm locationUpdatedAt')
     .limit(Math.min(200, Math.max(1, limit)))
     .lean();
@@ -116,7 +114,7 @@ export const findEligibleProviders = async ({ service, customerLat, customerLng,
   const busy = new Set(busyProviderIds.map(String));
 
   return candidates
-    .filter((provider) => !busy.has(String(provider._id)) && providerOffersService(provider, service)
+    .filter((provider) => !busy.has(String(provider._id)) && (!service || providerOffersService(provider, service))
       && hasValidGps(provider) && isLocationFresh(provider))
     .map((provider) => {
       const [lng, lat] = provider.currentLocation.coordinates;
