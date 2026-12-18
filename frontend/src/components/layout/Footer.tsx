@@ -31,7 +31,7 @@ function FooterLinks({ title, links }: { title: string; links: { href: string; l
 
 export function Footer() {
   return (
-    <footer className="bg-[#28201c] text-white">
+    <footer className="bg-[#0b1f4d] text-white">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4 lg:px-6">
         <div>
           <div className="inline-flex rounded-xl bg-white px-3 py-2"><Logo className="[&_img]:h-9" /></div>
