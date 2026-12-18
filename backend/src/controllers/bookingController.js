@@ -8,6 +8,7 @@ import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import { buildPayuPayload, isPayuConfigured } from '../services/paymentService.js';
 import { cloudinary } from '../config/cloudinary.js';
+import { getEligibleProvider, resolveActiveService } from '../services/providerMatchingService.js';
 
 const distanceKm = (a, b) => {
   const toRad = (v) => (v * Math.PI) / 180;
@@ -65,20 +66,17 @@ export const createBooking = catchAsync(async (req, res) => {
   if (!Number.isFinite(customerLat) || !Number.isFinite(customerLng) || customerLat < -90 || customerLat > 90 || customerLng < -180 || customerLng > 180) throw new AppError('Invalid customer coordinates.', 400);
   if (!['payu', 'cod'].includes(paymentMethod)) throw new AppError('Choose Full Online or COD for parts.', 400);
 
-  const service = mongoose.Types.ObjectId.isValid(serviceId) ? await Service.findById(serviceId) : await Service.findOne({ slug: serviceId });
-  if (!service || !service.isActive) throw new AppError('Active service not found.', 404);
-  const provider = await Provider.findById(providerId);
-  if (!provider || provider.verificationStatus !== 'verified' || !provider.isOnline) throw new AppError('Selected provider is not verified and online.', 400);
-  const providesService = (provider.categories || []).includes(service.slug)
-    || (provider.services || []).some((id) => String(id) === String(service._id));
-  if (!providesService) throw new AppError('This provider does not offer the selected service.', 400);
-  if (!provider.currentLocation?.coordinates || provider.currentLocation.coordinates.length !== 2 || !provider.currentLocation.coordinates.every(Number.isFinite) || (provider.currentLocation.coordinates[0] === 0 && provider.currentLocation.coordinates[1] === 0)) throw new AppError('Provider service location is unavailable. Ask the provider to save a valid shop GPS location.', 400);
-
+  const service = await resolveActiveService(serviceId);
+  const slot = timeSlot || time || '';
+  const { provider, distance: km } = await getEligibleProvider({
+    providerId,
+    service,
+    customerLat,
+    customerLng,
+    scheduledAt,
+    timeSlot: slot,
+  });
   const [providerLng, providerLat] = provider.currentLocation.coordinates;
-  const km = distanceKm({ lat: customerLat, lng: customerLng }, { lat: providerLat, lng: providerLng });
-  const providerRadiusKm = Number(provider.serviceRadiusKm) || 20;
-  const allowedKm = Math.min(20, Math.max(1, providerRadiusKm));
-  if (km > allowedKm) throw new AppError(`Provider is outside the allowed ${allowedKm} km service radius.`, 400);
 
   const travelCharge = Math.round(km * Number(provider.travelRatePerKm || 0) * 100) / 100;
   const labourCharge = Number(provider.labourCharge || 0);
@@ -86,12 +84,7 @@ export const createBooking = catchAsync(async (req, res) => {
   const advanceAmount = Math.round((travelCharge + labourCharge + (paymentMethod === 'payu' ? partsEstimate : 0)) * 100) / 100;
   if (advanceAmount < 1) throw new AppError('Provider pricing is incomplete. Ask the provider to set travel and labour charges.', 400);
 
-  const slot = timeSlot || time || '';
   const scheduleDate = new Date(scheduledAt);
-  const dayStart = new Date(scheduleDate); dayStart.setHours(0, 0, 0, 0);
-  const dayEnd = new Date(scheduleDate); dayEnd.setHours(23, 59, 59, 999);
-  const existing = await Booking.findOne({ provider: provider._id, scheduledAt: { $gte: dayStart, $lte: dayEnd }, timeSlot: slot, status: { $nin: ['cancelled'] } });
-  if (existing) throw new AppError('Provider is already booked for this date and time.', 409);
 
   const booking = await Booking.create({
     customer: req.user._id, service: service._id, category: service.name, provider: provider._id,
@@ -196,21 +189,21 @@ export const acceptBooking = catchAsync(async (req, res) => {
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider not found', 404);
 
-  const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id });
-  if (!booking) throw new AppError('Booking not found', 404);
-  if (booking.status !== 'pending') throw new AppError('Booking already responded', 400);
-  if (booking.paymentStatus !== 'paid') {
-    throw new AppError('Customer payment pending. Cannot accept yet.', 400);
+  if (provider.verificationStatus !== 'verified' || !provider.isOnline) {
+    throw new AppError('Your verified provider account must be online to accept a booking.', 403);
   }
-
-  booking.status = 'upcoming';
+  const booking = await Booking.findOneAndUpdate(
+    { _id: req.params.id, provider: provider._id, status: 'pending', paymentStatus: 'paid' },
+    { $set: { status: 'upcoming' }, $push: { timeline: { status: 'upcoming', note: 'Provider accepted the booking' } } },
+    { new: true }
+  );
+  if (!booking) throw new AppError('Booking is no longer available or its advance payment is not confirmed.', 409);
   const [providerLng, providerLat] = provider.currentLocation?.coordinates || [];
   if (Number.isFinite(providerLat) && Number.isFinite(providerLng)) {
     booking.providerLocation = { lat: providerLat, lng: providerLng, updatedAt: provider.locationUpdatedAt || new Date() };
     const customerLat = Number(booking.address?.lat), customerLng = Number(booking.address?.lng);
     if (Number.isFinite(customerLat) && Number.isFinite(customerLng)) booking.etaMinutes = Math.max(1, Math.ceil((distanceKm({ lat: providerLat, lng: providerLng }, { lat: customerLat, lng: customerLng }) / 25) * 60));
   }
-  pushTimeline(booking, 'upcoming', 'Provider accepted the booking');
   await booking.save();
 
   const io = req.app.get('io');
