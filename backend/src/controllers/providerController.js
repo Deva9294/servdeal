@@ -256,7 +256,7 @@ export const toggleOnline = catchAsync(async (req, res) => {
 });
 
 export const getNearbyProviders = catchAsync(async (req, res) => {
-  const { lat, lng, category, service: requestedService } = req.query;
+  const { lat, lng, category, service: requestedService, scheduledAt, timeSlot } = req.query;
   const latitude = Number(lat);
   const longitude = Number(lng);
   if (lat == null || lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude)
@@ -274,6 +274,8 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
     service,
     customerLat: latitude,
     customerLng: longitude,
+    scheduledAt,
+    timeSlot,
     limit: 100,
   });
   res.json({ success: true, count: providers.length, data: providers });
