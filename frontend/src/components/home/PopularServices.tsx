@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { ServiceShelf, type CatalogueService } from '@/components/ui-v2/ServiceShelf';
@@ -26,7 +27,7 @@ export function PopularServices() {
               <h2 className="max-w-xl text-2xl font-bold leading-tight sm:text-3xl">Everyday help, right where you need it.</h2>
               <p className="mt-2 max-w-lg text-sm leading-6 text-white/70">Explore active services and choose a professional who matches the work you need.</p>
             </div>
-            <a href="/services" className="inline-flex w-fit items-center rounded-full bg-white px-5 py-3 text-sm font-bold text-stone-900 transition hover:bg-orange-50">Explore services <span className="ml-2">→</span></a>
+            <Link href="/services" className="inline-flex w-fit items-center rounded-full bg-white px-5 py-3 text-sm font-bold text-stone-900 transition hover:bg-orange-50">Explore services <span className="ml-2">→</span></Link>
           </div>
         </div>
       </div>
