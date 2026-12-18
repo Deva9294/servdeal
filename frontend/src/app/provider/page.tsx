@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { Skeleton } from '@/components/ui/Skeleton';
 import toast from 'react-hot-toast';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
 
@@ -24,6 +24,23 @@ export default function ProviderDashboard() {
       return res.data.data;
     },
   });
+
+  // Keep an online provider's GPS heartbeat current so nearby matching and
+  // customer tracking never advertise a stale location.
+  useEffect(() => {
+    if (!providerProfile?.isOnline || !navigator.geolocation) return;
+    const watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        api.patch('/providers/location', {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        }).catch(() => undefined);
+      },
+      () => undefined,
+      { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 }
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [providerProfile?.isOnline]);
 
   const { data: bookings, isLoading } = useQuery({
     queryKey: ['provider-bookings'],
