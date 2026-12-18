@@ -12,7 +12,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 
 const quickActions = [
   { icon: RotateCcw, label: 'Book Again', desc: 'Repeat last booking', href: '/dashboard/bookings' },
@@ -356,12 +356,11 @@ export default function CustomerDashboard() {
             {bookingsLoading ? (
               <Skeleton className="h-24" />
             ) : (
-              filteredBookings.slice(0, 5).map((b: { _id: string; bookingId: string; service: { name: string }; status: string; scheduledAt: string; address?: { city?: string }; estimatedAmount?: number; finalAmount?: number }) => {
-                const slug = SERVICES.find((s) => b.service?.name?.includes(s.name.split(' ')[0]))?.slug || 'electrician';
+              filteredBookings.slice(0, 5).map((b: { _id: string; bookingId: string; service: { name: string; slug?: string; icon?: string }; status: string; scheduledAt: string; address?: { city?: string }; estimatedAmount?: number; finalAmount?: number }) => {
                 return (
                   <Link key={b._id} href={`/dashboard/bookings/${b._id}`}>
                     <Card className="flex items-center gap-4 p-4">
-                      <ServiceIcon name={SERVICES.find((s) => s.slug === slug)?.icon || 'Zap'} className="bg-amber-100" />
+                      <ServiceIcon name={b.service?.icon || 'Wrench'} className="bg-amber-100" />
                       <div className="flex-1">
                         <p className="font-semibold">{b.service?.name}</p>
                         <p className="text-xs text-slate-500">#{b.bookingId} · {new Date(b.scheduledAt).toLocaleString('en-IN')} · {b.address?.city}</p>
