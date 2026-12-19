@@ -39,8 +39,8 @@ const userSchema = new mongoose.Schema(
     referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     loyaltyPoints: { type: Number, default: 0 },
     preferredLanguage: { type: String, default: 'en' },
-    city: { type: String, default: 'Patna' },
-    state: { type: String, default: 'Bihar' },
+    city: { type: String, trim: true, default: '' },
+    state: { type: String, trim: true, default: '' },
     notificationsEnabled: { type: Boolean, default: true },
     fcmToken: String,
     location: {
