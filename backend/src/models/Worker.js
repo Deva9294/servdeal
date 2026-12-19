@@ -14,6 +14,7 @@ const workerSchema = new mongoose.Schema(
       default: 'daily',
     },
     availableForWork: { type: Boolean, default: true },
+    availability: { type: mongoose.Schema.Types.Mixed, default: {} },
     workingRadiusKm: { type: Number, default: 10, min: 1, max: 100 },
     location: {
       type: { type: String, enum: ['Point'] },
