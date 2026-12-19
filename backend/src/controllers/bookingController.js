@@ -9,6 +9,8 @@ import { AppError } from '../utils/AppError.js';
 import { buildPayuPayload, isPayuConfigured } from '../services/paymentService.js';
 import { cloudinary } from '../config/cloudinary.js';
 import { getEligibleProvider, resolveActiveService } from '../services/providerMatchingService.js';
+import Wallet from '../models/Wallet.js';
+import { debitWalletForBooking, refundWalletForBooking } from './walletController.js';
 
 const distanceKm = (a, b) => {
   const toRad = (v) => (v * Math.PI) / 180;
@@ -22,8 +24,8 @@ const pushTimeline = (booking, status, note) => {
   booking.timeline.push({ status, note });
 };
 
-const createPayuOrderForBooking = async (booking, user) => {
-  const payAmount = booking.advanceAmount || booking.estimatedAmount || 0;
+const createPayuOrderForBooking = async (booking, user, amount) => {
+  const payAmount = Math.round(Number(amount ?? booking.advanceAmount ?? booking.estimatedAmount ?? 0) * 100) / 100;
   if (!payAmount || payAmount < 1) throw new AppError('Invalid booking amount', 400);
   if (!isPayuConfigured()) throw new AppError('PayU is not configured', 503);
 
@@ -86,20 +88,80 @@ export const createBooking = catchAsync(async (req, res) => {
 
   const scheduleDate = new Date(scheduledAt);
 
+  // Apply the customer's wallet first, then collect only the remaining advance online.
+  // For COD bookings, the advance is travel + labour; parts remain payable after work.
+  const wallet = await Wallet.findOne({ user: req.user._id }).select('balance').lean();
+  const availableWallet = Math.max(0, Number(wallet?.balance || 0));
+  const walletPaidAmount = Math.round(Math.min(availableWallet, advanceAmount) * 100) / 100;
+  const onlinePaidAmount = Math.round(Math.max(0, advanceAmount - walletPaidAmount) * 100) / 100;
+  if (onlinePaidAmount > 0 && !isPayuConfigured()) {
+    throw new AppError('Online payment is not configured. Please contact support or add sufficient wallet balance.', 503);
+  }
+
   const booking = await Booking.create({
     customer: req.user._id, service: service._id, category: service.name, provider: provider._id,
     scheduledAt: scheduleDate, timeSlot: slot, address, customerNotes: customerNotes || '',
     estimatedAmount: travelCharge + labourCharge + partsEstimate,
     travelDistanceKm: Math.round(km * 100) / 100, travelRatePerKm: Number(provider.travelRatePerKm || 0),
     travelCharge, labourCharge, estimatedPartsAmount: partsEstimate, advanceAmount,
-    pricingBreakdown: { travel: travelCharge, labour: labourCharge, estimatedParts: partsEstimate, partsPaymentMode: paymentMethod === 'cod' ? 'cash_after_work' : 'online' },
-    paymentMethod, status: 'pending', paymentStatus: 'pending', advancePaymentStatus: 'pending', finalPaymentStatus: 'pending',
-    timeline: [{ status: 'pending', note: 'Awaiting online advance payment before provider dispatch' }],
+    walletPaidAmount, onlinePaidAmount,
+    pricingBreakdown: {
+      travel: travelCharge, labour: labourCharge, estimatedParts: partsEstimate,
+      partsPaymentMode: paymentMethod === 'cod' ? 'cash_after_work' : 'online',
+      walletPaid: walletPaidAmount, onlineDue: onlinePaidAmount,
+    },
+    paymentMethod, status: 'pending',
+    paymentStatus: onlinePaidAmount === 0 ? 'paid' : 'pending',
+    advancePaymentStatus: onlinePaidAmount === 0 ? 'paid' : 'pending',
+    finalPaymentStatus: 'pending',
+    timeline: [{ status: 'pending', note: onlinePaidAmount === 0
+      ? 'Booking advance fully covered by wallet'
+      : 'Wallet applied; awaiting remaining online advance payment' }],
   });
 
-  // Never notify or expose the request to a provider until PayU confirms the advance.
-  const { payu } = await createPayuOrderForBooking(booking, req.user);
-  return res.status(201).json({ success: true, data: booking, requiresPayment: true, advanceAmount, pricing: booking.pricingBreakdown, payu });
+  let walletDebit;
+  try {
+    if (walletPaidAmount > 0) {
+      walletDebit = await debitWalletForBooking({
+        userId: req.user._id, bookingId: booking._id, amount: walletPaidAmount,
+      });
+    }
+    if (onlinePaidAmount > 0) {
+      const { payu } = await createPayuOrderForBooking(booking, req.user, onlinePaidAmount);
+      return res.status(201).json({
+        success: true, data: booking, requiresPayment: true,
+        advanceAmount, walletPaidAmount, onlinePaidAmount,
+        walletBalance: walletDebit?.balance ?? Math.max(0, availableWallet - walletPaidAmount),
+        pricing: booking.pricingBreakdown, payu,
+      });
+    }
+
+    // Wallet covered the full advance: the provider can see the booking immediately.
+    await Notification.create({
+      user: provider.user, title: 'New Paid Booking Request',
+      message: `New booking ${booking.bookingId} for ${booking.category}`, type: 'booking',
+    });
+    const io = req.app.get('io');
+    io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
+    return res.status(201).json({
+      success: true, data: booking, requiresPayment: false,
+      advanceAmount, walletPaidAmount, onlinePaidAmount: 0,
+      walletBalance: walletDebit?.balance ?? Math.max(0, availableWallet - walletPaidAmount),
+      pricing: booking.pricingBreakdown,
+    });
+  } catch (error) {
+    if (walletPaidAmount > 0 && walletDebit?.debited) {
+      await refundWalletForBooking({
+        userId: req.user._id, bookingId: booking._id, amount: walletPaidAmount,
+        reason: `Refund for unsuccessful booking setup ${booking.bookingId}`,
+      });
+    }
+    booking.status = 'cancelled';
+    booking.paymentStatus = 'failed';
+    booking.advancePaymentStatus = 'failed';
+    await booking.save();
+    throw error;
+  }
 });
 
 
