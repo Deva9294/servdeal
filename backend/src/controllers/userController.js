@@ -5,7 +5,7 @@ import { AppError } from '../utils/AppError.js';
 import { uploadToCloudinary } from '../utils/cloudinaryUpload.js';
 
 export const updateMe = catchAsync(async (req, res) => {
-  const allowed = ['name', 'phone', 'city', 'state', 'preferredLanguage', 'notificationsEnabled', 'avatar', 'email'];
+  const allowed = ['name', 'phone', 'city', 'state', 'preferredLanguage', 'notificationsEnabled', 'emailNotificationsEnabled', 'smsNotificationsEnabled', 'themePreference', 'avatar', 'email'];
   const updates = {};
   allowed.forEach((k) => {
     if (req.body[k] !== undefined) updates[k] = req.body[k];
@@ -73,4 +73,28 @@ export const uploadAvatar = catchAsync(async (req, res) => {
     { new: true }
   ).select('-password');
   res.json({ success: true, message: 'Avatar uploaded', avatar: result.secure_url, user });
+});
+
+
+export const getMe = catchAsync(async (req, res) => {
+  const user = await User.findById(req.user._id)
+    .select('-password -otp -otpExpires -refreshToken');
+  if (!user) throw new AppError('User not found', 404);
+  res.json({ success: true, data: user });
+});
+
+export const changePassword = catchAsync(async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+    throw new AppError('Enter your current password and a new password of at least 8 characters.', 400);
+  }
+
+  const user = await User.findById(req.user._id).select('+password');
+  if (!user || !user.password) throw new AppError('Password login is not enabled for this account.', 400);
+  const matches = await user.comparePassword(currentPassword);
+  if (!matches) throw new AppError('Current password is incorrect.', 401);
+
+  user.password = newPassword;
+  await user.save();
+  res.json({ success: true, message: 'Password updated successfully.' });
 });
