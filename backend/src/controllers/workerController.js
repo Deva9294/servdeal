@@ -44,7 +44,7 @@ export const updateMyWorkerProfile = catchAsync(async (req, res) => {
   const worker = await Worker.findOne({ user: req.user._id });
   if (!worker) throw new AppError('Worker profile not found', 404);
 
-  const allowedFields = ['skills', 'experienceYears', 'expectedDailyWage', 'expectedMonthlySalary', 'availabilityType', 'availableForWork', 'workingRadiusKm', 'bio'];
+  const allowedFields = ['skills', 'experienceYears', 'expectedDailyWage', 'expectedMonthlySalary', 'availabilityType', 'availableForWork', 'availability', 'workingRadiusKm', 'bio'];
   for (const field of allowedFields) {
     if (req.body[field] !== undefined) worker[field] = req.body[field];
   }
