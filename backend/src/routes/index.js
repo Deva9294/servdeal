@@ -11,6 +11,21 @@ import notificationRoutes from './notificationRoutes.js';
 import userRoutes from './userRoutes.js';
 import supportRoutes from './supportRoutes.js';
 import reviewRoutes from './reviewRoutes.js';
+import workerRoutes from './workerRoutes.js';
+import employerRoutes from './employerRoutes.js';
+import jobPostRoutes from './jobPostRoutes.js';
+import skillRoutes from './skillRoutes.js';
+import jobAlertRoutes from './jobAlertRoutes.js';
+import trainingRoutes from './trainingRoutes.js';
+import toolRoutes from './toolRoutes.js';
+import blogRoutes from './blogRoutes.js';
+import couponRoutes from './couponRoutes.js';
+import referralRoutes from './referralRoutes.js';
+import badgeRoutes from './badgeRoutes.js';
+import aiRoutes from './aiRoutes.js';
+import matchingRoutes from './matchingRoutes.js';
+import teamRoutes from './teamRoutes.js';
+import workerCardRoutes from './workerCardRoutes.js';
 
 const router = Router();
 
@@ -30,6 +45,22 @@ router.use('/notifications', notificationRoutes);
 router.use('/users', userRoutes);
 router.use('/support', supportRoutes);
 router.use('/reviews', reviewRoutes);
+
+router.use('/workers', workerRoutes);
+router.use('/employers', employerRoutes);
+router.use('/jobs', jobPostRoutes);
+router.use('/skills', skillRoutes);
+router.use('/job-alerts', jobAlertRoutes);
+router.use('/training', trainingRoutes);
+router.use('/tools', toolRoutes);
+router.use('/blogs', blogRoutes);
+router.use('/coupons', couponRoutes);
+router.use('/referrals', referralRoutes);
+router.use('/badges', badgeRoutes);
+router.use('/ai', aiRoutes);
+router.use('/matching', matchingRoutes);
+router.use('/teams', teamRoutes);
+router.use('/worker-cards', workerCardRoutes);
 
 router.get('/health', (req, res) => {
   res.json({ success: true, message: 'ServDeal API is running' });
