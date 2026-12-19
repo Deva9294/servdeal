@@ -18,6 +18,9 @@ type Job = {
   budgetMax?: number;
   location?: { coordinates?: number[] };
   createdAt?: string;
+  matchScore?: number;
+  distanceKm?: number;
+  matchedSkills?: string[];
 };
 
 export default function WorkerJobsPage() {
@@ -28,8 +31,13 @@ export default function WorkerJobsPage() {
   const loadJobs = async () => {
     try {
       setLoading(true);
-      const res = await api.get('/jobs');
-      setJobs(res.data.jobs || []);
+      const res = await api.get('/matching/jobs?radiusKm=20');
+      setJobs((res.data.matches || []).map((match: { job: Job; score: number; distanceKm: number; matchedSkills: string[] }) => ({
+        ...match.job,
+        matchScore: match.score,
+        distanceKm: match.distanceKm,
+        matchedSkills: match.matchedSkills || [],
+      })));
     } catch {
       toast.error('Failed to load jobs');
     } finally {
@@ -70,6 +78,8 @@ export default function WorkerJobsPage() {
                   <h3 className="font-semibold text-brand-navy">{job.title}</h3>
                 </div>
                 <p className="mt-1 text-sm text-slate-600">{job.description || 'No description provided.'}</p>
+                <p className="mt-2 text-xs font-medium text-brand-orange">Match score: {job.matchScore ?? 0}/100 · {job.distanceKm ?? '—'} km away</p>
+                {job.matchedSkills?.length ? <p className="mt-1 text-xs text-slate-500">Matched skills: {job.matchedSkills.join(', ')}</p> : null}
                 <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
                   <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {job.city || 'Local'}</span>
                   <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {job.workType}</span>
