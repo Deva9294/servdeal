@@ -38,6 +38,8 @@ export default function WorkerJobsPage() {
         distanceKm: match.distanceKm,
         matchedSkills: match.matchedSkills || [],
       })));
+      const applications = await api.get('/workers/applications');
+      setApplied(new Set((applications.data.applications || []).map((job: Job) => job._id)));
     } catch {
       toast.error('Failed to load jobs');
     } finally {
