@@ -48,6 +48,7 @@ const providerSchema = new mongoose.Schema(
 
     // Availability
     isOnline: { type: Boolean, default: false },
+    settings: { type: mongoose.Schema.Types.Mixed, default: {} },
     lastOnlineAt: Date,
     availability: {
       monday: { enabled: Boolean, slots: [String] },
