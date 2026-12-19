@@ -40,15 +40,34 @@ export default function EmployerPage() {
   const [jobDescription, setJobDescription] = useState('');
   const [budgetMin, setBudgetMin] = useState('500');
   const [budgetMax, setBudgetMax] = useState('1200');
+  const [city, setCity] = useState('');
+  const [employerLocation, setEmployerLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [message, setMessage] = useState('');
 
   const loadPageData = async () => {
-    const [skillsRes, workersRes] = await Promise.all([
-      api.get('/skills'),
-      api.get('/workers/nearby?lng=85.1376&lat=25.5941&radiusKm=20'),
-    ]);
+    const skillsRes = await api.get('/skills');
     setSkills(skillsRes.data.skills || []);
+
+    if (!navigator.geolocation) {
+      setWorkers([]);
+      setMessage('This device does not support location. Enter your city and try again on a GPS-enabled device.');
+      return;
+    }
+
+    const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: true,
+        timeout: 12000,
+        maximumAge: 60000,
+      });
+    });
+    const location = { lat: position.coords.latitude, lng: position.coords.longitude };
+    setEmployerLocation(location);
+    const workersRes = await api.get(
+      `/workers/nearby?lng=${location.lng}&lat=${location.lat}&radiusKm=20`
+    );
     setWorkers(workersRes.data.workers || []);
+    setMessage('');
   };
 
   useEffect(() => {
@@ -81,6 +100,10 @@ export default function EmployerPage() {
       toast.error('Job title is required.');
       return;
     }
+    if (!city.trim()) {
+      toast.error('Please enter the job location city.');
+      return;
+    }
     if (Number(budgetMin) <= 0 || Number(budgetMax) <= 0 || Number(budgetMax) < Number(budgetMin)) {
       toast.error('Please enter a valid budget range.');
       return;
@@ -95,7 +118,7 @@ export default function EmployerPage() {
         workType: 'daily',
         budgetMin: Number(budgetMin),
         budgetMax: Number(budgetMax),
-        city: 'Patna',
+        city: city.trim(),
       });
       setMessage('Job posted successfully.');
       toast.success('Job posted successfully.');
@@ -148,6 +171,7 @@ export default function EmployerPage() {
         <h2 className="text-lg font-semibold text-brand-navy">Post New Job</h2>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           <Input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="Job title" />
+          <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Work location city" />
           <Input
             value={jobDescription}
             onChange={(e) => setJobDescription(e.target.value)}
@@ -207,7 +231,7 @@ export default function EmployerPage() {
           </Button>
         </div>
         <div className="mb-4">
-          <NearbyMap points={workerMapPoints} center={workerMapPoints.length ? [workerMapPoints[0].lat, workerMapPoints[0].lng] : [25.5941, 85.1376]} />
+          <NearbyMap points={workerMapPoints} center={employerLocation ? [employerLocation.lat, employerLocation.lng] : workerMapPoints.length ? [workerMapPoints[0].lat, workerMapPoints[0].lng] : [22.9734, 78.6569]} />
         </div>
         <div className="space-y-3">
           {workers.map((worker) => (
