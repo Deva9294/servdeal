@@ -26,6 +26,10 @@ export const matchJobsForWorker = catchAsync(async (req, res) => {
   const location = normalizeCoordinates(worker.location?.coordinates);
   if (!location) throw new AppError('Update your current GPS location to find nearby jobs.', 400);
 
+  if (!worker.availableForWork) {
+    return res.json({ success: true, count: 0, matches: [], message: 'You are currently offline. Turn on availability to receive job matches.' });
+  }
+
   const radiusKm = Math.min(100, Math.max(1, Number(req.query.radiusKm) || Number(worker.workingRadiusKm) || 20));
   const workerSkillIds = new Set((worker.skills || []).map((skill) => String(skill._id || skill)));
   const workerSkillNames = (worker.skills || []).map((skill) => String(skill.name || '').trim().toLowerCase()).filter(Boolean);
