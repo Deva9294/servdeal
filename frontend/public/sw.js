@@ -1,4 +1,4 @@
-const CACHE_NAME = 'servdeal-v1';
+const CACHE_NAME = 'servdeal-v2';
 const STATIC_ASSETS = [
   '/',
   '/services',
