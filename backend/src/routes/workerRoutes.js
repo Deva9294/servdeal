@@ -7,6 +7,7 @@ const router = Router();
 router.get('/nearby', ctrl.getNearbyWorkers);
 router.post('/register', protect, restrictTo('worker'), ctrl.registerWorker);
 router.get('/me', protect, restrictTo('worker'), ctrl.getMyWorkerProfile);
+router.get('/applications', protect, restrictTo('worker'), ctrl.getMyApplications);
 router.patch('/me', protect, restrictTo('worker'), ctrl.updateMyWorkerProfile);
 router.patch('/availability', protect, restrictTo('worker'), ctrl.toggleAvailability);
 
