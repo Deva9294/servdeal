@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { protect } from '../middleware/authMiddleware.js';
+import { protect, restrictTo } from '../middleware/auth.js';
 import { rebookService, getRebookableBookings } from '../controllers/rebookController.js';
 
 const router = Router();
