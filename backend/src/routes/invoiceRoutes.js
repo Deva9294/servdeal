@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { protect } from '../middleware/authMiddleware.js';
+import { protect, restrictTo } from '../middleware/auth.js';
 import {
   getBookingInvoice,
   getProviderBookingInvoice,
