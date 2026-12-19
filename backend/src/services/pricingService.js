@@ -18,9 +18,11 @@ export const calculateDynamicPrice = async ({
   const hour = now.getHours();
 
   const rules = await DynamicPricing.find({
-    $or: [{ service: serviceId }, { service: null }],
-    $or: [{ city }, { city: null }],
-    $or: [{ dayOfWeek }, { dayOfWeek: null }],
+    $and: [
+      { $or: [{ service: serviceId }, { service: null }] },
+      { $or: [{ city: city || null }, { city: null }] },
+      { $or: [{ dayOfWeek }, { dayOfWeek: null }] },
+    ],
     startHour: { $lte: hour },
     endHour: { $gte: hour },
     isActive: true,
@@ -37,7 +39,7 @@ export const calculateDynamicPrice = async ({
   const nearbyProviders = await Provider.countDocuments({
     services: serviceId,
     isOnline: true,
-    verificationStatus: 'approved',
+    verificationStatus: 'verified',
     currentLocation: {
       $near: {
         $geometry: { type: 'Point', coordinates: [customerLng, customerLat] },
@@ -48,7 +50,7 @@ export const calculateDynamicPrice = async ({
 
   const activeBookings = await Booking.countDocuments({
     service: serviceId,
-    status: { $in: ['pending', 'confirmed', 'ongoing'] },
+    status: { $in: ['pending', 'upcoming', 'on_the_way', 'arrived', 'in_progress'] },
     createdAt: { $gte: new Date(Date.now() - 3600000) },
   });
 
@@ -60,8 +62,12 @@ export const calculateDynamicPrice = async ({
   let supplyFactor = nearbyProviders < 3 ? 1.2 : 1;
   let emergencyFactor = isEmergency ? (rule.emergencyMultiplier || 1.5) : 1;
 
+  const configuredDemandFactor = Number(rule.demandMultiplier) > 0 ? Number(rule.demandMultiplier) : 1;
+  const configuredSupplyFactor = Number(rule.supplyMultiplier) > 0 ? Number(rule.supplyMultiplier) : 1;
+  const configuredDistanceFactor = Number(rule.distanceMultiplier) > 0 ? Number(rule.distanceMultiplier) : 1;
   const totalMultiplier =
-    demandFactor * supplyFactor * emergencyFactor * (rule.demandMultiplier || 1);
+    demandFactor * supplyFactor * emergencyFactor
+    * configuredDemandFactor * configuredSupplyFactor * configuredDistanceFactor;
 
   const clampedMultiplier = Math.min(totalMultiplier, rule.maxMultiplier || 2);
 
