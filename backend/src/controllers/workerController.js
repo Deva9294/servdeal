@@ -87,3 +87,15 @@ export const getNearbyWorkers = catchAsync(async (req, res) => {
 
   res.json({ success: true, count: workers.length, workers });
 });
+
+
+export const getMyApplications = catchAsync(async (req, res) => {
+  const worker = await Worker.findOne({ user: req.user._id });
+  if (!worker) throw new AppError('Worker profile not found', 404);
+  const JobPost = (await import('../models/JobPost.js')).default;
+  const jobs = await JobPost.find({ applicants: worker._id })
+    .populate('skills', 'name')
+    .populate({ path: 'employer', select: 'companyName employerType' })
+    .sort('-updatedAt');
+  res.json({ success: true, count: jobs.length, applications: jobs });
+});
