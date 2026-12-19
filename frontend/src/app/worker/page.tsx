@@ -27,6 +27,7 @@ export default function WorkerPage() {
   const [expectedDailyWage, setExpectedDailyWage] = useState('800');
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
+  const [locationUpdating, setLocationUpdating] = useState(false);
 
   const loadData = async () => {
     const skillsRes = await api.get('/skills');
@@ -51,6 +52,36 @@ export default function WorkerPage() {
       setPageLoading(false);
     });
   }, []);
+
+  const refreshLocation = async () => {
+    if (!navigator.geolocation) {
+      toast.error('GPS location is not supported on this device.');
+      return;
+    }
+    setLocationUpdating(true);
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 0,
+        });
+      });
+      await api.patch('/workers/me', {
+        location: {
+          type: 'Point',
+          coordinates: [position.coords.longitude, position.coords.latitude],
+        },
+      });
+      await loadData();
+      toast.success('Your current GPS location has been updated.');
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { message?: string } } };
+      toast.error(error.response?.data?.message || (err instanceof Error ? err.message : 'Could not update GPS location.'));
+    } finally {
+      setLocationUpdating(false);
+    }
+  };
 
   const registerWorker = async () => {
     if (selectedSkills.length === 0) {
@@ -116,6 +147,7 @@ export default function WorkerPage() {
             <Link href="/worker/jobs"><Button><Briefcase className="mr-2 h-4 w-4" /> Find Jobs</Button></Link>
             <Link href="/worker/profile"><Button variant="outline"><UserRound className="mr-2 h-4 w-4" /> My Profile</Button></Link>
             <Link href="/worker/bookings"><Button variant="outline">My Bookings</Button></Link>
+            <Button variant="outline" onClick={refreshLocation} disabled={locationUpdating}>{locationUpdating ? 'Updating GPS...' : 'Refresh GPS Location'}</Button>
           </div>
         </Card>
       </div>
