@@ -36,3 +36,27 @@ export const restrictTo =
     }
     next();
   };
+
+
+/**
+ * Optional authentication for public resources that can expose extra details to signed-in users.
+ * Invalid or expired optional tokens are treated as anonymous requests.
+ */
+export const optionalAuth = async (req, res, next) => {
+  let token;
+  if (req.headers.authorization?.startsWith('Bearer')) {
+    token = req.headers.authorization.split(' ')[1];
+  } else if (req.cookies?.token) {
+    token = req.cookies.token;
+  }
+  if (!token) return next();
+
+  try {
+    const decoded = verifyToken(token);
+    const user = await User.findById(decoded.id);
+    if (user && !user.isBlocked) req.user = user;
+  } catch {
+    // Public route remains accessible when an optional token is missing or expired.
+  }
+  return next();
+};
