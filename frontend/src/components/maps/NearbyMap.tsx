@@ -13,7 +13,11 @@ export function NearbyMap({
   center?: [number, number];
   zoom?: number;
 }) {
-  const mapCenter: [number, number] = center ?? (points.length ? [points[0].lat, points[0].lng] : [25.5941, 85.1376]);
+  const mapCenter = center ?? (points.length ? [points[0].lat, points[0].lng] as [number, number] : null);
+  if (!mapCenter) {
+    return <div className="flex h-72 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-500">Allow location access to show nearby workers.</div>;
+  }
+
   return (
     <div className="h-72 overflow-hidden rounded-xl border border-slate-200">
       <MapContainer center={mapCenter} zoom={zoom} scrollWheelZoom className="h-full w-full">
