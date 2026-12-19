@@ -21,9 +21,9 @@ const jobPostSchema = new mongoose.Schema(
     workerCount: { type: Number, min: 1, default: 1 },
     location: {
       type: { type: String, enum: ['Point'], default: 'Point' },
-      coordinates: { type: [Number], default: [85.1376, 25.5941] }, // [lng, lat]
+      coordinates: { type: [Number], default: [] }, // set from employer's current GPS
     },
-    city: { type: String, default: 'Patna' },
+    city: { type: String, trim: true, default: '' },
     status: {
       type: String,
       enum: ['open', 'in-progress', 'completed', 'cancelled'],
