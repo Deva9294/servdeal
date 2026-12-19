@@ -65,13 +65,13 @@ export default function WorkerPage() {
 
     try {
       setLoading(true);
-      const res = await api.post('/workers/register', {
+      await api.post('/workers/register', {
         skills: selectedSkills,
         experienceYears: Number(experienceYears),
         expectedDailyWage: Number(expectedDailyWage),
         availabilityType: 'daily',
       });
-      setProfile(res.data.worker || null);
+      await loadData();
       toast.success('Worker profile created successfully.');
     } catch (err: unknown) {
       const error = err as { response?: { data?: { message?: string } } };
