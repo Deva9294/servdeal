@@ -107,10 +107,25 @@ export const debitWalletForBooking = async ({ userId, bookingId, amount }) => {
   let result;
   try {
     await session.withTransaction(async () => {
+      const user = await User.findById(userId).session(session);
+      if (!user) throw new AppError('Customer account not found.', 404);
+
       let wallet = await Wallet.findOne({ user: userId }).session(session);
       if (!wallet) {
-        const created = await Wallet.create([{ user: userId, balance: 0 }], { session });
+        const created = await Wallet.create([{
+          user: userId,
+          balance: Math.max(0, Number(user.walletBalance || 0)),
+        }], { session });
         wallet = created[0];
+      } else {
+        // Older ServDeal builds sometimes updated User.walletBalance without
+        // creating wallet-ledger rows. Reconcile only an empty ledger so that
+        // existing customers do not lose their previously credited balance.
+        const ledgerCount = await WalletTransaction.countDocuments({ user: userId }).session(session);
+        if (ledgerCount === 0 && Number(user.walletBalance || 0) > Number(wallet.balance || 0)) {
+          wallet.balance = Math.max(0, Number(user.walletBalance || 0));
+          await wallet.save({ session });
+        }
       }
       const updated = await Wallet.findOneAndUpdate(
         { _id: wallet._id, balance: { $gte: debitAmount } },
