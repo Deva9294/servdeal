@@ -1,6 +1,5 @@
 import { Router } from 'express';
-import { protect } from '../middleware/authMiddleware.js';
-import { authorize } from '../middleware/roleMiddleware.js';
+import { protect, restrictTo } from '../middleware/auth.js';
 import {
   requestRefund,
   getMyRefunds,
@@ -13,7 +12,7 @@ const router = Router();
 
 router.post('/request', protect, requestRefund);
 router.get('/my', protect, getMyRefunds);
-router.get('/admin/all', protect, authorize('admin', 'superadmin'), getAdminRefunds);
+router.get('/admin/all', protect, restrictTo('admin', 'superadmin'), getAdminRefunds);
 router.patch('/admin/:id/approve', protect, authorize('admin', 'superadmin'), approveRefund);
 router.patch('/admin/:id/process', protect, authorize('admin', 'superadmin'), processRefund);
 
