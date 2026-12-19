@@ -16,6 +16,6 @@ router.get('/my', protect, getMyWarranties);
 router.get('/:id', protect, getWarranty);
 router.post('/:id/claim', protect, submitClaim);
 router.get('/admin/all', protect, restrictTo('admin', 'superadmin'), getAdminWarranties);
-router.patch('/admin/:id/claim', protect, authorize('admin', 'superadmin'), updateClaimStatus);
+router.patch('/admin/:id/claim', protect, restrictTo('admin', 'superadmin'), updateClaimStatus);
 
 export default router;
