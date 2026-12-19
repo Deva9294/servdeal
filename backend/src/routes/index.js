@@ -11,6 +11,11 @@ import notificationRoutes from './notificationRoutes.js';
 import userRoutes from './userRoutes.js';
 import supportRoutes from './supportRoutes.js';
 import reviewRoutes from './reviewRoutes.js';
+import employerRoutes from './employerRoutes.js';
+import workerRoutes from './workerRoutes.js';
+import jobPostRoutes from './jobPostRoutes.js';
+import skillRoutes from './skillRoutes.js';
+import matchingRoutes from './matchingRoutes.js';
 
 const router = Router();
 
@@ -30,6 +35,11 @@ router.use('/notifications', notificationRoutes);
 router.use('/users', userRoutes);
 router.use('/support', supportRoutes);
 router.use('/reviews', reviewRoutes);
+router.use('/employers', employerRoutes);
+router.use('/workers', workerRoutes);
+router.use('/jobs', jobPostRoutes);
+router.use('/skills', skillRoutes);
+router.use('/matching', matchingRoutes);
 
 router.get('/health', (req, res) => {
   res.json({ success: true, message: 'ServDeal API is running' });
