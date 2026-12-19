@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import api from '@/lib/api';
@@ -15,6 +15,21 @@ export default function WorkerAvailabilityPage() {
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('18:00');
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.get('/workers/me')
+      .then((res) => {
+        const worker = res.data.worker;
+        const schedule = worker.availability || {};
+        setAvailable(Boolean(worker.availableForWork));
+        if (Array.isArray(schedule.days)) setSelectedDays(schedule.days);
+        if (schedule.hours?.start) setStartTime(schedule.hours.start);
+        if (schedule.hours?.end) setEndTime(schedule.hours.end);
+      })
+      .catch(() => toast.error('Could not load your availability settings.'))
+      .finally(() => setLoading(false));
+  }, []);
 
   const toggleDay = (day: string) => {
     setSelectedDays((prev) =>
@@ -26,6 +41,7 @@ export default function WorkerAvailabilityPage() {
     setSaving(true);
     try {
       await api.patch('/workers/me', {
+        availableForWork: available,
         availability: {
           isAvailable: available,
           days: selectedDays,
@@ -39,6 +55,8 @@ export default function WorkerAvailabilityPage() {
       setSaving(false);
     }
   };
+
+  if (loading) return <p className="p-6 text-sm text-slate-500">Loading availability...</p>;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
