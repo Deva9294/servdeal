@@ -1,15 +1,11 @@
-const CACHE_NAME = 'servdeal-v2';
-const STATIC_ASSETS = [
-  '/',
-  '/services',
-  '/login',
-  '/signup',
-  '/manifest.json',
-];
+const CACHE_NAME = 'servdeal-v3';
+const OFFLINE_ASSETS = ['/manifest.json', '/images/logo-mono.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await Promise.allSettled(OFFLINE_ASSETS.map((asset) => cache.add(asset)));
+    })
   );
   self.skipWaiting();
 });
@@ -17,34 +13,45 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+      Promise.all(keys.filter((key) => key.startsWith('servdeal-') && key !== CACHE_NAME).map((key) => caches.delete(key)))
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  if (event.request.url.includes('/api/')) return;
+  const request = event.request;
+  if (request.method !== 'GET') return;
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request)
-        .then((response) => {
-          if (!response || response.status !== 200 || response.type !== 'basic') return response;
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          return response;
-        })
-        .catch(() => {
-          if (event.request.mode === 'navigate') {
-            return caches.match('/');
-          }
-          return new Response('Offline', { status: 503 });
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_next/')) return;
+
+  // Always request fresh HTML so deployments never mix old cached pages with new JS chunks.
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const cache = await caches.open(CACHE_NAME);
+        return (await cache.match('/')) || new Response('You are offline. Please reconnect and retry.', {
+          status: 503,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
         });
-    })
-  );
+      })
+    );
+    return;
+  }
+
+  // Cache only small, same-origin static assets; never cache application documents or scripts.
+  if (request.destination === 'image' || request.destination === 'font') {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        const response = await fetch(request);
+        if (response.ok) await cache.put(request, response.clone());
+        return response;
+      })
+    );
+  }
 });
 
 self.addEventListener('push', (event) => {
