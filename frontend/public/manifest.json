@@ -9,19 +9,23 @@
   "orientation": "portrait",
   "scope": "/",
   "lang": "en",
-  "categories": ["business", "lifestyle", "utilities"],
+  "categories": [
+    "business",
+    "lifestyle",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "/images/logo-mono.png",
-      "sizes": "192x192",
+      "sizes": "500x500",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/images/logo-mono.png",
-      "sizes": "512x512",
+      "sizes": "500x500",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "maskable"
     }
   ],
   "screenshots": [
@@ -44,14 +48,26 @@
       "short_name": "Book",
       "description": "Quickly book a home service",
       "url": "/services",
-      "icons": [{ "src": "/images/logo-mono.png", "sizes": "96x96" }]
+      "icons": [
+        {
+          "src": "/images/logo-mono.png",
+          "sizes": "500x500",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "My Bookings",
       "short_name": "Bookings",
       "description": "View your upcoming bookings",
       "url": "/dashboard/bookings",
-      "icons": [{ "src": "/images/logo-mono.png", "sizes": "96x96" }]
+      "icons": [
+        {
+          "src": "/images/logo-mono.png",
+          "sizes": "500x500",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
