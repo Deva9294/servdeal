@@ -2,74 +2,90 @@
 
 import { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
 import api from '@/lib/api';
-import { Wrench, Calendar, MapPin, IndianRupee, CheckCircle, Clock } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { Briefcase, Calendar, IndianRupee, RefreshCw } from 'lucide-react';
 
-type Booking = {
+type Application = {
   _id: string;
-  serviceName?: string;
+  title: string;
+  description?: string;
+  city?: string;
   status: string;
-  scheduledAt?: string;
-  amount?: number;
-  address?: string;
+  workType: string;
+  paymentType: string;
+  budgetMin?: number;
+  budgetMax?: number;
+  createdAt?: string;
+  employer?: { companyName?: string };
 };
 
-export default function WorkerBookingsPage() {
-  const [bookings, setBookings] = useState<Booking[]>([]);
+export default function WorkerApplicationsPage() {
+  const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    api.get('/workers/bookings')
-      .then((res) => setBookings(res.data.bookings || []))
-      .catch(() => setBookings([]))
-      .finally(() => setLoading(false));
-  }, []);
+  const loadApplications = async () => {
+    setLoading(true);
+    try {
+      const res = await api.get('/workers/applications');
+      setApplications(res.data.applications || []);
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { message?: string } } };
+      toast.error(error.response?.data?.message || 'Could not load your job applications.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  if (loading) return <p className="text-sm text-slate-500">Loading bookings...</p>;
+  useEffect(() => {
+    loadApplications();
+  }, []);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <h2 className="text-xl font-bold text-brand-navy">My Bookings</h2>
-      <div className="grid gap-4">
-        {bookings.map((b) => (
-          <Card key={b._id} className="p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Wrench className="h-5 w-5 text-brand-orange" />
-                  <span className="font-semibold">{b.serviceName || 'Service'}</span>
-                </div>
-                <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500">
-                  <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {b.scheduledAt ? new Date(b.scheduledAt).toLocaleDateString() : 'TBD'}</span>
-                  <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {b.address || 'No address'}</span>
-                  <span className="flex items-center gap-1"><IndianRupee className="h-3 w-3" /> {b.amount || 0}</span>
-                </div>
-              </div>
-              <StatusBadge status={b.status} />
-            </div>
-          </Card>
-        ))}
-        {bookings.length === 0 && (
-          <Card className="p-8 text-center">
-            <Calendar className="mx-auto h-12 w-12 text-slate-300" />
-            <p className="mt-3 text-slate-500">No bookings yet.</p>
-          </Card>
-        )}
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-brand-navy">My Job Applications</h2>
+          <p className="text-sm text-slate-500">Jobs you have applied for and their current status.</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={loadApplications} disabled={loading}>
+          <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+        </Button>
       </div>
-    </div>
-  );
-}
 
-function StatusBadge({ status }: { status: string }) {
-  const map: Record<string, { color: string; icon: React.ReactNode }> = {
-    completed: { color: 'bg-green-100 text-green-700', icon: <CheckCircle className="h-3 w-3" /> },
-    pending: { color: 'bg-amber-100 text-amber-700', icon: <Clock className="h-3 w-3" /> },
-    confirmed: { color: 'bg-blue-100 text-blue-700', icon: <CheckCircle className="h-3 w-3" /> },
-  };
-  const style = map[status] || { color: 'bg-slate-100 text-slate-600', icon: <Clock className="h-3 w-3" /> };
-  return (
-    <span className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${style.color}`}>
-      {style.icon} {status.charAt(0).toUpperCase() + status.slice(1)}
-    </span>
+      {loading ? (
+        <Card className="p-8 text-center text-sm text-slate-500">Loading your applications...</Card>
+      ) : applications.length === 0 ? (
+        <Card className="p-8 text-center">
+          <Briefcase className="mx-auto h-10 w-10 text-slate-300" />
+          <p className="mt-3 font-medium text-brand-navy">No applications yet</p>
+          <p className="mt-1 text-sm text-slate-500">Find a suitable nearby job and apply to see it here.</p>
+        </Card>
+      ) : (
+        <div className="grid gap-4">
+          {applications.map((application) => (
+            <Card key={application._id} className="p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Briefcase className="h-5 w-5 text-brand-orange" />
+                    <span className="font-semibold text-brand-navy">{application.title}</span>
+                  </div>
+                  <p className="mt-1 text-sm text-slate-600">{application.description || 'No description provided.'}</p>
+                  <p className="mt-2 text-xs text-slate-500">{application.employer?.companyName || 'Employer'} · {application.city || 'Location not specified'}</p>
+                </div>
+                <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold capitalize text-brand-orange">{application.status}</span>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-4 text-xs text-slate-500">
+                <span className="flex items-center gap-1"><IndianRupee className="h-3 w-3" /> ₹{application.budgetMin || 0} – ₹{application.budgetMax || 0}</span>
+                <span>{application.workType} · {application.paymentType}</span>
+                {application.createdAt ? <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> Applied job posted {new Date(application.createdAt).toLocaleDateString('en-IN')}</span> : null}
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
