@@ -16,7 +16,7 @@ const workerSchema = new mongoose.Schema(
     workingRadiusKm: { type: Number, default: 10, min: 1, max: 100 },
     location: {
       type: { type: String, enum: ['Point'], default: 'Point' },
-      coordinates: { type: [Number], default: [85.1376, 25.5941] }, // [lng, lat]
+      coordinates: { type: [Number], default: [] }, // [longitude, latitude]; populated only from a real supplied location
     },
     documents: {
       aadhaarNumber: String,
