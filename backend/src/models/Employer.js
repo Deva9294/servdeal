@@ -15,8 +15,8 @@ const employerSchema = new mongoose.Schema(
       default: 'pending',
     },
     location: {
-      type: { type: String, enum: ['Point'], default: 'Point' },
-      coordinates: { type: [Number], default: [] }, // populated only from employer-approved GPS
+      type: { type: String, enum: ['Point'] },
+      coordinates: { type: [Number], default: undefined }, // populated only from employer-approved GPS
     },
     ratingAvg: { type: Number, default: 0, min: 0, max: 5 },
     ratingCount: { type: Number, default: 0, min: 0 },
