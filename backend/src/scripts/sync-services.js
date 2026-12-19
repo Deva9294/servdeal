@@ -147,7 +147,31 @@ const services = [
   { name: 'Landscaping', slug: 'landscaping', icon: 'tree-pine', basePrice: 1999, cats: ['rentals'] },
 ];
 
+const validateCatalogue = () => {
+  const categorySlugs = new Set(categories.map((category) => category.slug));
+  const serviceSlugs = new Set();
+
+  if (categorySlugs.size !== categories.length) {
+    throw new Error('Catalogue contains duplicate category slugs.');
+  }
+
+  for (const service of services) {
+    if (!service.slug || serviceSlugs.has(service.slug)) {
+      throw new Error(`Catalogue contains a missing or duplicate service slug: ${service.slug || '(empty)'}`);
+    }
+    serviceSlugs.add(service.slug);
+
+    if (!Array.isArray(service.cats) || service.cats.length === 0
+      || service.cats.some((categorySlug) => !categorySlugs.has(categorySlug))) {
+      throw new Error(`Service "${service.name}" references an unknown or missing category.`);
+    }
+  }
+
+  console.log(`Validated ${services.length} unique services across ${categories.length} categories.`);
+};
+
 const sync = async () => {
+  validateCatalogue();
   await connectDB();
 
   // Upsert categories
