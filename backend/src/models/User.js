@@ -42,6 +42,9 @@ const userSchema = new mongoose.Schema(
     city: { type: String, trim: true, default: '' },
     state: { type: String, trim: true, default: '' },
     notificationsEnabled: { type: Boolean, default: true },
+    emailNotificationsEnabled: { type: Boolean, default: true },
+    smsNotificationsEnabled: { type: Boolean, default: true },
+    themePreference: { type: String, enum: ['light', 'dark', 'system'], default: 'light' },
     fcmToken: String,
     location: {
       lat: { type: Number },
