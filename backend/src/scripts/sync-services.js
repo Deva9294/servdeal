@@ -153,10 +153,12 @@ const sync = async () => {
   // Upsert categories
   const catMap = new Map();
   for (const cat of categories) {
-    let doc = await Category.findOneAndUpdate(
+    // Insert missing catalogue categories without overwriting admin-managed
+    // names, icons, sort order, or active/inactive state on existing records.
+    const doc = await Category.findOneAndUpdate(
       { slug: cat.slug },
-      { $set: { ...cat, isActive: true } },
-      { upsert: true, new: true }
+      { $setOnInsert: cat },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
     );
     catMap.set(cat.slug, doc._id);
   }
@@ -167,10 +169,13 @@ const sync = async () => {
     const categoryId = catMap.get(primaryCatSlug);
     if (!categoryId) continue;
 
+    // New catalogue entries receive defaults. Existing service prices,
+    // descriptions, category assignments, and admin active/inactive choices
+    // remain untouched on every subsequent deployment/restart.
     await Service.findOneAndUpdate(
       { slug: svc.slug },
       {
-        $set: {
+        $setOnInsert: {
           name: svc.name,
           slug: svc.slug,
           icon: svc.icon,
@@ -181,7 +186,7 @@ const sync = async () => {
           description: `Book verified ${svc.name} professionals with ServDeal.`,
         },
       },
-      { upsert: true, new: true }
+      { upsert: true, new: true, setDefaultsOnInsert: true }
     );
   }
 
