@@ -65,17 +65,29 @@ export default function WorkerPage() {
 
     try {
       setLoading(true);
+      if (!navigator.geolocation) throw new Error('GPS location is not supported on this device.');
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 0,
+        });
+      });
       await api.post('/workers/register', {
         skills: selectedSkills,
         experienceYears: Number(experienceYears),
         expectedDailyWage: Number(expectedDailyWage),
         availabilityType: 'daily',
+        location: {
+          type: 'Point',
+          coordinates: [position.coords.longitude, position.coords.latitude],
+        },
       });
       await loadData();
       toast.success('Worker profile created successfully.');
     } catch (err: unknown) {
       const error = err as { response?: { data?: { message?: string } } };
-      toast.error(error.response?.data?.message || 'Worker profile creation failed.');
+      toast.error(error.response?.data?.message || (err instanceof Error ? err.message : 'Worker profile creation failed.'));
     } finally {
       setLoading(false);
     }
