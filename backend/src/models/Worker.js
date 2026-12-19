@@ -5,6 +5,7 @@ const workerSchema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
     skills: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Skill' }],
     experienceYears: { type: Number, default: 0, min: 0 },
+    bio: { type: String, maxlength: 1000, default: '' },
     expectedDailyWage: { type: Number, default: 0, min: 0 },
     expectedMonthlySalary: { type: Number, default: 0, min: 0 },
     availabilityType: {
