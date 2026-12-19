@@ -28,6 +28,8 @@ interface Transaction {
 export default function WalletPage() {
   const [amount, setAmount] = useState('500');
   const [loading, setLoading] = useState(false);
+  const [promoCode, setPromoCode] = useState('');
+  const [promoLoading, setPromoLoading] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>('');
   const [page, setPage] = useState(1);
   const qc = useQueryClient();
@@ -107,6 +109,26 @@ export default function WalletPage() {
     }
   };
 
+  const handleRedeemPromo = async () => {
+    const code = promoCode.trim().toUpperCase();
+    if (!code) return toast.error('Enter a promo code');
+    setPromoLoading(true);
+    try {
+      const res = await api.post('/payments/wallet/redeem-promo', { code });
+      toast.success(res.data?.message || 'Promo credit added to your wallet');
+      setPromoCode('');
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['wallet'] }),
+        qc.invalidateQueries({ queryKey: ['wallet-transactions'] }),
+      ]);
+    } catch (err: unknown) {
+      const apiMessage = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(apiMessage || (err instanceof Error ? err.message : 'Promo redemption failed'));
+    } finally {
+      setPromoLoading(false);
+    }
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'success':
@@ -164,6 +186,30 @@ export default function WalletPage() {
             </span>
           </div>
         </div>
+      </Card>
+
+      {/* Promo code wallet credit */}
+      <Card className="border border-orange-100 bg-orange-50/40 p-6">
+        <div className="mb-2 flex items-center gap-2">
+          <span className="rounded-lg bg-orange-100 p-2 text-brand-orange"><IndianRupee className="h-5 w-5" /></span>
+          <div>
+            <h3 className="font-semibold text-brand-navy">Redeem Promo Code</h3>
+            <p className="text-xs text-slate-600">Apply an eligible code to receive wallet reward without a payment.</p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Input
+            value={promoCode}
+            onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+            placeholder="Enter promo code"
+            autoCapitalize="characters"
+            maxLength={40}
+          />
+          <Button onClick={handleRedeemPromo} disabled={promoLoading || !promoCode.trim()} className="shrink-0">
+            {promoLoading ? 'Applying...' : 'Apply Promo'}
+          </Button>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">Promo rewards are recorded in transaction history and are limited to one use per customer.</p>
       </Card>
 
       {/* Add Money Card */}
