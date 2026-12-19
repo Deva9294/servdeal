@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useTheme } from 'next-themes';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -9,6 +10,7 @@ import toast from 'react-hot-toast';
 import { Lock, Bell, Moon, Globe, Save } from 'lucide-react';
 
 export default function WorkerSettingsPage() {
+  const { setTheme } = useTheme();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [emailNotifications, setEmailNotifications] = useState(true);
@@ -16,6 +18,18 @@ export default function WorkerSettingsPage() {
   const [darkMode, setDarkMode] = useState(false);
   const [language, setLanguage] = useState('en');
   const [saving, setSaving] = useState(false);
+  const [preferencesSaving, setPreferencesSaving] = useState(false);
+
+  useEffect(() => {
+    api.get('/users/me').then((res) => {
+      const user = res.data.data;
+      setEmailNotifications(user.emailNotificationsEnabled ?? true);
+      setSmsNotifications(user.smsNotificationsEnabled ?? true);
+      setLanguage(user.preferredLanguage || 'en');
+      setDarkMode(user.themePreference === 'dark');
+      if (user.themePreference) setTheme(user.themePreference);
+    }).catch(() => toast.error('Could not load account preferences.'));
+  }, [setTheme]);
 
   const changePassword = async () => {
     if (!currentPassword || !newPassword) {
@@ -32,6 +46,25 @@ export default function WorkerSettingsPage() {
       toast.error('Failed to change password');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const savePreferences = async () => {
+    setPreferencesSaving(true);
+    try {
+      const themePreference = darkMode ? 'dark' : 'light';
+      await api.patch('/users/me', {
+        emailNotificationsEnabled: emailNotifications,
+        smsNotificationsEnabled: smsNotifications,
+        preferredLanguage: language,
+        themePreference,
+      });
+      setTheme(themePreference);
+      toast.success('Preferences saved successfully.');
+    } catch {
+      toast.error('Could not save preferences.');
+    } finally {
+      setPreferencesSaving(false);
     }
   };
 
@@ -72,6 +105,9 @@ export default function WorkerSettingsPage() {
           <option value="hi">Hindi</option>
         </select>
       </Card>
+      <Button onClick={savePreferences} disabled={preferencesSaving} className="bg-brand-orange hover:bg-brand-orange/90">
+        <Save className="mr-2 h-4 w-4" /> {preferencesSaving ? 'Saving...' : 'Save Preferences'}
+      </Button>
     </div>
   );
 }
