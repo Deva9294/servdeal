@@ -42,7 +42,10 @@ export default function WorkerProfilePage() {
   const saveProfile = async () => {
     setSaving(true);
     try {
-      await api.patch('/users/me', { phone, city });
+      await Promise.all([
+        api.patch('/users/me', { phone, city }),
+        api.patch('/workers/me', { bio }),
+      ]);
       toast.success('Profile saved');
     } catch {
       toast.error('Failed to save');
