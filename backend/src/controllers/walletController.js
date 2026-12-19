@@ -4,6 +4,7 @@ import PaymentLog from '../models/PaymentLog.js';
 import Payment from '../models/Payment.js';
 import Notification from '../models/Notification.js';
 import User from '../models/User.js';
+import Coupon from '../models/Coupon.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import { sendWalletRechargeEmail } from '../services/emailService.js';
@@ -259,4 +260,107 @@ export const getFailedPayments = catchAsync(async (req, res) => {
     success: true,
     data: { logs, total, page: Number(page), limit: Number(limit) },
   });
+});
+
+
+/**
+ * Redeem the fixed ₹500 ServDeal test wallet promo.
+ * The promo is limited to 100 total redemptions and one redemption per customer.
+ */
+export const redeemWalletPromo = catchAsync(async (req, res) => {
+  const submittedCode = String(req.body.code || '').trim().toUpperCase();
+  const promoCode = String(process.env.SERVDEAL_TEST_PROMO_CODE || 'SERVDEAL500TEST').trim().toUpperCase();
+  if (!submittedCode || submittedCode !== promoCode) {
+    throw new AppError('Invalid promo code.', 400);
+  }
+
+  const now = new Date();
+  const promo = await Coupon.findOneAndUpdate(
+    { code: promoCode },
+    {
+      $setOnInsert: {
+        code: promoCode,
+        title: 'ServDeal Wallet Testing Reward',
+        description: 'One-time ₹500 wallet credit for testing.',
+        discountType: 'flat',
+        discountValue: 500,
+        walletAmount: 500,
+        isWalletTopup: true,
+        isActive: true,
+        usageLimit: 100,
+        usedCount: 0,
+        validFrom: now,
+        validUntil: new Date('2027-01-31T23:59:59.999Z'),
+      },
+    },
+    { new: true, upsert: true, setDefaultsOnInsert: true }
+  );
+
+  if (!promo.isWalletTopup || Number(promo.walletAmount) !== 500) {
+    throw new AppError('This promo code is not configured for wallet testing.', 409);
+  }
+
+  const session = await Wallet.startSession();
+  let outcome;
+  try {
+    await session.withTransaction(async () => {
+      const claimedPromo = await Coupon.findOneAndUpdate(
+        {
+          _id: promo._id,
+          isActive: true,
+          isWalletTopup: true,
+          validFrom: { $lte: now },
+          validUntil: { $gte: now },
+          usedCount: { $lt: promo.usageLimit || 100 },
+          usedBy: { $ne: req.user._id },
+        },
+        { $inc: { usedCount: 1 }, $addToSet: { usedBy: req.user._id } },
+        { new: true, session }
+      );
+      if (!claimedPromo) {
+        const alreadyUsed = await Coupon.exists({ _id: promo._id, usedBy: req.user._id }).session(session);
+        throw new AppError(alreadyUsed ? 'You have already used this promo code.' : 'This promo code has expired or reached its usage limit.', 400);
+      }
+
+      const amount = 500;
+      const wallet = await Wallet.findOneAndUpdate(
+        { user: req.user._id },
+        { $inc: { balance: amount } },
+        { new: true, upsert: true, setDefaultsOnInsert: true, session }
+      );
+
+      const transactionId = generateTxnId();
+      await WalletTransaction.create([{
+        user: req.user._id,
+        wallet: wallet._id,
+        transactionId,
+        amount,
+        type: 'credit',
+        status: 'success',
+        description: '₹500 ServDeal testing promo reward',
+        metadata: { source: 'promo_code', promoCode, promoId: promo._id, testCredit: true, withdrawable: false },
+        processedAt: now,
+      }], { session });
+
+      await User.findByIdAndUpdate(
+        req.user._id,
+        { $inc: { walletBalance: amount } },
+        { session }
+      );
+
+      await Notification.create([{
+        user: req.user._id,
+        title: '₹500 Promo Wallet Credit',
+        message: '₹500 testing reward has been added to your ServDeal wallet.',
+        type: 'payment',
+        metadata: { transactionId, amount, promoCode },
+      }], { session });
+
+      outcome = { amount, balance: wallet.balance, transactionId };
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  res.json({ success: true, message: '₹500 promo credit added successfully.', data: outcome });
 });
