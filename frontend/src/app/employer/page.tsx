@@ -36,6 +36,7 @@ export default function EmployerPage() {
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [companyName, setCompanyName] = useState('');
+  const [employerRegistered, setEmployerRegistered] = useState(false);
   const [jobTitle, setJobTitle] = useState('');
   const [jobDescription, setJobDescription] = useState('');
   const [budgetMin, setBudgetMin] = useState('500');
@@ -45,8 +46,12 @@ export default function EmployerPage() {
   const [message, setMessage] = useState('');
 
   const loadPageData = async () => {
-    const skillsRes = await api.get('/skills');
+    const [skillsRes, employerRes] = await Promise.all([
+      api.get('/skills'),
+      api.get('/employers/me').catch(() => null),
+    ]);
     setSkills(skillsRes.data.skills || []);
+    setEmployerRegistered(Boolean(employerRes?.data?.employer));
 
     if (!navigator.geolocation) {
       setWorkers([]);
@@ -85,6 +90,7 @@ export default function EmployerPage() {
         companyName,
         employerType: 'business',
       });
+      setEmployerRegistered(true);
       setMessage('Employer profile created successfully.');
       toast.success('Employer profile created successfully.');
     } catch (err: unknown) {
@@ -96,6 +102,10 @@ export default function EmployerPage() {
   };
 
   const postJob = async () => {
+    if (!employerRegistered) {
+      toast.error('Create your employer profile before posting a job.');
+      return;
+    }
     if (!jobTitle.trim()) {
       toast.error('Job title is required.');
       return;
@@ -168,7 +178,7 @@ export default function EmployerPage() {
             onChange={(e) => setCompanyName(e.target.value)}
             placeholder="Company or hirer name"
           />
-          <Button onClick={registerEmployer}>Create Employer Profile</Button>
+          <Button onClick={registerEmployer} disabled={employerRegistered}>{employerRegistered ? 'Employer Profile Created' : 'Create Employer Profile'}</Button>
         </div>
       </Card>
 
@@ -223,9 +233,10 @@ export default function EmployerPage() {
             })}
           </div>
         </div>
-        <Button className="mt-4" onClick={postJob}>
+        <Button className="mt-4" onClick={postJob} disabled={!employerRegistered || !employerLocation}>
           Post Job
         </Button>
+        {!employerRegistered && <p className="mt-2 text-xs text-amber-700">Create your employer profile first to enable job posting.</p>}
       </Card>
 
       <Card className="p-6">
