@@ -35,7 +35,7 @@ export function Navbar() {
     : user?.role === 'worker' ? '/worker'
     : user?.role === 'employer' ? '/employer' : '/dashboard';
   const displayName = user?.name?.trim() || 'My Account';
-  const initials = displayName.split(/\\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'U';
+  const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'U';
   const avatarUrl = user?.avatar?.trim();
 
   return (
