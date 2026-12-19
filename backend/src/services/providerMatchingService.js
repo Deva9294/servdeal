@@ -2,6 +2,7 @@ import Booking from '../models/Booking.js';
 import Provider from '../models/Provider.js';
 import Service from '../models/Service.js';
 import { AppError } from '../utils/AppError.js';
+import { calculateProviderScore } from './rankingService.js';
 
 export const PLATFORM_RADIUS_KM = 20;
 const ACTIVE_BOOKING_STATUSES = ['on_the_way', 'arrived', 'in_progress'];
@@ -138,11 +139,20 @@ export const findEligibleProviders = async ({ service, customerLat, customerLng,
       && hasValidGps(provider) && isLocationFresh(provider))
     .map((provider) => {
       const [lng, lat] = provider.currentLocation.coordinates;
-      const distance = distanceKm({ lat: customerLat, lng: customerLng }, { lat, lng });
+      const exactDistance = distanceKm({ lat: customerLat, lng: customerLng }, { lat, lng });
       const radius = Math.min(PLATFORM_RADIUS_KM, Math.max(1, Number(provider.serviceRadiusKm) || PLATFORM_RADIUS_KM));
-      return { ...provider, distance: Math.round(distance * 10) / 10, _eligibleRadius: radius, _exactDistance: distance };
+      const ranking = calculateProviderScore(provider, customerLat, customerLng);
+      return {
+        ...provider,
+        distance: Math.round(exactDistance * 10) / 10,
+        matchScore: ranking.finalScore,
+        matchBreakdown: ranking.breakdown,
+        _eligibleRadius: radius,
+        _exactDistance: exactDistance,
+      };
     })
     .filter((provider) => provider._exactDistance <= provider._eligibleRadius)
-    .sort((a, b) => a._exactDistance - b._exactDistance)
+    // Rank by trust, completion, response and distance; use exact distance as a stable tie-breaker.
+    .sort((a, b) => b.matchScore - a.matchScore || a._exactDistance - b._exactDistance)
     .map(({ _eligibleRadius, _exactDistance, ...provider }) => provider);
 };
