@@ -335,3 +335,89 @@ export const updateLocation = catchAsync(async (req, res) => {
     data: { location: provider.currentLocation, activeBookingsUpdated: activeBookings.length },
   });
 });
+
+
+const PROVIDER_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+const DEFAULT_PROVIDER_SETTINGS = {
+  notificationSound: true,
+  autoAcceptBookings: false,
+  navigationApp: 'google-maps',
+};
+
+export const getProviderSettings = catchAsync(async (req, res) => {
+  const provider = await Provider.findOne({ user: req.user._id }).select('settings');
+  if (!provider) throw new AppError('Provider profile not found', 404);
+  res.json({ success: true, data: { ...DEFAULT_PROVIDER_SETTINGS, ...(provider.settings || {}) } });
+});
+
+export const updateProviderSettings = catchAsync(async (req, res) => {
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider profile not found', 404);
+
+  const update = {};
+  if (req.body.notificationSound !== undefined) {
+    if (typeof req.body.notificationSound !== 'boolean') throw new AppError('Invalid notification sound setting.', 400);
+    update.notificationSound = req.body.notificationSound;
+  }
+  if (req.body.autoAcceptBookings !== undefined) {
+    if (typeof req.body.autoAcceptBookings !== 'boolean') throw new AppError('Invalid auto-accept setting.', 400);
+    update.autoAcceptBookings = req.body.autoAcceptBookings;
+  }
+  if (req.body.navigationApp !== undefined) {
+    if (!['google-maps', 'waze', 'apple-maps'].includes(req.body.navigationApp)) {
+      throw new AppError('Choose a supported navigation app.', 400);
+    }
+    update.navigationApp = req.body.navigationApp;
+  }
+
+  provider.settings = { ...DEFAULT_PROVIDER_SETTINGS, ...(provider.settings || {}), ...update };
+  await provider.save();
+  res.json({ success: true, data: provider.settings });
+});
+
+export const getProviderAvailability = catchAsync(async (req, res) => {
+  const provider = await Provider.findOne({ user: req.user._id }).select('availability');
+  if (!provider) throw new AppError('Provider profile not found', 404);
+
+  const slots = PROVIDER_DAYS.map((day) => {
+    const value = provider.availability?.[day] || {};
+    const timeRange = Array.isArray(value.slots) && value.slots[0] ? value.slots[0] : '09:00-18:00';
+    const [startTime, endTime] = timeRange.split('-');
+    return {
+      day: day.charAt(0).toUpperCase() + day.slice(1),
+      startTime: startTime || '09:00',
+      endTime: endTime || '18:00',
+      isAvailable: value.enabled ?? day !== 'sunday',
+    };
+  });
+  res.json({ success: true, data: slots });
+});
+
+export const updateProviderAvailability = catchAsync(async (req, res) => {
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider profile not found', 404);
+  if (!Array.isArray(req.body.slots) || req.body.slots.length !== 7) {
+    throw new AppError('Availability must include all seven days.', 400);
+  }
+
+  const normalized = {};
+  for (const slot of req.body.slots) {
+    const day = String(slot.day || '').trim().toLowerCase();
+    if (!PROVIDER_DAYS.includes(day)) throw new AppError('Invalid availability day.', 400);
+    const startTime = String(slot.startTime || '');
+    const endTime = String(slot.endTime || '');
+    const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+    if (!timePattern.test(startTime) || !timePattern.test(endTime) || startTime >= endTime) {
+      throw new AppError(`Invalid working hours for ${slot.day}.`, 400);
+    }
+    normalized[day] = {
+      enabled: Boolean(slot.isAvailable),
+      slots: [`${startTime}-${endTime}`],
+    };
+  }
+
+  if (PROVIDER_DAYS.some((day) => !normalized[day])) throw new AppError('All seven days are required.', 400);
+  provider.availability = normalized;
+  await provider.save();
+  res.json({ success: true, data: req.body.slots });
+});
