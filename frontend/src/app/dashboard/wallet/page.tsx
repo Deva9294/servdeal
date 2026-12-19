@@ -99,7 +99,8 @@ export default function WalletPage() {
       qc.invalidateQueries({ queryKey: ['wallet'] });
       qc.invalidateQueries({ queryKey: ['wallet-transactions'] });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Payment failed';
+      const apiMessage = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      const msg = apiMessage || (err instanceof Error ? err.message : 'Payment failed');
       toast.error(msg);
     } finally {
       setLoading(false);
