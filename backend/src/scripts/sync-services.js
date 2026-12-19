@@ -138,7 +138,7 @@ const sync = async () => {
   for (const cat of categories) {
     let doc = await Category.findOneAndUpdate(
       { slug: cat.slug },
-      { $setOnInsert: cat },
+      { $setOnInsert: cat, $set: { isActive: true } },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
     catMap.set(cat.slug, doc._id);
@@ -153,6 +153,7 @@ const sync = async () => {
     await Service.findOneAndUpdate(
       { slug: svc.slug },
       {
+        $set: { isActive: true },
         $setOnInsert: {
           name: svc.name,
           slug: svc.slug,
