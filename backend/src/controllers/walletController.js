@@ -95,6 +95,91 @@ export const creditWallet = async ({ userId, paymentId, amount, gateway, gateway
   return result;
 };
 
+
+/**
+ * Debit a customer's wallet for a booking. The wallet update and ledger entry
+ * are committed together; a conditional balance check prevents overdrafts.
+ */
+export const debitWalletForBooking = async ({ userId, bookingId, amount }) => {
+  const debitAmount = Math.round(Number(amount) * 100) / 100;
+  if (!Number.isFinite(debitAmount) || debitAmount <= 0) return { debited: 0, balance: null };
+  const session = await Wallet.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      let wallet = await Wallet.findOne({ user: userId }).session(session);
+      if (!wallet) {
+        const created = await Wallet.create([{ user: userId, balance: 0 }], { session });
+        wallet = created[0];
+      }
+      const updated = await Wallet.findOneAndUpdate(
+        { _id: wallet._id, balance: { $gte: debitAmount } },
+        { $inc: { balance: -debitAmount } },
+        { new: true, session }
+      );
+      if (!updated) throw new AppError('Insufficient wallet balance. Please refresh and try again.', 409);
+      const transactionId = generateTxnId();
+      await WalletTransaction.create([{
+        user: userId, wallet: updated._id, transactionId, amount: debitAmount,
+        type: 'debit', status: 'success',
+        description: `Wallet payment for booking ${bookingId}`,
+        metadata: { source: 'booking', bookingId: String(bookingId), withdrawable: false },
+        processedAt: new Date(),
+      }], { session });
+      await User.findByIdAndUpdate(userId, { $inc: { walletBalance: -debitAmount } }, { session });
+      result = { debited: debitAmount, balance: updated.balance, transactionId };
+    });
+  } finally {
+    await session.endSession();
+  }
+  return result;
+};
+
+/** Refund a booking wallet debit exactly once after a failed/cancelled gateway payment. */
+export const refundWalletForBooking = async ({ userId, bookingId, amount, reason = 'Online booking payment failed' }) => {
+  const refundAmount = Math.round(Number(amount) * 100) / 100;
+  if (!Number.isFinite(refundAmount) || refundAmount <= 0) return { refunded: 0 };
+  const session = await Wallet.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      const existing = await WalletTransaction.findOne({
+        user: userId, type: 'refund', status: 'success', 'metadata.bookingId': String(bookingId),
+      }).session(session);
+      if (existing) {
+        const wallet = await Wallet.findOne({ user: userId }).session(session);
+        result = { refunded: 0, duplicate: true, balance: wallet?.balance ?? null };
+        return;
+      }
+      let wallet = await Wallet.findOne({ user: userId }).session(session);
+      if (!wallet) {
+        const created = await Wallet.create([{ user: userId, balance: 0 }], { session });
+        wallet = created[0];
+      }
+      const updated = await Wallet.findOneAndUpdate(
+        { _id: wallet._id }, { $inc: { balance: refundAmount } }, { new: true, session }
+      );
+      const transactionId = generateTxnId();
+      await WalletTransaction.create([{
+        user: userId, wallet: updated._id, transactionId, amount: refundAmount,
+        type: 'refund', status: 'success', description: reason,
+        metadata: { source: 'booking_refund', bookingId: String(bookingId), withdrawable: false },
+        processedAt: new Date(),
+      }], { session });
+      await User.findByIdAndUpdate(userId, { $inc: { walletBalance: refundAmount } }, { session });
+      await Notification.create([{
+        user: userId, title: 'Booking Wallet Refund',
+        message: `₹${refundAmount.toLocaleString('en-IN')} has been returned to your wallet.`,
+        type: 'payment', metadata: { transactionId, bookingId: String(bookingId), amount: refundAmount },
+      }], { session });
+      result = { refunded: refundAmount, balance: updated.balance, transactionId };
+    });
+  } finally {
+    await session.endSession();
+  }
+  return result;
+};
+
 export const getWallet = catchAsync(async (req, res) => {
   let wallet = await Wallet.findOne({ user: req.user._id });
   if (!wallet) wallet = await Wallet.create({ user: req.user._id });

@@ -2,7 +2,7 @@ import Payment from '../models/Payment.js';
 import Booking from '../models/Booking.js';
 import Provider from '../models/Provider.js';
 import Notification from '../models/Notification.js';
-import { creditWallet } from './walletController.js';
+import { creditWallet, refundWalletForBooking } from './walletController.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import {
@@ -137,12 +137,25 @@ export const verifyPayment = catchAsync(async (req, res) => {
       payment.gatewayPaymentId = String(mihpayid || '');
       await payment.save();
     }
+    if (payment.metadata?.purpose === 'booking' && payment.metadata?.paymentStage === 'advance') {
+      const failedBooking = await Booking.findById(payment.metadata?.bookingId);
+      if (failedBooking && Number(failedBooking.walletPaidAmount || 0) > 0) {
+        await refundWalletForBooking({
+          userId: payment.user, bookingId: failedBooking._id,
+          amount: failedBooking.walletPaidAmount,
+          reason: `Wallet refund for failed booking ${failedBooking.bookingId}`,
+        });
+        failedBooking.paymentStatus = 'failed';
+        failedBooking.advancePaymentStatus = 'failed';
+        await failedBooking.save();
+      }
+    }
     return res.json({ success: false, status, payment });
   }
 
   if (payment.status !== 'paid') {
     const claimed = await Payment.findOneAndUpdate(
-      { _id: payment._id, status: { $ne: 'paid' } },
+      { _id: payment._id, status: 'created' },
       { $set: { status: 'paid', gatewayPaymentId: String(mihpayid || '') } },
       { new: true }
     );
@@ -215,6 +228,19 @@ export const payuCallback = catchAsync(async (req, res) => {
     payment.status = 'failed';
     payment.gatewayPaymentId = String(mihpayid || '');
     await payment.save();
+    if (payment.metadata?.purpose === 'booking' && payment.metadata?.paymentStage === 'advance') {
+      const failedBooking = await Booking.findById(payment.metadata?.bookingId);
+      if (failedBooking && Number(failedBooking.walletPaidAmount || 0) > 0) {
+        await refundWalletForBooking({
+          userId: payment.user, bookingId: failedBooking._id,
+          amount: failedBooking.walletPaidAmount,
+          reason: `Wallet refund for failed booking ${failedBooking.bookingId}`,
+        });
+        failedBooking.paymentStatus = 'failed';
+        failedBooking.advancePaymentStatus = 'failed';
+        await failedBooking.save();
+      }
+    }
     return res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
 

@@ -45,6 +45,8 @@ const bookingSchema = new mongoose.Schema(
     labourCharge: { type: Number, default: 0 },
     estimatedPartsAmount: { type: Number, default: 0 },
     advanceAmount: { type: Number, default: 0 },
+    walletPaidAmount: { type: Number, default: 0 },
+    onlinePaidAmount: { type: Number, default: 0 },
     pricingBreakdown: { type: mongoose.Schema.Types.Mixed, default: {} },
     finalAmount: { type: Number },
     providerNotes: { type: String, maxlength: 1000 },

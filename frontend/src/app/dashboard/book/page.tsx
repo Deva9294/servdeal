@@ -169,12 +169,21 @@ function BookForm() {
 
       const booking = data.data;
       if (data.requiresPayment && data.payu) {
-        toast.loading(paymentMethod === 'cod' ? `Paying travel and labour advance ₹${Number(data.advanceAmount || 0).toFixed(2)}...` : `Paying booking advance ₹${Number(data.advanceAmount || 0).toFixed(2)}...`, { id: 'payu' });
+        const walletPart = Number(data.walletPaidAmount || 0);
+        const onlinePart = Number(data.onlinePaidAmount ?? data.advanceAmount ?? 0);
+        toast.loading(
+          `Wallet ₹${walletPart.toFixed(2)} + Online ₹${onlinePart.toFixed(2)}. Complete the remaining payment...`,
+          { id: 'payu' }
+        );
         await payWithPayU({ payuPayload: data.payu });
         return;
       }
 
-      toast.success(`Booking ${booking.bookingId} confirmed!`);
+      if (Number(data.walletPaidAmount || 0) > 0) {
+        toast.success(`₹${Number(data.walletPaidAmount).toFixed(2)} paid from wallet. Booking ${booking.bookingId} confirmed!`);
+      } else {
+        toast.success(`Booking ${booking.bookingId} confirmed!`);
+      }
       router.push(`/dashboard/bookings/${booking._id}`);
     } catch (err: unknown) {
       const res = (err as { response?: { status?: number; data?: { message?: string } } })?.response;
