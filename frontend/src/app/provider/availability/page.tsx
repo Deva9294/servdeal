@@ -57,7 +57,7 @@ export default function ProviderAvailabilityPage() {
       <div className="mx-auto max-w-xl space-y-6">
         <h1 className="text-2xl font-bold text-brand-navy">My Availability</h1>
         <Card className="space-y-4 p-6">
-          {days.map(() => <Skeleton key={Math.random()} className="h-12" />)}
+          {days.map((day) => <Skeleton key={day} className="h-12" />)}
         </Card>
       </div>
     );
