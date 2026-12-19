@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "build": "node scripts/validate-build.js",
-    "start": "node src/server.js",
+    "start": "node src/scripts/sync-services.js && node src/server.js",
     "seed": "node src/seed/seed.js",
     "create:credential": "node src/seed/createUserCredential.js",
     "test": "node --test",
