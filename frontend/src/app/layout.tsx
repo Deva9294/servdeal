@@ -38,8 +38,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <link rel="icon" type="image/png" sizes="500x500" href="/images/logo-mono.png" />
-        <link rel="apple-touch-icon" sizes="500x500" href="/images/logo-mono.png" />
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#ff7a00" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
