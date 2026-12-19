@@ -293,6 +293,17 @@ export const rejectBooking = catchAsync(async (req, res) => {
   );
   if (!booking) throw new AppError('Booking is no longer available or its advance payment is not confirmed.', 409);
 
+  if (Number(booking.walletPaidAmount || 0) > 0) {
+    await refundWalletForBooking({
+      userId: booking.customer, bookingId: booking._id,
+      amount: booking.walletPaidAmount,
+      reason: `Wallet refund for provider-declined booking ${booking.bookingId}`,
+    });
+    booking.paymentStatus = 'failed';
+    booking.advancePaymentStatus = 'failed';
+    await booking.save();
+  }
+
   provider.cancelledJobs = Number(provider.cancelledJobs || 0) + 1;
   await provider.save();
   await Notification.create({
