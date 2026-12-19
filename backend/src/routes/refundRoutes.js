@@ -13,7 +13,7 @@ const router = Router();
 router.post('/request', protect, requestRefund);
 router.get('/my', protect, getMyRefunds);
 router.get('/admin/all', protect, restrictTo('admin', 'superadmin'), getAdminRefunds);
-router.patch('/admin/:id/approve', protect, authorize('admin', 'superadmin'), approveRefund);
-router.patch('/admin/:id/process', protect, authorize('admin', 'superadmin'), processRefund);
+router.patch('/admin/:id/approve', protect, restrictTo('admin', 'superadmin'), approveRefund);
+router.patch('/admin/:id/process', protect, restrictTo('admin', 'superadmin'), processRefund);
 
 export default router;
