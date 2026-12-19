@@ -1,6 +1,5 @@
 import { Router } from 'express';
-import { protect } from '../middleware/authMiddleware.js';
-import { authorize } from '../middleware/roleMiddleware.js';
+import { protect, restrictTo } from '../middleware/auth.js';
 import {
   getMyCashback,
   getCashbackStats,
@@ -11,6 +10,6 @@ const router = Router();
 
 router.get('/my', protect, getMyCashback);
 router.get('/stats', protect, getCashbackStats);
-router.get('/admin/analytics', protect, authorize('admin', 'superadmin'), getAdminCashbackAnalytics);
+router.get('/admin/analytics', protect, restrictTo('admin', 'superadmin'), getAdminCashbackAnalytics);
 
 export default router;
