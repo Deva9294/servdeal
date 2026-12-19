@@ -186,6 +186,25 @@ export const updateProvider = catchAsync(async (req, res) => {
     update.categories = activeServices.map((service) => service.slug);
   }
 
+  if (req.body.servicePricing !== undefined) {
+    if (!Array.isArray(req.body.servicePricing)) throw new AppError('Service pricing must be an array.', 400);
+    const selectedIds = (update.services || provider.services || []).map((id) => String(id));
+    const seen = new Set();
+    update.servicePricing = req.body.servicePricing.map((item) => {
+      const serviceId = String(item.serviceId || item.service || '').trim();
+      if (!mongoose.Types.ObjectId.isValid(serviceId) || !selectedIds.includes(serviceId)) {
+        throw new AppError('Pricing can only be set for services selected in your catalogue.', 400);
+      }
+      if (seen.has(serviceId)) throw new AppError('Duplicate service pricing entry.', 400);
+      seen.add(serviceId);
+      const serviceFee = Number(item.serviceFee);
+      const labour = Number(item.labourCharge);
+      if (!Number.isFinite(serviceFee) || serviceFee < 0 || serviceFee > 100000) throw new AppError('Service fee must be between ₹0 and ₹100000.', 400);
+      if (!Number.isFinite(labour) || labour < 0 || labour > 100000) throw new AppError('Per-service labour charge must be between ₹0 and ₹100000.', 400);
+      return { service: serviceId, serviceFee, labourCharge: labour };
+    });
+  }
+
   if (req.body.serviceRadiusKm !== undefined) {
     const radius = Number(req.body.serviceRadiusKm);
     if (!Number.isFinite(radius) || radius < 1 || radius > 20) {
