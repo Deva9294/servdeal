@@ -16,7 +16,7 @@ const employerSchema = new mongoose.Schema(
     },
     location: {
       type: { type: String, enum: ['Point'], default: 'Point' },
-      coordinates: { type: [Number], default: [85.1376, 25.5941] }, // [lng, lat]
+      coordinates: { type: [Number], default: [] }, // populated only from employer-approved GPS
     },
     ratingAvg: { type: Number, default: 0, min: 0, max: 5 },
     ratingCount: { type: Number, default: 0, min: 0 },
