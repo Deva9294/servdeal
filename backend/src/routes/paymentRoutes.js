@@ -23,6 +23,7 @@ router.post('/payu/callback', ctrl.payuCallback);
 router.use(protect);
 router.get('/wallet', wallet.getWallet);
 router.get('/wallet/transactions', wallet.getWalletTransactions);
+router.post('/wallet/redeem-promo', paymentLimiter, wallet.redeemWalletPromo);
 router.post('/order', paymentLimiter, ctrl.createOrder);
 router.post('/verify', paymentLimiter, ctrl.verifyPayment);
 

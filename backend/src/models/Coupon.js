@@ -15,6 +15,9 @@ const couponSchema = new mongoose.Schema(
     validUntil: Date,
     isActive: { type: Boolean, default: true },
     applicableServices: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Service' }],
+    isWalletTopup: { type: Boolean, default: false },
+    walletAmount: { type: Number, min: 1 },
+    usedBy: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   },
   { timestamps: true }
 );
