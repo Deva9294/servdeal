@@ -98,6 +98,21 @@ const services = [
   { name: 'Tractor Rental', slug: 'tractor-rental', icon: 'tractor', basePrice: 2000, cats: ['agriculture', 'rentals'] },
   { name: 'Irrigation Setup', slug: 'irrigation-setup', icon: 'sprout', basePrice: 4999, cats: ['agriculture'] },
 
+  { name: 'Bathroom Deep Cleaning', slug: 'bathroom-deep-cleaning', icon: 'bath', basePrice: 499, cats: ['cleaning-services'] },
+  { name: 'Mattress Cleaning', slug: 'mattress-cleaning', icon: 'bed-double', basePrice: 599, cats: ['cleaning-services'] },
+  { name: 'Home Sanitization', slug: 'home-sanitization', icon: 'spray-can', basePrice: 799, cats: ['cleaning-services'] },
+  { name: 'AC Gas Refill', slug: 'ac-gas-refill', icon: 'snowflake', basePrice: 1499, cats: ['appliance-services'] },
+  { name: 'Geyser Installation', slug: 'geyser-installation', icon: 'droplet', basePrice: 799, cats: ['appliance-services'] },
+  { name: 'Water Purifier Installation', slug: 'water-purifier-installation', icon: 'droplets', basePrice: 499, cats: ['appliance-services'] },
+  { name: 'Home Electrical Wiring', slug: 'home-electrical-wiring', icon: 'zap', basePrice: 999, cats: ['home-services'] },
+  { name: 'Bathroom Plumbing', slug: 'bathroom-plumbing', icon: 'wrench', basePrice: 499, cats: ['home-services'] },
+  { name: 'Door Lock Installation', slug: 'door-lock-installation', icon: 'lock', basePrice: 399, cats: ['home-services'] },
+  { name: 'Furniture Assembly', slug: 'furniture-assembly', icon: 'hammer', basePrice: 499, cats: ['home-services'] },
+  { name: 'Laptop Data Recovery', slug: 'laptop-data-recovery', icon: 'hard-drive', basePrice: 999, cats: ['electronics-services'] },
+  { name: 'CCTV Maintenance', slug: 'cctv-maintenance', icon: 'cctv', basePrice: 499, cats: ['security'] },
+  { name: 'Termite Treatment', slug: 'termite-treatment', icon: 'bug', basePrice: 1299, cats: ['cleaning-services'] },
+  { name: 'Office Cleaning', slug: 'office-cleaning', icon: 'building-2', basePrice: 1499, cats: ['cleaning-services'] },
+  { name: 'Home Appliance Installation', slug: 'home-appliance-installation', icon: 'plug', basePrice: 499, cats: ['appliance-services'] },
 ];
 
 
@@ -110,6 +125,7 @@ const validateCatalogue = () => {
     serviceSlugs.add(service.slug);
     if (!Array.isArray(service.cats) || service.cats.length === 0 || service.cats.some((slug) => !categorySlugs.has(slug))) throw new Error(`Service "${service.name}" references an unknown or missing category.`);
   }
+  if (services.length < 71) throw new Error(`Master catalogue must contain at least 71 services; found ${services.length}.`);
   console.log(`Validated ${services.length} unique services across ${categories.length} categories.`);
 };
 
