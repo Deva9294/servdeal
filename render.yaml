@@ -4,7 +4,7 @@ services:
     runtime: node
     rootDir: backend
     buildCommand: npm install && npm run build
-    startCommand: node src/server.js
+    startCommand: npm run seed:services && npm start
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
