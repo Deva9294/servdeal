@@ -32,6 +32,8 @@ import cashbackRoutes from './cashbackRoutes.js';
 import rebookRoutes from './rebookRoutes.js';
 import leaderboardRoutes from './leaderboardRoutes.js';
 import invoiceRoutes from './invoiceRoutes.js';
+import enterpriseRoutes from './enterpriseRoutes.js';
+import channelRoutes from './channelRoutes.js';
 
 const router = Router();
 
@@ -74,6 +76,8 @@ router.use('/cashback', cashbackRoutes);
 router.use('/rebook', rebookRoutes);
 router.use('/leaderboard', leaderboardRoutes);
 router.use('/invoices', invoiceRoutes);
+router.use('/enterprise', enterpriseRoutes);
+router.use('/channels', channelRoutes);
 
 router.get('/health', (req, res) => {
   res.json({ success: true, message: 'ServDeal API is running' });
