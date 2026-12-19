@@ -108,6 +108,13 @@ export default function ProviderServicesPage() {
   };
 
   const handleSave = () => {
+    const travel = Number(travelRate);
+    const labour = Number(labourCharge);
+    const serviceRadius = Number(radius);
+    if (!Number.isFinite(travel) || travel < 0 || travel > 1000) { toast.error('Travel charge ₹0–₹1,000 per km ke beech set karein.'); return; }
+    if (!Number.isFinite(labour) || labour < 0 || labour > 100000) { toast.error('Labour charge ₹0–₹1,00,000 ke beech set karein.'); return; }
+    if (!Number.isFinite(serviceRadius) || serviceRadius < 1 || serviceRadius > 20) { toast.error('Service radius 1–20 km ke beech set karein.'); return; }
+    if (selectedIds.size === 0) { toast.error('Kam se kam ek service select karein.'); return; }
     const allServices = (categoriesData || []).flatMap((cat) => cat.services);
     const slugs: string[] = [];
     for (const svc of allServices) {
@@ -115,9 +122,9 @@ export default function ProviderServicesPage() {
     }
     saveMutation.mutate({
       services: slugs,
-      serviceRadiusKm: Number(radius) || 10,
-      travelRatePerKm: Number(travelRate),
-      labourCharge: Number(labourCharge),
+      serviceRadiusKm: serviceRadius,
+      travelRatePerKm: travel,
+      labourCharge: labour,
     });
   };
 
@@ -230,8 +237,8 @@ export default function ProviderServicesPage() {
       {!isLoading && visibleCategories.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No matching service found. Try another search.</p>}
 
       <Card className="p-5 space-y-4">
-        <h3 className="font-semibold text-brand-navy">Travel & Labour Pricing</h3>
-        <p className="text-xs text-slate-500">Set the charges customers will see before confirming a booking. Travel is calculated using your distance from the customer.</p>
+        <h3 className="font-semibold text-brand-navy">Travel & Labour Charges</h3>
+        <p className="text-xs text-slate-500">Apna travel rate aur labour charge yahan set karein. Customer ko nearby provider select karte waqt isi provider ke charges dikhaye jayenge. Travel charge actual distance ke hisaab se calculate hoga.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="text-sm font-medium">Travel charge (₹ per km)</label>
@@ -242,7 +249,7 @@ export default function ProviderServicesPage() {
             <Input type="number" min={0} max={100000} step="1" value={labourCharge} onChange={(e) => setLabourCharge(e.target.value)} />
           </div>
         </div>
-        <p className="text-xs text-slate-500">Set a non-zero travel or labour charge. These values are saved with your provider profile.</p>
+        <p className="text-xs text-slate-500">Travel rate ₹/km aur labour ₹/job mein save hota hai. Booking ke samay customer ko final amount aur charge breakup dikhaya jayega.</p>
       </Card>
 
       <Card className="p-5 space-y-4">
