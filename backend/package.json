@@ -10,7 +10,8 @@
     "start": "node src/server.js",
     "seed": "node src/seed/seed.js",
     "create:credential": "node src/seed/createUserCredential.js",
-    "test": "node --test"
+    "test": "node --test",
+    "seed:services": "node src/scripts/sync-services.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
