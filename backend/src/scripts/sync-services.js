@@ -97,9 +97,24 @@ const services = [
   { name: 'Modular Kitchen', slug: 'modular-kitchen', icon: 'cooking-pot', basePrice: 25000, cats: ['home-services', 'construction-labor'] },
   { name: 'Tractor Rental', slug: 'tractor-rental', icon: 'tractor', basePrice: 2000, cats: ['agriculture', 'rentals'] },
   { name: 'Irrigation Setup', slug: 'irrigation-setup', icon: 'sprout', basePrice: 4999, cats: ['agriculture'] },
+
 ];
 
+
+const validateCatalogue = () => {
+  const categorySlugs = new Set(categories.map((category) => category.slug));
+  const serviceSlugs = new Set();
+  if (categorySlugs.size !== categories.length) throw new Error('Catalogue contains duplicate category slugs.');
+  for (const service of services) {
+    if (!service.slug || serviceSlugs.has(service.slug)) throw new Error(`Catalogue contains a missing or duplicate service slug: ${service.slug || '(empty)'}`);
+    serviceSlugs.add(service.slug);
+    if (!Array.isArray(service.cats) || service.cats.length === 0 || service.cats.some((slug) => !categorySlugs.has(slug))) throw new Error(`Service "${service.name}" references an unknown or missing category.`);
+  }
+  console.log(`Validated ${services.length} unique services across ${categories.length} categories.`);
+};
+
 const sync = async () => {
+  validateCatalogue();
   await connectDB();
 
   // Upsert categories
@@ -107,8 +122,8 @@ const sync = async () => {
   for (const cat of categories) {
     let doc = await Category.findOneAndUpdate(
       { slug: cat.slug },
-      { $set: { ...cat, isActive: true } },
-      { upsert: true, new: true }
+      { $setOnInsert: cat },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
     );
     catMap.set(cat.slug, doc._id);
   }
@@ -122,7 +137,7 @@ const sync = async () => {
     await Service.findOneAndUpdate(
       { slug: svc.slug },
       {
-        $set: {
+        $setOnInsert: {
           name: svc.name,
           slug: svc.slug,
           icon: svc.icon,
