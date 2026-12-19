@@ -10,5 +10,9 @@ router.get('/me', protect, restrictTo('provider'), ctrl.getMyProviderProfile);
 router.patch('/me', protect, restrictTo('provider'), ctrl.updateProvider);
 router.patch('/online', protect, restrictTo('provider'), ctrl.toggleOnline);
 router.patch('/location', protect, restrictTo('provider'), ctrl.updateLocation);
+router.get('/settings', protect, restrictTo('provider'), ctrl.getProviderSettings);
+router.patch('/settings', protect, restrictTo('provider'), ctrl.updateProviderSettings);
+router.get('/availability', protect, restrictTo('provider'), ctrl.getProviderAvailability);
+router.patch('/availability', protect, restrictTo('provider'), ctrl.updateProviderAvailability);
 
 export default router;
