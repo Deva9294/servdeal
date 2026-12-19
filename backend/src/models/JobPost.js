@@ -20,8 +20,8 @@ const jobPostSchema = new mongoose.Schema(
     budgetMax: { type: Number, min: 0, default: 0 },
     workerCount: { type: Number, min: 1, default: 1 },
     location: {
-      type: { type: String, enum: ['Point'], default: 'Point' },
-      coordinates: { type: [Number], default: [] }, // set from employer's current GPS
+      type: { type: String, enum: ['Point'] },
+      coordinates: { type: [Number], default: undefined }, // set from employer's current GPS
     },
     city: { type: String, trim: true, default: '' },
     status: {
