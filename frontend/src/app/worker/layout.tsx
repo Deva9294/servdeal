@@ -29,9 +29,12 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     if (!isInitializing && !isLoggedIn) router.replace('/login?redirect=/worker');
-  }, [isLoggedIn, isInitializing, router]);
+    else if (!isInitializing && isLoggedIn && user?.role !== 'worker') {
+      router.replace(user?.role === 'provider' ? '/provider' : ['admin', 'superadmin'].includes(user?.role || '') ? '/admin' : '/dashboard');
+    }
+  }, [isLoggedIn, isInitializing, router, user?.role]);
 
-  if (isInitializing || !isLoggedIn) return null;
+  if (isInitializing || !isLoggedIn || user?.role !== 'worker') return null;
 
   const displayName = user?.name || 'Worker';
 
