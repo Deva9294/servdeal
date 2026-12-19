@@ -1,5 +1,17 @@
 ﻿import mongoose from 'mongoose';
 
+const geoPointSchema = new mongoose.Schema(
+  {
+    type: { type: String, enum: ['Point'], required: true },
+    coordinates: {
+      type: [Number],
+      required: true,
+      validate: { validator: (value) => Array.isArray(value) && value.length === 2, message: 'GeoJSON Point requires [longitude, latitude].' },
+    },
+  },
+  { _id: false }
+);
+
 const workerSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
@@ -14,10 +26,7 @@ const workerSchema = new mongoose.Schema(
     },
     availableForWork: { type: Boolean, default: true },
     workingRadiusKm: { type: Number, default: 10, min: 1, max: 100 },
-    location: {
-      type: { type: String, enum: ['Point'], default: 'Point' },
-      coordinates: { type: [Number], default: [] }, // [longitude, latitude]; populated only from a real supplied location
-    },
+    location: { type: geoPointSchema, default: undefined },
     documents: {
       aadhaarNumber: String,
       panNumber: String,
