@@ -26,6 +26,12 @@ import aiRoutes from './aiRoutes.js';
 import matchingRoutes from './matchingRoutes.js';
 import teamRoutes from './teamRoutes.js';
 import workerCardRoutes from './workerCardRoutes.js';
+import refundRoutes from './refundRoutes.js';
+import warrantyRoutes from './warrantyRoutes.js';
+import cashbackRoutes from './cashbackRoutes.js';
+import rebookRoutes from './rebookRoutes.js';
+import leaderboardRoutes from './leaderboardRoutes.js';
+import invoiceRoutes from './invoiceRoutes.js';
 
 const router = Router();
 
@@ -61,6 +67,13 @@ router.use('/ai', aiRoutes);
 router.use('/matching', matchingRoutes);
 router.use('/teams', teamRoutes);
 router.use('/worker-cards', workerCardRoutes);
+
+router.use('/refunds', refundRoutes);
+router.use('/warranties', warrantyRoutes);
+router.use('/cashback', cashbackRoutes);
+router.use('/rebook', rebookRoutes);
+router.use('/leaderboard', leaderboardRoutes);
+router.use('/invoices', invoiceRoutes);
 
 router.get('/health', (req, res) => {
   res.json({ success: true, message: 'ServDeal API is running' });
