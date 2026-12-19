@@ -2,6 +2,7 @@ import Payment from '../models/Payment.js';
 import Booking from '../models/Booking.js';
 import Provider from '../models/Provider.js';
 import Notification from '../models/Notification.js';
+import { creditWallet } from './walletController.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import {
@@ -17,7 +18,37 @@ const pushPaymentTimeline = (booking, note) => {
 };
 
 export const createOrder = catchAsync(async (req, res) => {
-  const { bookingId } = req.body;
+  const { bookingId, purpose = 'booking' } = req.body;
+
+  // Wallet top-ups are standalone payments and do not require a booking.
+  if (purpose === 'wallet') {
+    const amount = Number(req.body.amount);
+    if (!Number.isFinite(amount) || amount < 1 || amount > 100000) {
+      throw new AppError('Enter a wallet top-up amount between ₹1 and ₹1,00,000.', 400);
+    }
+    if (!isPayuConfigured()) throw new AppError('PayU is not configured', 503);
+    const payment = await Payment.create({
+      user: req.user._id,
+      amount: Math.round(amount * 100) / 100,
+      gateway: 'payu',
+      gatewayOrderId: 'WAL-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10),
+      status: 'created',
+      invoiceNumber: 'WAL-INV-' + Date.now(),
+      metadata: { purpose: 'wallet' },
+    });
+    const payuPayload = buildPayuPayload({
+      amount: payment.amount,
+      txnid: payment.gatewayOrderId,
+      productinfo: 'ServDeal Wallet Top-up',
+      firstname: req.user.name || 'Customer',
+      email: req.user.email || '',
+      phone: req.user.phone || '',
+      purpose: 'wallet',
+      paymentId: String(payment._id),
+    });
+    return res.json({ success: true, gateway: 'payu', paymentId: payment._id, amount: payment.amount, payu: payuPayload });
+  }
+
   if (!bookingId) throw new AppError('bookingId is required', 400);
 
   const booking = await Booking.findById(bookingId);
@@ -121,6 +152,15 @@ export const verifyPayment = catchAsync(async (req, res) => {
     }
   }
 
+  if (payment.metadata?.purpose === 'wallet') {
+    const walletResult = await creditWallet({
+      userId: payment.user, paymentId: payment._id, amount: Number(payment.amount),
+      gateway: 'payu', gatewayOrderId: payment.gatewayOrderId, gatewayPaymentId: String(mihpayid || ''),
+      description: 'Wallet top-up via PayU', processedBy: 'payu_verify', ip: req.ip, userAgent: req.get('user-agent'),
+    });
+    return res.json({ success: true, data: { payment, wallet: walletResult } });
+  }
+
   const booking = await Booking.findById(payment.metadata?.bookingId);
   if (!booking) throw new AppError('Booking not found', 404);
   if (payment.metadata?.paymentStage === 'final') {
@@ -161,6 +201,10 @@ export const payuCallback = catchAsync(async (req, res) => {
 
   // PayU may retry callbacks. Do not duplicate booking notifications or timeline events.
   if (payment.status === 'paid') {
+    if (payment.metadata?.purpose === 'wallet') {
+      await creditWallet({ userId: payment.user, paymentId: payment._id, amount: Number(payment.amount), gateway: 'payu', gatewayOrderId: payment.gatewayOrderId, gatewayPaymentId: String(mihpayid || payment.gatewayPaymentId || ''), description: 'Wallet top-up via PayU', processedBy: 'payu_callback_retry', ip: req.ip, userAgent: req.get('user-agent') });
+      return res.redirect(clientUrl + '/dashboard/wallet?payment=success');
+    }
     const existingBooking = await Booking.findById(payment.metadata?.bookingId);
     return existingBooking
       ? res.redirect(`${clientUrl}/dashboard/bookings/${existingBooking._id}?payment=success`)
@@ -183,6 +227,10 @@ export const payuCallback = catchAsync(async (req, res) => {
   // Another concurrent callback may have completed this transaction first.
   if (!claimedPayment) {
     const latestPayment = await Payment.findById(payment._id);
+    if (latestPayment?.status === 'paid' && payment.metadata?.purpose === 'wallet') {
+      await creditWallet({ userId: payment.user, paymentId: payment._id, amount: Number(payment.amount), gateway: 'payu', gatewayOrderId: payment.gatewayOrderId, gatewayPaymentId: String(mihpayid || latestPayment.gatewayPaymentId || ''), description: 'Wallet top-up via PayU', processedBy: 'payu_callback_race', ip: req.ip, userAgent: req.get('user-agent') });
+      return res.redirect(clientUrl + '/dashboard/wallet?payment=success');
+    }
     const existingBooking = await Booking.findById(payment.metadata?.bookingId);
     return latestPayment?.status === 'paid' && existingBooking
       ? res.redirect(`${clientUrl}/dashboard/bookings/${existingBooking._id}?payment=success`)
@@ -190,6 +238,10 @@ export const payuCallback = catchAsync(async (req, res) => {
   }
 
   if (status === 'success') {
+    if (payment.metadata?.purpose === 'wallet') {
+      await creditWallet({ userId: payment.user, paymentId: payment._id, amount: Number(payment.amount), gateway: 'payu', gatewayOrderId: payment.gatewayOrderId, gatewayPaymentId: String(mihpayid || ''), description: 'Wallet top-up via PayU', processedBy: 'payu_callback', ip: req.ip, userAgent: req.get('user-agent') });
+      return res.redirect(clientUrl + '/dashboard/wallet?payment=success');
+    }
     const booking = await Booking.findByIdAndUpdate(
       payment.metadata?.bookingId,
       { paymentStatus: 'paid', payuTxnId: String(mihpayid) },
