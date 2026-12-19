@@ -104,6 +104,10 @@ export default function EmployerPage() {
       toast.error('Please enter the job location city.');
       return;
     }
+    if (!employerLocation) {
+      toast.error('Refresh and allow GPS location before posting a nearby job.');
+      return;
+    }
     if (Number(budgetMin) <= 0 || Number(budgetMax) <= 0 || Number(budgetMax) < Number(budgetMin)) {
       toast.error('Please enter a valid budget range.');
       return;
@@ -119,6 +123,7 @@ export default function EmployerPage() {
         budgetMin: Number(budgetMin),
         budgetMax: Number(budgetMax),
         city: city.trim(),
+        location: { type: 'Point', coordinates: [employerLocation.lng, employerLocation.lat] },
       });
       setMessage('Job posted successfully.');
       toast.success('Job posted successfully.');
