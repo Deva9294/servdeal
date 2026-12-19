@@ -155,7 +155,7 @@ export const verifyPayment = catchAsync(async (req, res) => {
 
   if (payment.status !== 'paid') {
     const claimed = await Payment.findOneAndUpdate(
-      { _id: payment._id, status: { $ne: 'paid' } },
+      { _id: payment._id, status: 'created' },
       { $set: { status: 'paid', gatewayPaymentId: String(mihpayid || '') } },
       { new: true }
     );
