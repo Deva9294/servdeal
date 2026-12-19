@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 
 interface BrandLoaderProps {
   fullScreen?: boolean;
@@ -52,35 +53,16 @@ export function BrandLoader({
             borderLeftColor: 'rgba(255,122,0,0.3)',
           }}
         />
-        {/* Logo in center */}
-        <div className="absolute inset-0 flex items-center justify-center">
-          <svg
-            viewBox="0 0 100 100"
-            style={{ width: s.logo, height: s.logo }}
-            className="drop-shadow-[0_0_8px_rgba(255,122,0,0.3)]"
-          >
-            {/* Navy top S curve */}
-            <path
-              d="M65 18 C 78 18, 85 28, 80 40 C 75 50, 55 50, 40 50 C 22 50, 15 58, 15 72"
-              fill="none"
-              stroke="#0b1f4d"
-              strokeWidth="12"
-              strokeLinecap="round"
-            />
-            {/* Wrench head */}
-            <path d="M72 8 L88 8 L84 22 L76 22 Z" fill="#0b1f4d" />
-            <circle cx="80" cy="14" r="7" fill="#0b1f4d" />
-            {/* Orange bottom S curve */}
-            <path
-              d="M15 72 C 15 86, 28 92, 42 92 C 52 92, 58 88, 62 84"
-              fill="none"
-              stroke="#ff7a00"
-              strokeWidth="12"
-              strokeLinecap="round"
-            />
-            {/* Bottom ring */}
-            <circle cx="68" cy="86" r="10" fill="none" stroke="#ff7a00" strokeWidth="4" />
-          </svg>
+        {/* Official ServDeal master logo */}
+        <div className="absolute inset-0 flex items-center justify-center px-3">
+          <Image
+            src="/images/logo.png"
+            alt="ServDeal"
+            width={894}
+            height={279}
+            priority
+            className="h-auto max-h-[62%] w-[72%] object-contain drop-shadow-[0_0_12px_rgba(255,122,0,0.22)]"
+          />
         </div>
       </div>
 
