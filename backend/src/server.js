@@ -5,6 +5,7 @@ import http from 'http';
 import { app } from './appInstance.js';
 import { Server } from 'socket.io';
 import { initSocket } from './socket/index.js';
+import { syncCatalogue } from './scripts/sync-services.js';
 
 const server = http.createServer(app);
 
@@ -24,6 +25,8 @@ const start = async () => {
   try {
     validateEnvironment();
     await connectDB();
+    const catalogue = await syncCatalogue({ connect: false });
+    console.log(`✅ Master catalogue synced: ${catalogue.serviceCount} services, ${catalogue.categoryCount} categories`);
     configureCloudinary();
     server.listen(PORT, () => {
       console.log(`✅ ServDeal API running on port ${PORT}`);
