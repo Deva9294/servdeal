@@ -53,7 +53,7 @@ export default function BookingsPage() {
       ) : (
         <div className="space-y-3">
           {bookings?.length === 0 && <p className="text-sm text-slate-500">No bookings found.</p>}
-          {(bookings || []).map((b: { _id: string; bookingId: string; service: { name: string }; status: string; scheduledAt: string; address?: { city?: string }; estimatedAmount?: number; finalAmount?: number }) => {
+          {(bookings || []).map((b: { _id: string; bookingId: string; service: { name: string }; status: string; paymentStatus?: string; scheduledAt: string; address?: { city?: string }; estimatedAmount?: number; finalAmount?: number }) => {
             const slug = SERVICES.find((s) => b.service?.name?.includes(s.name.split(' ')[0]))?.slug || 'electrician';
             return (
               <Card key={b._id} className="flex flex-wrap items-center gap-4 p-4">
@@ -71,7 +71,7 @@ export default function BookingsPage() {
                     <Link href="/dashboard/bookings/track"><Button size="sm" variant="secondary">Track</Button></Link>
                   )}
                   {b.status === 'completed' && <Link href={'/dashboard/bookings/' + b._id}><Button size="sm" variant="outline">Rate Service</Button></Link>}
-                  {(['pending', 'cancelled'].includes(b.status) && (b as any).paymentStatus !== 'paid') && (
+                  {(b.paymentStatus === 'failed' && ['pending', 'cancelled'].includes(b.status)) && (
                     <Button size="sm" variant="outline" disabled={deleteBooking.isPending} onClick={() => {
                       if (window.confirm('क्या आप इस Failed/Incomplete booking को अपनी Booking History से हटाना चाहते हैं? Payment और refund records सुरक्षित रहेंगे।')) {
                         deleteBooking.mutate(b._id, { onError: (error: any) => window.alert(error?.response?.data?.message || 'Booking हटाई नहीं जा सकी। कृपया payment status जाँचें।') });
