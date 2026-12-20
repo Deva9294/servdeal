@@ -19,6 +19,7 @@ const roles = [
   { key: 'provider', label: 'Provider', desc: 'Offer your services' },
   { key: 'worker', label: 'Worker', desc: 'Find local jobs' },
   { key: 'employer', label: 'Employer', desc: 'Hire workers' },
+  { key: 'employee', label: 'Employee', desc: 'Manage assigned work' },
 ];
 
 function LoginForm() {
@@ -39,7 +40,8 @@ function LoginForm() {
     try {
       const { data } = await api.post('/auth/google', { credential, role: activeRole, phone: googlePhone });
       dispatch(setCredentials({ user: data.user, token: data.token }));
-      document.cookie = `token=${data.token}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=None; Secure`;
+      const secureCookie = window.location.protocol === 'https:' ? '; SameSite=None; Secure' : '; SameSite=Lax';
+      document.cookie = `token=${data.token}; path=/; max-age=${7 * 24 * 60 * 60}${secureCookie}`;
       toast.success(`Welcome, ${data.user.name}!`);
       router.push(resolveRoleDestination(data.user.role));
     } catch (err: unknown) {
@@ -55,6 +57,7 @@ function LoginForm() {
     if (userRole === 'provider') return '/provider/dashboard';
     if (userRole === 'worker') return '/worker';
     if (userRole === 'employer') return '/employer';
+    if (userRole === 'employee') return '/employee';
     return redirect;
   };
 
@@ -72,6 +75,7 @@ function LoginForm() {
         provider: ['provider'],
         worker: ['worker'],
         employer: ['employer'],
+        employee: ['employee'],
       };
 
       const allowed = roleMappings[activeRole] || ['customer'];
