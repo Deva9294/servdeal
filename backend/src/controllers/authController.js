@@ -264,7 +264,7 @@ export const googleLogin = catchAsync(async (req, res) => {
   }
   const issuerOk = ['accounts.google.com', 'https://accounts.google.com'].includes(claims.iss);
   if (!issuerOk || claims.aud !== clientId || Number(claims.exp) * 1000 <= Date.now()
-      || claims.email_verified !== 'true' || !claims.sub || !claims.email) {
+      || !(claims.email_verified === true || claims.email_verified === 'true') || !claims.sub || !claims.email) {
     throw new AppError('Google account verification failed.', 401);
   }
 
