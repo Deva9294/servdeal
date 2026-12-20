@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   description: 'Discover active local services, compare available professionals and manage bookings with ServDeal.',
   keywords: ['home services', 'local professionals', 'service booking', 'ServDeal'],
   icons: {
-    icon: [{ url: '/images/logo-mono.png', type: 'image/png', sizes: '500x500' }],
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/images/logo-mono.png', type: 'image/png' }],
     apple: [{ url: '/images/logo-mono.png', type: 'image/png', sizes: '500x500' }],
   },
   verification: {
