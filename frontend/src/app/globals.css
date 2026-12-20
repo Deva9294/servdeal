@@ -158,3 +158,59 @@ body {
 @media (max-width: 640px) {
   :where(main) :where(.rounded-2xl, .rounded-3xl) { border-radius: 1rem; }
 }
+
+
+/* ── ServDeal responsive brand system (shared by all routes) ── */
+:root {
+  --sd-navy: #0b1f4d;
+  --sd-orange: #ff7a00;
+  --sd-canvas: #f5f7fb;
+  --sd-line: #e6ebf2;
+  --sd-card-radius: 18px;
+  --sd-card-shadow: 0 8px 30px rgba(11, 31, 77, .065);
+}
+html, body { width: 100%; max-width: 100%; }
+body { background-color: var(--sd-canvas); }
+#__next, body > div { min-height: 100%; }
+:where(main) { width: 100%; min-width: 0; }
+:where(main) :where(img, video, iframe) { max-width: 100%; }
+:where(main) :where(.grid) { min-width: 0; }
+:where(main) :where(.flex) { min-width: 0; }
+:where(main) :where(input, select, textarea) { min-width: 0; }
+:where(main) :where(button) { touch-action: manipulation; }
+:where(main) :where(table) { max-width: 100%; }
+:where(main) :where(pre) { max-width: 100%; overflow-x: auto; }
+:where(main) :where(.overflow-x-auto) { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+:where(main) :where(.overflow-x-auto::-webkit-scrollbar) { height: 6px; }
+:where(main) :where(.overflow-x-auto::-webkit-scrollbar-thumb) { background: #cbd5e1; border-radius: 999px; }
+
+/* Consistent surfaces without changing page functionality or data states. */
+:where(main) :where(.rounded-xl, .rounded-2xl, .rounded-3xl) { scroll-margin-top: 5.5rem; }
+:where(main) :where(.border, .border-b, .border-t, .border-l, .border-r) { border-color: var(--sd-line); }
+:where(main) :where(.shadow, .shadow-sm, .shadow-md) { --tw-shadow-color: rgba(11,31,77,.07); }
+:where(main) :where(h1) { letter-spacing: -.035em; line-height: 1.15; }
+:where(main) :where(h2) { letter-spacing: -.025em; }
+:where(main) :where(label) { line-height: 1.4; }
+:where(main) :where(button, a, input, select, textarea) { -webkit-tap-highlight-color: transparent; }
+
+/* Avoid cramped dashboards on tablet widths. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  :where(main) { padding-left: clamp(16px, 3vw, 28px); padding-right: clamp(16px, 3vw, 28px); }
+}
+@media (max-width: 640px) {
+  html { scroll-padding-top: 5rem; }
+  body { font-size: 14px; }
+  :where(main) { padding-left: 12px; padding-right: 12px; }
+  :where(main) :where(.grid) { gap: 12px; }
+  :where(main) :where(.rounded-2xl, .rounded-3xl) { border-radius: 15px; }
+  :where(main) :where(button, a) { min-height: 36px; }
+  :where(main) :where(input, select, textarea) { font-size: 16px; }
+  :where(main) :where(table) { display: block; overflow-x: auto; white-space: nowrap; }
+  .servdeal-loader-panel { max-width: calc(100vw - 32px); }
+}
+@media (max-width: 380px) {
+  :where(main) { padding-left: 10px; padding-right: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
