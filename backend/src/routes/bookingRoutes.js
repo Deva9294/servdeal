@@ -9,6 +9,7 @@ router.use(protect);
 
 router.post('/', ctrl.createBooking);
 router.get('/my', ctrl.getMyBookings);
+router.delete('/:id/my-history', ctrl.deleteMyFailedBooking);
 router.get('/provider', restrictTo('provider'), ctrl.getProviderBookings);
 router.get('/:id/tracking', ctrl.getBookingTracking);
 router.get('/:id', ctrl.getBooking);

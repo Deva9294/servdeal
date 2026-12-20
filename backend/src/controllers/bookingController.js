@@ -165,8 +165,56 @@ export const createBooking = catchAsync(async (req, res) => {
 });
 
 
+export const deleteMyFailedBooking = catchAsync(async (req, res) => {
+  // Only the owning customer can hide an unpaid/failed booking from their history.
+  // Never physically delete a booking or its Payment/WalletTransaction audit trail.
+  const booking = await Booking.findOne({ _id: req.params.id, customer: req.user._id });
+  if (!booking) throw new AppError('Booking not found', 404);
+  if (booking.deletedAt) return res.json({ success: true, message: 'Booking already removed from your history.' });
+
+  if (!['pending', 'cancelled'].includes(booking.status)) {
+    throw new AppError('Only failed or incomplete bookings can be removed. Active and completed bookings cannot be deleted.', 409);
+  }
+
+  const activeOrSuccessfulPayment = await Payment.exists({
+    booking: booking._id,
+    status: { $in: ['created', 'paid'] },
+  });
+  if (activeOrSuccessfulPayment || booking.paymentStatus === 'paid' || booking.advancePaymentStatus === 'paid') {
+    throw new AppError('Payment is pending or successful. Please wait for payment verification or use the cancellation/refund process.', 409);
+  }
+
+  if (Number(booking.walletPaidAmount || 0) > 0 && booking.paymentStatus !== 'failed') {
+    throw new AppError('Wallet amount must be refunded before this booking can be removed.', 409);
+  }
+
+  if (booking.paymentStatus !== 'failed') {
+    throw new AppError('Only a booking with a confirmed failed payment can be removed. Please wait for payment verification.', 409);
+  }
+
+  booking.deletedAt = new Date();
+  booking.deletedBy = req.user._id;
+  booking.deletionReason = 'Customer removed failed/incomplete booking from history';
+  booking.timeline.push({ status: 'hidden', note: 'Customer removed this failed booking from booking history; financial records retained.' });
+  await booking.save();
+
+  // Close the race where PayU confirms the payment between the initial payment
+  // check and this save. The callback also restores hidden bookings on success.
+  const lateSuccessfulPayment = await Payment.exists({ booking: booking._id, status: 'paid' });
+  if (lateSuccessfulPayment) {
+    booking.deletedAt = null;
+    booking.deletedBy = null;
+    booking.deletionReason = '';
+    booking.timeline.push({ status: 'paid', note: 'Booking restored because payment was confirmed during history removal.' });
+    await booking.save();
+    throw new AppError('Payment was confirmed while removing this booking. The booking has been restored to your history.', 409);
+  }
+
+  res.json({ success: true, message: 'Failed booking removed from your history.' });
+});
+
 export const getMyBookings = catchAsync(async (req, res) => {
-  const filter = { customer: req.user._id };
+  const filter = { customer: req.user._id, deletedAt: null };
   if (req.query.status && req.query.status !== 'all') {
     const statusGroups = { ongoing: ['on_the_way', 'arrived', 'in_progress'], completed: ['completed', 'paid'] };
     filter.status = statusGroups[req.query.status] ? { $in: statusGroups[req.query.status] } : req.query.status;

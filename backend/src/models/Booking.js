@@ -33,6 +33,11 @@ const bookingSchema = new mongoose.Schema(
       default: 'pending',
     },
 
+    // Customer-facing soft deletion; financial and audit records remain immutable.
+    deletedAt: { type: Date, default: null },
+    deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    deletionReason: { type: String, maxlength: 300 },
+
     // Customer description at booking time
     customerNotes: { type: String, maxlength: 2000 },
     voiceNoteUrl: { type: String },

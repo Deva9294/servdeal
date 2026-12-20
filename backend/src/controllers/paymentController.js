@@ -176,6 +176,13 @@ export const verifyPayment = catchAsync(async (req, res) => {
 
   const booking = await Booking.findById(payment.metadata?.bookingId);
   if (!booking) throw new AppError('Booking not found', 404);
+  // A delayed success callback can arrive after the customer hid a failed attempt.
+  // Restore the booking to history because money was actually received.
+  if (payment.metadata?.paymentStage !== 'final') {
+    booking.deletedAt = null;
+    booking.deletedBy = null;
+    booking.deletionReason = '';
+  }
   if (payment.metadata?.paymentStage === 'final') {
     booking.finalPaymentStatus = 'paid';
   } else {
@@ -274,6 +281,12 @@ export const payuCallback = catchAsync(async (req, res) => {
       { new: true }
     );
     if (booking) {
+      if (payment.metadata?.paymentStage !== 'final') {
+        // Restore a hidden failed booking if PayU later confirms the payment.
+        booking.deletedAt = null;
+        booking.deletedBy = null;
+        booking.deletionReason = '';
+      }
       if (payment.metadata?.paymentStage === 'final') {
         booking.finalPaymentStatus = 'paid';
       } else {
