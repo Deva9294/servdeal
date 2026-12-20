@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import mongoose from 'mongoose';
+import { pathToFileURL } from 'node:url';
 import { connectDB } from '../config/db.js';
 import Category from '../models/Category.js';
 import Service from '../models/Service.js';
@@ -129,9 +129,9 @@ const validateCatalogue = () => {
   console.log(`Validated ${services.length} unique services across ${categories.length} categories.`);
 };
 
-const sync = async () => {
+export const syncCatalogue = async ({ connect = true } = {}) => {
   validateCatalogue();
-  await connectDB();
+  if (connect) await connectDB();
 
   // Upsert categories
   const catMap = new Map();
@@ -173,11 +173,20 @@ const sync = async () => {
   if (syncedServiceCount !== 85 || syncedCategoryCount !== categories.length) {
     throw new Error(`Catalogue sync verification failed: ${syncedServiceCount}/85 services and ${syncedCategoryCount}/${categories.length} categories found.`);
   }
-  console.log(`Verified ${syncedServiceCount} catalogue services and ${syncedCategoryCount} categories in MongoDB.`);
-  process.exit(0);
+  return { serviceCount: syncedServiceCount, categoryCount: syncedCategoryCount };
 };
 
-sync().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+const isDirectExecution = process.argv[1]
+  && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isDirectExecution) {
+  syncCatalogue()
+    .then(({ serviceCount, categoryCount }) => {
+      console.log(`Verified ${serviceCount} catalogue services and ${categoryCount} categories in MongoDB.`);
+      process.exit(0);
+    })
+    .catch((error) => {
+      console.error(error);
+      process.exit(1);
+    });
+}
