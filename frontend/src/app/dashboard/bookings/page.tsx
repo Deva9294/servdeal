@@ -27,8 +27,8 @@ export default function BookingsPage() {
     try {
       await api.delete(`/bookings/${bookingId}/customer-history`);
       await queryClient.invalidateQueries({ queryKey: ['bookings'] });
-    } catch (error: any) {
-      window.alert(error?.response?.data?.message || 'Booking could not be removed. Please check its payment status.');
+    } catch (error: unknown) {
+      window.alert(error instanceof Error ? error.message : 'Booking could not be removed. Please check its payment status.');
     } finally {
       setDeletingId(null);
     }
