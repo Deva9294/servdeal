@@ -45,7 +45,7 @@ export const register = catchAsync(async (req, res) => {
   if (await User.findOne({ $or: [{ email }, { phone: normalizedPhone }] })) {
     throw new AppError('Email or phone already registered', 400);
   }
-  const allowedRoles = ['customer', 'provider', 'worker', 'employer'];
+  const allowedRoles = ['customer', 'provider', 'worker', 'employer', 'employee'];
   const selectedRole = allowedRoles.includes(role) ? role : 'customer';
 
   const referralCode = `SD${Date.now().toString(36).toUpperCase().slice(-6)}`;
@@ -291,7 +291,7 @@ export const googleLogin = catchAsync(async (req, res) => {
   if (await User.findOne({ phone: normalizedPhone })) {
     throw new AppError('This mobile number is already registered. Sign in to your existing account first.', 409);
   }
-  const allowedRoles = ['customer', 'provider', 'worker', 'employer'];
+  const allowedRoles = ['customer', 'provider', 'worker', 'employer', 'employee'];
   const selectedRole = allowedRoles.includes(role) ? role : 'customer';
   const userName = String(claims.name || claims.given_name || email.split('@')[0]).trim().slice(0, 80);
   user = await User.create({
