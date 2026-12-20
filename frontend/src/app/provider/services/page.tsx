@@ -33,6 +33,7 @@ interface ProviderProfile {
   serviceRadiusKm?: number;
   travelRatePerKm?: number;
   labourCharge?: number;
+  servicePricing?: { service: string; serviceFee: number; labourCharge: number }[];
   currentLocation?: { coordinates: [number, number] };
   city?: string;
 }
@@ -42,6 +43,7 @@ export default function ProviderServicesPage() {
   const [radius, setRadius] = useState('10');
   const [travelRate, setTravelRate] = useState('0');
   const [labourCharge, setLabourCharge] = useState('0');
+  const [servicePricing, setServicePricing] = useState<Record<string, { serviceFee: string; labourCharge: string }>>({});
   const [locLoading, setLocLoading] = useState(false);
   const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({});
   const [searchTerm, setSearchTerm] = useState('');
@@ -76,10 +78,11 @@ export default function ProviderServicesPage() {
     setRadius(String(Math.min(20, Math.max(1, Number(profile.serviceRadiusKm) || 20))));
     setTravelRate(String(profile.travelRatePerKm ?? 0));
     setLabourCharge(String(profile.labourCharge ?? 0));
+    setServicePricing(Object.fromEntries((profile.servicePricing || []).map((item) => [String(item.service), { serviceFee: String(item.serviceFee ?? 0), labourCharge: String(item.labourCharge ?? 0) }])));
   }, [profile]);
 
   const saveMutation = useMutation({
-    mutationFn: async (data: { services: string[]; serviceRadiusKm?: number; travelRatePerKm?: number; labourCharge?: number; location?: { lat: number; lng: number } }) => {
+    mutationFn: async (data: { services: string[]; serviceRadiusKm?: number; travelRatePerKm?: number; labourCharge?: number; servicePricing?: { serviceId: string; serviceFee: number; labourCharge: number }[]; location?: { lat: number; lng: number } }) => {
       const res = await api.patch('/providers/me', data);
       return res.data.data;
     },
@@ -125,6 +128,7 @@ export default function ProviderServicesPage() {
       serviceRadiusKm: serviceRadius,
       travelRatePerKm: travel,
       labourCharge: labour,
+      servicePricing: Array.from(selectedIds).map((serviceId) => ({ serviceId, serviceFee: Number(servicePricing[serviceId]?.serviceFee ?? (allServices.find((s) => s._id === serviceId)?.basePrice ?? 0)), labourCharge: Number(servicePricing[serviceId]?.labourCharge ?? labour) })),
     });
   };
 
@@ -143,6 +147,7 @@ export default function ProviderServicesPage() {
           serviceRadiusKm: Number(radius) || 10,
           travelRatePerKm: Number(travelRate),
           labourCharge: Number(labourCharge),
+          servicePricing: Array.from(selectedIds).map((serviceId) => ({ serviceId, serviceFee: Number(servicePricing[serviceId]?.serviceFee ?? (allServices.find((s) => s._id === serviceId)?.basePrice ?? 0)), labourCharge: Number(servicePricing[serviceId]?.labourCharge ?? labourCharge) })),
           location: { lat: pos.coords.latitude, lng: pos.coords.longitude },
         });
         setLocLoading(false);
@@ -213,7 +218,7 @@ export default function ProviderServicesPage() {
                           <ServiceIcon name={s.icon} className={s.color || 'bg-orange-100 text-brand-orange'} />
                           <div>
                             <span className="font-medium text-sm">{s.name}</span>
-                            <p className="text-xs text-slate-500">₹{s.basePrice} base</p>
+                            <p className="text-xs text-slate-500">Catalogue base ₹{s.basePrice}</p>
                           </div>
                         </div>
                         <label className="relative inline-flex cursor-pointer" onClick={(e) => e.stopPropagation()}>
@@ -226,6 +231,10 @@ export default function ProviderServicesPage() {
                           <div className={`h-6 w-11 rounded-full transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-5 ${active ? 'bg-green-500' : 'bg-slate-200'}`} />
                         </label>
                       </div>
+                      {active && <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-200 pt-3" onClick={(e) => e.stopPropagation()}>
+                        <label className="text-xs font-medium text-slate-600">Service fee (₹)<Input type="number" min={0} max={100000} step="1" value={servicePricing[s._id]?.serviceFee ?? String(s.basePrice)} onChange={(e) => setServicePricing((prev) => ({ ...prev, [s._id]: { serviceFee: e.target.value, labourCharge: prev[s._id]?.labourCharge ?? labourCharge } }))} /></label>
+                        <label className="text-xs font-medium text-slate-600">Labour charge (₹)<Input type="number" min={0} max={100000} step="1" value={servicePricing[s._id]?.labourCharge ?? labourCharge} onChange={(e) => setServicePricing((prev) => ({ ...prev, [s._id]: { serviceFee: prev[s._id]?.serviceFee ?? String(s.basePrice), labourCharge: e.target.value } }))} /></label>
+                      </div>}
                     </Card>
                   );
                 })}

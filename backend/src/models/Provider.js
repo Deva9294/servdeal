@@ -8,6 +8,8 @@ const kycDocSchema = new mongoose.Schema({
   uploadedAt: { type: Date, default: Date.now },
 });
 
+const servicePricingSchema = new mongoose.Schema({ service: { type: mongoose.Schema.Types.ObjectId, ref: 'Service', required: true }, serviceFee: { type: Number, min: 0, max: 100000, default: 0 }, labourCharge: { type: Number, min: 0, max: 100000, default: 0 } }, { _id: false });
+
 const providerSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
@@ -86,6 +88,7 @@ const providerSchema = new mongoose.Schema(
     // Provider-managed travel pricing, in INR per kilometre.
     travelRatePerKm: { type: Number, default: 0, min: 0, max: 1000 },
     labourCharge: { type: Number, default: 0, min: 0, max: 100000 },
+    servicePricing: { type: [servicePricingSchema], default: [] },
     shopPhoto: { type: String, default: '' },
     shopAddress: {
       line1: String,
