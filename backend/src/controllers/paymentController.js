@@ -181,6 +181,9 @@ export const verifyPayment = catchAsync(async (req, res) => {
   } else {
     booking.advancePaymentStatus = 'paid';
     booking.paymentStatus = 'paid';
+    // A late verified success must restore the booking to the customer's history.
+    booking.customerHiddenAt = null;
+    booking.customerHiddenReason = '';
   }
   booking.payuTxnId = String(mihpayid || '');
   pushPaymentTimeline(booking, payment.metadata?.paymentStage === 'final'
@@ -279,6 +282,9 @@ export const payuCallback = catchAsync(async (req, res) => {
       } else {
         booking.advancePaymentStatus = 'paid';
         booking.paymentStatus = 'paid';
+    // A late verified success must restore the booking to the customer's history.
+    booking.customerHiddenAt = null;
+    booking.customerHiddenReason = '';
       }
       if (booking.status === 'pending' && payment.metadata?.paymentStage !== 'final') {
         const provider = await Provider.findById(booking.provider);
