@@ -320,9 +320,14 @@ export default function CustomerDashboard() {
                           )}
                         </div>
                       )}
-                      <Link href={`/dashboard/book?provider=${p._id}&service=${nearbyService || p.categories?.[0] || 'electrician'}`}>
-                        <Button size="sm" className="mt-3 w-full text-xs bg-brand-orange hover:bg-brand-orange/90">Book Now</Button>
-                      </Link>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <Link href={`/dashboard/providers/${p._id}`}>
+                          <Button size="sm" variant="secondary" className="w-full text-xs">View Profile</Button>
+                        </Link>
+                        <Link href={`/dashboard/book?provider=${p._id}&service=${nearbyService || p.categories?.[0] || 'electrician'}`}>
+                          <Button size="sm" className="w-full text-xs bg-brand-orange hover:bg-brand-orange/90">Book Now</Button>
+                        </Link>
+                      </div>
                     </Card>
                   ))}
                 </div>
