@@ -76,7 +76,9 @@ function SignupForm() {
             ? 'Register as Worker'
             : role === 'employer'
               ? 'Register as Employer'
-              : 'Create Account'
+              : role === 'employee'
+                ? 'Register as Employee'
+                : 'Create Account'
       }
       subtitle={
         role === 'provider'
