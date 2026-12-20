@@ -38,8 +38,6 @@ function SignupForm() {
     try {
       const { data } = await api.post('/auth/google', { credential, role, phone: form.phone });
       dispatch(setCredentials({ user: data.user, token: data.token }));
-      const secureCookie = window.location.protocol === 'https:' ? '; SameSite=None; Secure' : '; SameSite=Lax';
-      document.cookie = `token=${data.token}; path=/; max-age=${7 * 24 * 60 * 60}${secureCookie}`;
       toast.success('Google account connected successfully!');
       router.push(resolveRoleDestination(data.user.role));
     } catch (err: unknown) {
