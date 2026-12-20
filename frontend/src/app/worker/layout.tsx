@@ -39,10 +39,11 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
   const displayName = user?.name || 'Worker';
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen flex-col bg-slate-50 lg:flex-row">
       <DashboardSidebar
         items={navItems}
         dark
+        mobileNav
         title="FIXING PROBLEMS, DELIVERING TRUST"
         profile={{
           name: displayName,
@@ -51,14 +52,14 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
           isOnline: true,
         }}
       />
-      <div className="flex flex-1 flex-col">
-        <header className="flex items-center justify-between border-b bg-white px-6 py-4">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:px-5 lg:px-7 lg:py-4">
           <div>
             <h1 className="text-xl font-bold text-brand-navy">Worker Panel</h1>
             <p className="text-sm text-slate-500">Welcome back, {displayName}</p>
           </div>
-          <div className="flex items-center gap-3">
-            <button className="relative rounded-lg p-2 hover:bg-slate-100">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <button aria-label="Notifications" className="relative rounded-xl p-2 hover:bg-slate-100">
               <BellIcon className="h-5 w-5" />
             </button>
             {user?.avatar ? (
@@ -73,7 +74,7 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
             </button>
           </div>
         </header>
-        <div className="flex-1 p-6">{children}</div>
+        <main className="min-w-0 flex-1 overflow-x-hidden p-3 pb-6 sm:p-5 lg:p-7">{children}</main>
       </div>
     </div>
   );
