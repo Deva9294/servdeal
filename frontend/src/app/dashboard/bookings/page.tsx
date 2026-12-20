@@ -74,7 +74,7 @@ export default function BookingsPage() {
                   {(b.paymentStatus === 'failed' && ['pending', 'cancelled'].includes(b.status)) && (
                     <Button size="sm" variant="outline" disabled={deleteBooking.isPending} onClick={() => {
                       if (window.confirm('क्या आप इस Failed/Incomplete booking को अपनी Booking History से हटाना चाहते हैं? Payment और refund records सुरक्षित रहेंगे।')) {
-                        deleteBooking.mutate(b._id, { onError: (error: any) => window.alert(error?.response?.data?.message || 'Booking हटाई नहीं जा सकी। कृपया payment status जाँचें।') });
+                        deleteBooking.mutate(b._id, { onError: (error: unknown) => { const apiError = error as { response?: { data?: { message?: string } } }; window.alert(apiError.response?.data?.message || 'Booking हटाई नहीं जा सकी। कृपया payment status जाँचें।'); } });
                       }
                     }}>Delete</Button>
                   )}
