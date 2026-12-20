@@ -55,7 +55,7 @@ function LoginForm() {
     if (userRole === 'provider') return '/provider/dashboard';
     if (userRole === 'worker') return '/worker';
     if (userRole === 'employer') return '/employer';
-    if (userRole === 'employee') return '/employee';
+    if (userRole === 'employee') return '/dashboard';
     return redirect;
   };
 
