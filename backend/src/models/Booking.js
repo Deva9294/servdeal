@@ -78,6 +78,11 @@ const bookingSchema = new mongoose.Schema(
     payuPaymentLink: { type: String },
     payuTxnId: { type: String },
 
+    // Customer may hide eligible failed/incomplete bookings from their own history.
+    // Keep the booking and payment records for callbacks, refunds, support, and audit.
+    customerHiddenAt: { type: Date, default: null },
+    customerHiddenReason: { type: String, default: '' },
+
     // Timeline & tracking
     timeline: [timelineSchema],
     providerLocation: {
