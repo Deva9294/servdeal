@@ -6,7 +6,7 @@ import { otpSendLimiter, otpVerifyLimiter } from '../middleware/otpLimiter.js';
 const router = Router();
 
 router.post('/register', auth.register);
-router.post('/login', auth.login);
+router.post('/login', auth.login);\nrouter.post('/google', auth.googleLogin);
 router.post('/otp/send', otpSendLimiter, auth.sendOtp);
 router.post('/otp/verify', otpVerifyLimiter, auth.verifyOtpLogin);
 router.post('/email-otp/send', otpSendLimiter, auth.sendEmailOtp);
