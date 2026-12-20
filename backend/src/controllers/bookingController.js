@@ -95,7 +95,11 @@ export const createBooking = catchAsync(async (req, res) => {
   const [wallet, customer, walletLedgerCount] = await Promise.all([
     Wallet.findOne({ user: req.user._id }).select('balance').lean(),
     User.findById(req.user._id).select('walletBalance').lean(),
-    WalletTransaction.countDocuments({ user: req.user._id }),
+    WalletTransaction.countDocuments({
+      user: req.user._id,
+      status: 'success',
+      type: { $in: ['credit', 'debit', 'refund'] },
+    }),
   ]);
   const walletBalance = Math.max(0, Number(wallet?.balance || 0));
   const legacyBalance = Math.max(0, Number(customer?.walletBalance || 0));
