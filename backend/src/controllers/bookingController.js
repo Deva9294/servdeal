@@ -188,8 +188,8 @@ export const deleteMyFailedBooking = catchAsync(async (req, res) => {
     throw new AppError('Wallet amount must be refunded before this booking can be removed.', 409);
   }
 
-  if (booking.paymentStatus !== 'failed' && booking.status !== 'cancelled') {
-    throw new AppError('This booking is not marked as failed yet. Refresh payment status and try again.', 409);
+  if (booking.paymentStatus !== 'failed') {
+    throw new AppError('Only a booking with a confirmed failed payment can be removed. Please wait for payment verification.', 409);
   }
 
   booking.deletedAt = new Date();
