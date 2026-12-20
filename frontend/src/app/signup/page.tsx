@@ -87,7 +87,9 @@ function SignupForm() {
             ? 'Find local work opportunities near you'
             : role === 'employer'
               ? 'Hire verified nearby workers quickly'
-              : 'Book trusted home services in minutes'
+              : role === 'employee'
+                ? 'Access your assigned work and account'
+                : 'Book trusted home services in minutes'
       }
       footer={
         <p className="text-slate-600">
