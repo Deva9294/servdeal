@@ -165,8 +165,44 @@ export const createBooking = catchAsync(async (req, res) => {
 });
 
 
+export const deleteMyFailedBooking = catchAsync(async (req, res) => {
+  // Only the owning customer can hide an unpaid/failed booking from their history.
+  // Never physically delete a booking or its Payment/WalletTransaction audit trail.
+  const booking = await Booking.findOne({ _id: req.params.id, customer: req.user._id });
+  if (!booking) throw new AppError('Booking not found', 404);
+  if (booking.deletedAt) return res.json({ success: true, message: 'Booking already removed from your history.' });
+
+  if (!['pending', 'cancelled'].includes(booking.status)) {
+    throw new AppError('Only failed or incomplete bookings can be removed. Active and completed bookings cannot be deleted.', 409);
+  }
+
+  const activeOrSuccessfulPayment = await Payment.exists({
+    booking: booking._id,
+    status: { $in: ['created', 'paid'] },
+  });
+  if (activeOrSuccessfulPayment || booking.paymentStatus === 'paid' || booking.advancePaymentStatus === 'paid') {
+    throw new AppError('Payment is pending or successful. Please wait for payment verification or use the cancellation/refund process.', 409);
+  }
+
+  if (Number(booking.walletPaidAmount || 0) > 0 && booking.paymentStatus !== 'failed') {
+    throw new AppError('Wallet amount must be refunded before this booking can be removed.', 409);
+  }
+
+  if (booking.paymentStatus !== 'failed' && booking.status !== 'cancelled') {
+    throw new AppError('This booking is not marked as failed yet. Refresh payment status and try again.', 409);
+  }
+
+  booking.deletedAt = new Date();
+  booking.deletedBy = req.user._id;
+  booking.deletionReason = 'Customer removed failed/incomplete booking from history';
+  booking.timeline.push({ status: 'hidden', note: 'Customer removed this failed booking from booking history; financial records retained.' });
+  await booking.save();
+
+  res.json({ success: true, message: 'Failed booking removed from your history.' });
+});
+
 export const getMyBookings = catchAsync(async (req, res) => {
-  const filter = { customer: req.user._id };
+  const filter = { customer: req.user._id, deletedAt: null };
   if (req.query.status && req.query.status !== 'all') {
     const statusGroups = { ongoing: ['on_the_way', 'arrived', 'in_progress'], completed: ['completed', 'paid'] };
     filter.status = statusGroups[req.query.status] ? { $in: statusGroups[req.query.status] } : req.query.status;
