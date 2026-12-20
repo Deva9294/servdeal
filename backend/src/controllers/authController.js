@@ -45,7 +45,7 @@ export const register = catchAsync(async (req, res) => {
   if (await User.findOne({ $or: [{ email }, { phone: normalizedPhone }] })) {
     throw new AppError('Email or phone already registered', 400);
   }
-  const allowedRoles = ['customer', 'provider', 'worker', 'employer'];
+  const allowedRoles = ['customer', 'provider', 'worker', 'employer', 'employee'];
   const selectedRole = allowedRoles.includes(role) ? role : 'customer';
 
   const referralCode = `SD${Date.now().toString(36).toUpperCase().slice(-6)}`;
@@ -241,6 +241,75 @@ export const resetPassword = catchAsync(async (req, res) => {
   user.password = password;
   await user.save();
   res.json({ success: true, message: 'Password updated' });
+});
+
+
+export const googleLogin = catchAsync(async (req, res) => {
+  const { credential, role, phone } = req.body;
+  if (!credential || typeof credential !== 'string' || credential.length > 10000) {
+    throw new AppError('Google credential is required', 400);
+  }
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) throw new AppError('Google sign-in is not configured yet. Please use email and password.', 503);
+
+  // Google tokeninfo validates the signed ID token. The audience, issuer,
+  // expiry and verified email are checked again before any account is changed.
+  let claims;
+  try {
+    const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+    if (!response.ok) throw new Error('Google rejected the credential');
+    claims = await response.json();
+  } catch {
+    throw new AppError('Google sign-in could not be verified. Please try again.', 401);
+  }
+  const issuerOk = ['accounts.google.com', 'https://accounts.google.com'].includes(claims.iss);
+  if (!issuerOk || claims.aud !== clientId || Number(claims.exp) * 1000 <= Date.now()
+      || !(claims.email_verified === true || claims.email_verified === 'true') || !claims.sub || !claims.email) {
+    throw new AppError('Google account verification failed.', 401);
+  }
+
+  const email = String(claims.email).trim().toLowerCase();
+  let user = await User.findOne({ $or: [{ googleId: String(claims.sub) }, { email }] });
+  if (user) {
+    if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
+    if (user.googleId && user.googleId !== String(claims.sub)) {
+      throw new AppError('This email is already linked to another Google account.', 409);
+    }
+    // A verified Google email proves control of the same email on an existing
+    // account. Preserve its existing role, wallet, provider profile and records.
+    if (!user.googleId) {
+      user.googleId = String(claims.sub);
+      user.isVerified = true;
+      if (!user.avatar && claims.picture) user.avatar = claims.picture;
+      await user.save();
+    }
+    return sendTokens(user, res);
+  }
+
+  const normalizedPhone = normalizeIndianPhone(phone);
+  if (!normalizedPhone) throw new AppError('Enter your 10-digit mobile number to create a new account.', 400);
+  if (await User.findOne({ phone: normalizedPhone })) {
+    throw new AppError('This mobile number is already registered. Sign in to your existing account first.', 409);
+  }
+  const allowedRoles = ['customer', 'provider', 'worker', 'employer', 'employee'];
+  const selectedRole = allowedRoles.includes(role) ? role : 'customer';
+  const userName = String(claims.name || claims.given_name || email.split('@')[0]).trim().slice(0, 80);
+  user = await User.create({
+    name: userName,
+    email,
+    phone: normalizedPhone,
+    googleId: String(claims.sub),
+    avatar: claims.picture || '',
+    isVerified: true,
+    role: selectedRole,
+    referralCode: `SD${Date.now().toString(36).toUpperCase().slice(-6)}`,
+  });
+  await Wallet.create({ user: user._id });
+  if (selectedRole === 'provider') {
+    await Provider.create({ user: user._id, verificationStatus: 'pending_verification', city: '' });
+    await ProviderProfile.create({ user: user._id, overallStatus: 'incomplete' });
+  }
+  return sendTokens(user, res);
 });
 
 export const getMe = catchAsync(async (req, res) => {

@@ -27,9 +27,9 @@ export function DashboardSidebar({
 
   return (
     <aside className={cn(
-      'shrink-0 border-r',
+      'sticky top-0 z-30 shrink-0 border-r shadow-[8px_0_28px_rgba(11,31,77,.035)]',
       mobileNav ? 'flex w-full flex-col border-b lg:min-h-screen lg:w-64 lg:border-b-0' : 'hidden w-64 flex-col lg:flex',
-      dark ? 'bg-brand-navy text-white border-white/10' : 'bg-white border-slate-200'
+      dark ? 'bg-brand-navy text-white border-white/10' : 'bg-white/95 border-slate-200 backdrop-blur-xl'
     )}>
       <div className="flex items-center justify-between gap-3 px-4 py-3 lg:block lg:p-5">
         <Logo monochrome={dark} />

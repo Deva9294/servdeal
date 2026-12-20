@@ -10,6 +10,7 @@ import { AuthCard } from '@/components/auth/AuthCard';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import api from '@/lib/api';
 import { setCredentials } from '@/store/authSlice';
 
@@ -18,6 +19,7 @@ const roles = [
   { key: 'provider', label: 'Provider', desc: 'Offer your services' },
   { key: 'worker', label: 'Worker', desc: 'Find local jobs' },
   { key: 'employer', label: 'Employer', desc: 'Hire workers' },
+  { key: 'employee', label: 'Employee', desc: 'Manage assigned work' },
 ];
 
 function LoginForm() {
@@ -31,12 +33,29 @@ function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googlePhone, setGooglePhone] = useState('');
+
+  const handleGoogleCredential = async (credential: string) => {
+    setLoading(true);
+    try {
+      const { data } = await api.post('/auth/google', { credential, role: activeRole, phone: googlePhone });
+      dispatch(setCredentials({ user: data.user, token: data.token }));
+      toast.success(`Welcome, ${data.user.name}!`);
+      router.push(resolveRoleDestination(data.user.role));
+    } catch (err: unknown) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(message || 'Google sign-in failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const resolveRoleDestination = (userRole: string) => {
     if (userRole === 'admin' || userRole === 'superadmin') return '/admin';
     if (userRole === 'provider') return '/provider/dashboard';
     if (userRole === 'worker') return '/worker';
     if (userRole === 'employer') return '/employer';
+    if (userRole === 'employee') return '/dashboard';
     return redirect;
   };
 
@@ -54,6 +73,7 @@ function LoginForm() {
         provider: ['provider'],
         worker: ['worker'],
         employer: ['employer'],
+        employee: ['employee'],
       };
 
       const allowed = roleMappings[activeRole] || ['customer'];
@@ -146,6 +166,11 @@ function LoginForm() {
         ))}
       </div>
 
+      <div className="mb-5 space-y-3">
+        <GoogleSignInButton onCredential={handleGoogleCredential} onError={(message) => { if (!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID) console.info(message); }} />
+        <div className="flex items-center gap-3 text-xs font-medium uppercase tracking-wider text-slate-400"><span className="h-px flex-1 bg-slate-200" />or continue with email<span className="h-px flex-1 bg-slate-200" /></div>
+        <Input type="tel" value={googlePhone} onChange={(e) => setGooglePhone(e.target.value)} placeholder="Mobile number (new Google accounts only)" />
+      </div>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="mb-1 block text-sm font-medium text-slate-700">Email</label>

@@ -20,11 +20,12 @@ const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true },
+    googleId: { type: String, unique: true, sparse: true },
     phone: { type: String, required: true, unique: true },
     password: { type: String, select: false },
     role: {
       type: String,
-      enum: ['customer', 'provider', 'worker', 'employer', 'admin', 'superadmin'],
+      enum: ['customer', 'provider', 'worker', 'employer', 'employee', 'admin', 'superadmin'],
       default: 'customer',
     },
     avatar: String,

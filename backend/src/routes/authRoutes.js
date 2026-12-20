@@ -7,6 +7,7 @@ const router = Router();
 
 router.post('/register', auth.register);
 router.post('/login', auth.login);
+router.post('/google', otpVerifyLimiter, auth.googleLogin);
 router.post('/otp/send', otpSendLimiter, auth.sendOtp);
 router.post('/otp/verify', otpVerifyLimiter, auth.verifyOtpLogin);
 router.post('/email-otp/send', otpSendLimiter, auth.sendEmailOtp);
