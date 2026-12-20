@@ -121,7 +121,11 @@ export const debitWalletForBooking = async ({ userId, bookingId, amount }) => {
         // Older ServDeal builds sometimes updated User.walletBalance without
         // creating wallet-ledger rows. Reconcile only an empty ledger so that
         // existing customers do not lose their previously credited balance.
-        const ledgerCount = await WalletTransaction.countDocuments({ user: userId }).session(session);
+        const ledgerCount = await WalletTransaction.countDocuments({
+          user: userId,
+          status: 'success',
+          type: { $in: ['credit', 'debit', 'refund'] },
+        }).session(session);
         if (ledgerCount === 0 && Number(user.walletBalance || 0) > Number(wallet.balance || 0)) {
           wallet.balance = Math.max(0, Number(user.walletBalance || 0));
           await wallet.save({ session });
