@@ -26,7 +26,7 @@ function SignupForm() {
     if (userRole === 'provider') return '/provider';
     if (userRole === 'worker') return '/worker';
     if (userRole === 'employer') return '/employer';
-    if (userRole === 'employee') return '/employee';
+    if (userRole === 'employee') return '/dashboard';
     return '/dashboard';
   };
 
