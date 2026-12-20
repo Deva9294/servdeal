@@ -282,7 +282,7 @@ export default function CustomerDashboard() {
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {(nearbyProviders || []).map((p: NearbyProvider) => (
-                    <Card key={p._id} className="p-4 hover:shadow-lg transition">
+                    <Card key={p._id} className="p-4 hover:shadow-lg transition cursor-pointer">
                       <div className="flex items-center gap-3">
                         {p.user?.avatar ? (
                           <img src={p.user.avatar} alt={p.user?.name || 'Provider'} className="h-12 w-12 rounded-full object-cover" />
