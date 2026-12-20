@@ -282,7 +282,7 @@ export default function CustomerDashboard() {
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {(nearbyProviders || []).map((p: NearbyProvider) => (
-                    <Card key={p._id} className="p-4 hover:shadow-lg transition">
+                    <Card key={p._id} className="p-4 hover:shadow-lg transition cursor-pointer">
                       <div className="flex items-center gap-3">
                         {p.user?.avatar ? (
                           <img src={p.user.avatar} alt={p.user?.name || 'Provider'} className="h-12 w-12 rounded-full object-cover" />
@@ -320,9 +320,14 @@ export default function CustomerDashboard() {
                           )}
                         </div>
                       )}
-                      <Link href={`/dashboard/book?provider=${p._id}&service=${nearbyService || p.categories?.[0] || 'electrician'}`}>
-                        <Button size="sm" className="mt-3 w-full text-xs bg-brand-orange hover:bg-brand-orange/90">Book Now</Button>
-                      </Link>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <Link href={`/dashboard/providers/${p._id}`}>
+                          <Button size="sm" variant="secondary" className="w-full text-xs">View Profile</Button>
+                        </Link>
+                        <Link href={`/dashboard/book?provider=${p._id}&service=${nearbyService || p.categories?.[0] || 'electrician'}`}>
+                          <Button size="sm" className="w-full text-xs bg-brand-orange hover:bg-brand-orange/90">Book Now</Button>
+                        </Link>
+                      </div>
                     </Card>
                   ))}
                 </div>

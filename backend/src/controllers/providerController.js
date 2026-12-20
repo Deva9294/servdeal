@@ -437,3 +437,54 @@ export const updateProviderAvailability = catchAsync(async (req, res) => {
   await provider.save();
   res.json({ success: true, data: req.body.slots });
 });
+
+export const getPublicProviderProfile = catchAsync(async (req, res) => {
+  const provider = await Provider.findOne({
+    _id: req.params.id,
+    verificationStatus: 'verified',
+  })
+    .populate('user', 'name email phone avatar')
+    .populate('services', 'name slug icon color basePrice')
+    .select('fullName shopName shopAddress user services categories experienceYears rating reviewCount completedJobs totalJobRequests acceptedJobs bio skills profilePicture shopPhoto verificationStatus availability servicePricing travelRatePerKm labourCharge createdAt')
+    .lean();
+
+  if (!provider) throw new AppError('Verified provider profile not found.', 404);
+
+  const jobsCompleted = Number(provider.completedJobs || 0);
+  const jobsRequested = Number(provider.totalJobRequests || 0);
+  const jobsAccepted = Number(provider.acceptedJobs || 0);
+  const safePricing = (provider.servicePricing || []).map((item) => ({
+    service: item.service,
+    serviceFee: Number(item.serviceFee || 0),
+    labourCharge: Number(item.labourCharge || 0),
+  }));
+
+  res.json({
+    success: true,
+    data: {
+      _id: provider._id,
+      name: provider.fullName || provider.user?.name || 'Service Provider',
+      email: provider.user?.email || '',
+      phone: provider.phone || provider.user?.phone || '',
+      avatar: provider.profilePicture || provider.user?.avatar || '',
+      shopName: provider.shopName || '',
+      shopPhoto: provider.shopPhoto || '',
+      shopAddress: provider.shopAddress || {},
+      experienceYears: Number(provider.experienceYears || 0),
+      rating: Number(provider.rating || 0),
+      reviewCount: Number(provider.reviewCount || 0),
+      completedJobs: jobsCompleted,
+      totalJobRequests: jobsRequested,
+      acceptedJobs: jobsAccepted,
+      bio: provider.bio || '',
+      skills: provider.skills || [],
+      categories: provider.categories || [],
+      services: provider.services || [],
+      servicePricing: safePricing,
+      travelRatePerKm: Number(provider.travelRatePerKm || 0),
+      labourCharge: Number(provider.labourCharge || 0),
+      verified: true,
+      memberSince: provider.createdAt || null,
+    },
+  });
+});
