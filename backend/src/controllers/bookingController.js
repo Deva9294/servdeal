@@ -83,8 +83,10 @@ export const createBooking = catchAsync(async (req, res) => {
   const [providerLng, providerLat] = provider.currentLocation.coordinates;
 
   const travelCharge = Math.round(km * Number(provider.travelRatePerKm || 0) * 100) / 100;
-  const labourCharge = Number(provider.labourCharge || 0);
-  const partsEstimate = Math.max(0, Number(service.basePrice || 0));
+  const servicePrice = (provider.servicePricing || []).find((item) => String(item.service) === String(service._id));
+  const serviceFee = servicePrice ? Number(servicePrice.serviceFee || 0) : Math.max(0, Number(service.basePrice || 0));
+  const labourCharge = servicePrice ? Number(servicePrice.labourCharge || 0) : Number(provider.labourCharge || 0);
+  const partsEstimate = serviceFee;
   const advanceAmount = Math.round((travelCharge + labourCharge + (paymentMethod === 'payu' ? partsEstimate : 0)) * 100) / 100;
   if (advanceAmount < 1) throw new AppError('Provider pricing is incomplete. Ask the provider to set travel and labour charges.', 400);
 
@@ -123,7 +125,7 @@ export const createBooking = catchAsync(async (req, res) => {
     travelCharge, labourCharge, estimatedPartsAmount: partsEstimate, advanceAmount,
     walletPaidAmount, onlinePaidAmount,
     pricingBreakdown: {
-      travel: travelCharge, labour: labourCharge, estimatedParts: partsEstimate,
+      serviceFee, travel: travelCharge, labour: labourCharge, estimatedParts: partsEstimate,
       partsPaymentMode: paymentMethod === 'cod' ? 'cash_after_work' : 'online',
       walletPaid: walletPaidAmount, onlineDue: onlinePaidAmount,
     },
