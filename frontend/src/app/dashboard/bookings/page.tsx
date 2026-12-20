@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -18,6 +18,11 @@ const tabs = ['all', 'upcoming', 'ongoing', 'completed', 'cancelled'] as const;
 
 export default function BookingsPage() {
   const [tab, setTab] = useState<string>('all');
+  const queryClient = useQueryClient();
+  const deleteBooking = useMutation({
+    mutationFn: async (bookingId: string) => api.delete(`/bookings/${bookingId}/my-history`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bookings'] }),
+  });
 
   const { data: bookings, isLoading } = useQuery({
     queryKey: ['bookings', tab],
@@ -66,6 +71,13 @@ export default function BookingsPage() {
                     <Link href="/dashboard/bookings/track"><Button size="sm" variant="secondary">Track</Button></Link>
                   )}
                   {b.status === 'completed' && <Link href={'/dashboard/bookings/' + b._id}><Button size="sm" variant="outline">Rate Service</Button></Link>}
+                  {(['pending', 'cancelled'].includes(b.status) && (b as any).paymentStatus !== 'paid') && (
+                    <Button size="sm" variant="outline" disabled={deleteBooking.isPending} onClick={() => {
+                      if (window.confirm('क्या आप इस Failed/Incomplete booking को अपनी Booking History से हटाना चाहते हैं? Payment और refund records सुरक्षित रहेंगे।')) {
+                        deleteBooking.mutate(b._id, { onError: (error: any) => window.alert(error?.response?.data?.message || 'Booking हटाई नहीं जा सकी। कृपया payment status जाँचें।') });
+                      }
+                    }}>Delete</Button>
+                  )}
                   <Link href={`/dashboard/bookings/${b._id}`}><ChevronRight className="h-5 w-5 text-slate-400" /></Link>
                 </div>
               </Card>
