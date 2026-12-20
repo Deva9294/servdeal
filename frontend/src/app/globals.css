@@ -97,3 +97,64 @@ table { width: 100%; }
 @media (max-width: 640px) {
   .servdeal-loader-panel { width: min(100%, 290px); padding: 24px 18px; }
 }
+
+
+/* ServDeal premium system-wide surface and form styling */
+:root {
+  --sd-radius-card: 1.125rem;
+  --sd-shadow-card: 0 10px 34px rgba(11, 31, 77, .075);
+  --sd-shadow-float: 0 18px 48px rgba(11, 31, 77, .14);
+}
+body {
+  background-image: radial-gradient(ellipse at 8% 0%, rgba(255, 122, 0, .045), transparent 34%),
+                    radial-gradient(ellipse at 96% 8%, rgba(37, 99, 235, .035), transparent 30%);
+}
+.dark body {
+  background-image: radial-gradient(ellipse at 8% 0%, rgba(255, 122, 0, .055), transparent 34%);
+}
+:where(main) :where(.rounded-xl, .rounded-2xl, .rounded-3xl) {
+  scroll-margin-top: 6rem;
+}
+:where(main) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  border-color: var(--border);
+  border-radius: .75rem;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+:where(main) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):focus {
+  border-color: var(--brand-orange);
+  box-shadow: 0 0 0 4px rgba(255, 122, 0, .11);
+  outline: none;
+}
+:where(main) :where(button, a) {
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+  transition-duration: .18s;
+  transition-timing-function: ease;
+}
+:where(main) :where(.bg-white.rounded-xl, .bg-white.rounded-2xl, .bg-white.rounded-3xl) {
+  border-color: var(--border);
+  box-shadow: var(--sd-shadow-card);
+}
+:where(main) :where(table) {
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+}
+:where(main) :where(th) {
+  color: #475569;
+  background: #f8fafc;
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .025em;
+}
+:where(main) :where(td, th) {
+  border-bottom: 1px solid var(--border);
+}
+:where(main) :where(a:hover) {
+  text-decoration-thickness: 1px;
+}
+::view-transition-old(root), ::view-transition-new(root) {
+  animation-duration: .18s;
+}
+@media (max-width: 640px) {
+  :where(main) :where(.rounded-2xl, .rounded-3xl) { border-radius: 1rem; }
+}
