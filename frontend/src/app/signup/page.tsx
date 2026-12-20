@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import api from '@/lib/api';
 import { setCredentials } from '@/store/authSlice';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 
 function SignupForm() {
   const router = useRouter();
@@ -30,6 +31,22 @@ function SignupForm() {
 
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' });
   const [loading, setLoading] = useState(false);
+
+  const handleGoogleCredential = async (credential: string) => {
+    setLoading(true);
+    try {
+      const { data } = await api.post('/auth/google', { credential, role, phone: form.phone });
+      dispatch(setCredentials({ user: data.user, token: data.token }));
+      document.cookie = `token=${data.token}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=None; Secure`;
+      toast.success('Google account connected successfully!');
+      router.push(resolveRoleDestination(data.user.role));
+    } catch (err: unknown) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(message || 'Google sign-up failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,6 +96,10 @@ function SignupForm() {
         </p>
       }
     >
+      <div className="mb-5 space-y-3">
+        <GoogleSignInButton onCredential={handleGoogleCredential} />
+        <div className="flex items-center gap-3 text-xs font-medium uppercase tracking-wider text-slate-400"><span className="h-px flex-1 bg-slate-200" />or register with email<span className="h-px flex-1 bg-slate-200" /></div>
+      </div>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="mb-1 block text-sm font-medium text-slate-700">Full Name</label>
