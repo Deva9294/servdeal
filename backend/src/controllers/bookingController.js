@@ -10,6 +10,8 @@ import { buildPayuPayload, isPayuConfigured } from '../services/paymentService.j
 import { cloudinary } from '../config/cloudinary.js';
 import { getEligibleProvider, resolveActiveService } from '../services/providerMatchingService.js';
 import Wallet from '../models/Wallet.js';
+import User from '../models/User.js';
+import WalletTransaction from '../models/WalletTransaction.js';
 import { debitWalletForBooking, refundWalletForBooking } from './walletController.js';
 
 const distanceKm = (a, b) => {
@@ -90,8 +92,19 @@ export const createBooking = catchAsync(async (req, res) => {
 
   // Apply the customer's wallet first, then collect only the remaining advance online.
   // For COD bookings, the advance is travel + labour; parts remain payable after work.
-  const wallet = await Wallet.findOne({ user: req.user._id }).select('balance').lean();
-  const availableWallet = Math.max(0, Number(wallet?.balance || 0));
+  const [wallet, customer, walletLedgerCount] = await Promise.all([
+    Wallet.findOne({ user: req.user._id }).select('balance').lean(),
+    User.findById(req.user._id).select('walletBalance').lean(),
+    WalletTransaction.countDocuments({ user: req.user._id }),
+  ]);
+  const walletBalance = Math.max(0, Number(wallet?.balance || 0));
+  const legacyBalance = Math.max(0, Number(customer?.walletBalance || 0));
+  // Legacy builds sometimes stored wallet credits only on User.walletBalance.
+  // Use that balance for the split calculation only when no wallet ledger exists;
+  // the debit helper reconciles the Wallet document before applying the debit.
+  const availableWallet = walletLedgerCount === 0
+    ? Math.max(walletBalance, legacyBalance)
+    : walletBalance;
   const walletPaidAmount = Math.round(Math.min(availableWallet, advanceAmount) * 100) / 100;
   const onlinePaidAmount = Math.round(Math.max(0, advanceAmount - walletPaidAmount) * 100) / 100;
   if (onlinePaidAmount > 0 && !isPayuConfigured()) {
