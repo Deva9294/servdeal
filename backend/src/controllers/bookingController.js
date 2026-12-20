@@ -198,6 +198,18 @@ export const deleteMyFailedBooking = catchAsync(async (req, res) => {
   booking.timeline.push({ status: 'hidden', note: 'Customer removed this failed booking from booking history; financial records retained.' });
   await booking.save();
 
+  // Close the race where PayU confirms the payment between the initial payment
+  // check and this save. The callback also restores hidden bookings on success.
+  const lateSuccessfulPayment = await Payment.exists({ booking: booking._id, status: 'paid' });
+  if (lateSuccessfulPayment) {
+    booking.deletedAt = null;
+    booking.deletedBy = null;
+    booking.deletionReason = '';
+    booking.timeline.push({ status: 'paid', note: 'Booking restored because payment was confirmed during history removal.' });
+    await booking.save();
+    throw new AppError('Payment was confirmed while removing this booking. The booking has been restored to your history.', 409);
+  }
+
   res.json({ success: true, message: 'Failed booking removed from your history.' });
 });
 
