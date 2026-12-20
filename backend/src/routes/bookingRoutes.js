@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as ctrl from '../controllers/bookingController.js';
+import { hideIncompleteBooking } from '../controllers/bookingHistoryController.js';
 import { protect, restrictTo } from '../middleware/auth.js';
 import { workPhotoUpload } from '../middleware/workPhotoUpload.js';
 
@@ -9,6 +10,7 @@ router.use(protect);
 
 router.post('/', ctrl.createBooking);
 router.get('/my', ctrl.getMyBookings);
+router.delete('/:id/customer-history', hideIncompleteBooking);
 router.get('/provider', restrictTo('provider'), ctrl.getProviderBookings);
 router.get('/:id/tracking', ctrl.getBookingTracking);
 router.get('/:id', ctrl.getBooking);
