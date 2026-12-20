@@ -9,27 +9,29 @@ import { cn } from '@/lib/utils';
 export function Logo({ className, showTagline = false, monochrome = false }: { className?: string; showTagline?: boolean; monochrome?: boolean }) {
   const [imgError, setImgError] = useState(false);
   return (
-    <Link href="/" className={cn('flex items-center gap-2', className)}>
+    <Link
+      href="/"
+      aria-label={`${BRAND.name} home`}
+      className={cn('inline-flex min-w-0 max-w-full items-center gap-2.5 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-orange', className)}
+    >
       {imgError ? (
-        <span className={cn(
-          'flex items-center gap-1 text-lg font-bold',
-          monochrome ? 'text-white' : 'text-brand-navy'
-        )}>
-          <span className="text-brand-orange">S</span>ervDeal
+        <span className={cn('inline-flex items-center whitespace-nowrap text-lg font-extrabold tracking-tight sm:text-xl', monochrome ? 'text-white' : 'text-brand-navy')}>
+          <span className="mr-0.5 text-brand-orange">S</span>ervDeal
         </span>
       ) : (
         <Image
           src={monochrome ? '/images/logo-mono.png' : '/images/logo.png'}
           alt={BRAND.name}
-          width={120}
-          height={40}
-          className={cn('h-9 w-auto object-contain', monochrome && 'brightness-0 invert')}
+          width={180}
+          height={56}
+          sizes="(max-width: 640px) 132px, 180px"
+          className={cn('block h-8 w-auto max-w-[148px] object-contain sm:h-9 sm:max-w-[180px]', monochrome && 'brightness-0 invert')}
           onError={() => setImgError(true)}
           priority
         />
       )}
       {showTagline && (
-        <span className="hidden text-[10px] font-medium uppercase tracking-wider text-brand-navy/70 lg:block">
+        <span className={cn('hidden max-w-44 border-l pl-3 text-[9px] font-semibold uppercase leading-4 tracking-[.13em] xl:block', monochrome ? 'border-white/20 text-white/65' : 'border-slate-200 text-brand-navy/65')}>
           {BRAND.tagline}
         </span>
       )}
