@@ -4,7 +4,7 @@ import { protect, restrictTo } from '../middleware/auth.js';
 
 const router = Router();
 
-router.get('/nearby', ctrl.getNearbyProviders);
+router.get('/nearby', ctrl.getNearbyProviders);\nrouter.get('/:id/public', ctrl.getPublicProviderProfile);
 router.post('/register', protect, ctrl.registerProvider);
 router.get('/me', protect, restrictTo('provider'), ctrl.getMyProviderProfile);
 router.patch('/me', protect, restrictTo('provider'), ctrl.updateProvider);
