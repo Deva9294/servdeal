@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import mongoose from 'mongoose';
+import { pathToFileURL } from 'node:url';
 import { connectDB } from '../config/db.js';
 import Category from '../models/Category.js';
 import Service from '../models/Service.js';
@@ -125,20 +125,20 @@ const validateCatalogue = () => {
     serviceSlugs.add(service.slug);
     if (!Array.isArray(service.cats) || service.cats.length === 0 || service.cats.some((slug) => !categorySlugs.has(slug))) throw new Error(`Service "${service.name}" references an unknown or missing category.`);
   }
-  if (services.length < 71) throw new Error(`Master catalogue must contain at least 71 services; found ${services.length}.`);
+  if (services.length !== 85) throw new Error(`Master catalogue must contain exactly 85 services; found ${services.length}.`);
   console.log(`Validated ${services.length} unique services across ${categories.length} categories.`);
 };
 
-const sync = async () => {
+export const syncCatalogue = async ({ connect = true } = {}) => {
   validateCatalogue();
-  await connectDB();
+  if (connect) await connectDB();
 
   // Upsert categories
   const catMap = new Map();
   for (const cat of categories) {
     let doc = await Category.findOneAndUpdate(
       { slug: cat.slug },
-      { $setOnInsert: cat, $set: { isActive: true } },
+      { $setOnInsert: cat },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
     catMap.set(cat.slug, doc._id);
@@ -153,7 +153,6 @@ const sync = async () => {
     await Service.findOneAndUpdate(
       { slug: svc.slug },
       {
-        $set: { isActive: true },
         $setOnInsert: {
           name: svc.name,
           slug: svc.slug,
@@ -169,11 +168,25 @@ const sync = async () => {
     );
   }
 
-  console.log('Services & categories synced successfully.');
-  process.exit(0);
+  const syncedServiceCount = await Service.countDocuments({ slug: { $in: services.map((service) => service.slug) } });
+  const syncedCategoryCount = await Category.countDocuments({ slug: { $in: categories.map((category) => category.slug) } });
+  if (syncedServiceCount !== 85 || syncedCategoryCount !== categories.length) {
+    throw new Error(`Catalogue sync verification failed: ${syncedServiceCount}/85 services and ${syncedCategoryCount}/${categories.length} categories found.`);
+  }
+  return { serviceCount: syncedServiceCount, categoryCount: syncedCategoryCount };
 };
 
-sync().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+const isDirectExecution = process.argv[1]
+  && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isDirectExecution) {
+  syncCatalogue()
+    .then(({ serviceCount, categoryCount }) => {
+      console.log(`Verified ${serviceCount} catalogue services and ${categoryCount} categories in MongoDB.`);
+      process.exit(0);
+    })
+    .catch((error) => {
+      console.error(error);
+      process.exit(1);
+    });
+}
