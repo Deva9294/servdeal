@@ -8,7 +8,7 @@ import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import { buildPayuPayload, isPayuConfigured } from '../services/paymentService.js';
 import { cloudinary } from '../config/cloudinary.js';
-import { getEligibleProvider, resolveActiveService } from '../services/providerMatchingService.js';
+import { buildProviderPriceQuote, getEligibleProvider, resolveActiveService } from '../services/providerMatchingService.js';
 import Wallet from '../models/Wallet.js';
 import User from '../models/User.js';
 import WalletTransaction from '../models/WalletTransaction.js';
@@ -82,10 +82,8 @@ export const createBooking = catchAsync(async (req, res) => {
   });
   const [providerLng, providerLat] = provider.currentLocation.coordinates;
 
-  const travelCharge = Math.round(km * Number(provider.travelRatePerKm || 0) * 100) / 100;
-  const servicePrice = (provider.servicePricing || []).find((item) => String(item.service) === String(service._id));
-  const serviceFee = servicePrice ? Number(servicePrice.serviceFee || 0) : Math.max(0, Number(service.basePrice || 0));
-  const labourCharge = servicePrice ? Number(servicePrice.labourCharge || 0) : Number(provider.labourCharge || 0);
+  const { pricingQuote } = buildProviderPriceQuote(provider, service, km);
+  const { travelCharge, serviceFee, labourCharge } = pricingQuote;
   const partsEstimate = serviceFee;
   const advanceAmount = Math.round((travelCharge + labourCharge + (paymentMethod === 'payu' ? partsEstimate : 0)) * 100) / 100;
   if (advanceAmount < 1) throw new AppError('Provider pricing is incomplete. Ask the provider to set travel and labour charges.', 400);

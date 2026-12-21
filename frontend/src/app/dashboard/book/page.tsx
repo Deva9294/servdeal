@@ -30,6 +30,14 @@ type NearbyProvider = {
   experienceYears?: number;
   profilePicture?: string;
   currentLocation?: { coordinates?: [number, number] };
+  pricingQuote?: {
+    serviceFee: number;
+    labourCharge: number;
+    travelRatePerKm: number;
+    travelDistanceKm: number;
+    travelCharge: number;
+    estimatedTotal: number;
+  };
 };
 
 function BookForm() {
@@ -50,6 +58,8 @@ function BookForm() {
   const [paymentMethod, setPaymentMethod] = useState<'payu' | 'cod'>('payu');
 
   const price = service?.basePrice || 0;
+  const selectedProviderDetails = providers.find((provider) => provider._id === selectedProvider);
+  const selectedQuote = selectedProviderDetails?.pricingQuote;
 
   useEffect(() => {
     let active = true;
@@ -260,6 +270,9 @@ function BookForm() {
                   <p className="text-xs text-slate-500">
                     {p.distance} km · {p.experienceYears || 0} yrs · ★ {p.rating || 0}
                   </p>
+                  <p className="mt-1 text-sm font-semibold text-brand-orange">
+                    Estimated total: {formatCurrency(p.pricingQuote?.estimatedTotal ?? 0)}
+                  </p>
                 </div>
               </div>
             </label>
@@ -269,6 +282,22 @@ function BookForm() {
           ) : null}
         </div>
       </Card>
+
+      {selectedProviderDetails && selectedQuote ? (
+        <Card className="space-y-3 border-brand-orange/40 bg-orange-50/40 p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="font-semibold text-brand-navy">Price estimate</h3>
+            <span className="text-xs text-slate-500">Provider-set pricing</span>
+          </div>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between gap-3"><span>Service fee</span><strong>{formatCurrency(selectedQuote.serviceFee)}</strong></div>
+            <div className="flex justify-between gap-3"><span>Labour charge</span><strong>{formatCurrency(selectedQuote.labourCharge)}</strong></div>
+            <div className="flex justify-between gap-3"><span>Travel ({selectedQuote.travelDistanceKm.toFixed(2)} km × {formatCurrency(selectedQuote.travelRatePerKm)}/km)</span><strong>{formatCurrency(selectedQuote.travelCharge)}</strong></div>
+            <div className="border-t border-orange-200 pt-3 flex justify-between gap-3 text-base"><strong>Estimated total</strong><strong className="text-brand-orange">{formatCurrency(selectedQuote.estimatedTotal)}</strong></div>
+          </div>
+          <p className="text-xs text-slate-600">Final amount may change only if additional work or parts are approved and recorded by the provider.</p>
+        </Card>
+      ) : null}
 
       <Card className="space-y-4 p-5">
         <h3 className="font-semibold flex items-center gap-2"><Calendar className="h-5 w-5 text-brand-orange" /> Schedule</h3>

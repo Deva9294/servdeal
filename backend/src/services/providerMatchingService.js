@@ -35,6 +35,36 @@ export const providerOffersService = (provider, service) => (
   || (provider.categories || []).some((slug) => String(slug).trim().toLowerCase() === service.slug)
 );
 
+/**
+ * One server-side quote used by nearby discovery and booking creation.
+ * Provider-specific pricing overrides catalogue/global defaults.
+ */
+export const buildProviderPriceQuote = (provider, service, distance) => {
+  const configured = (provider.servicePricing || []).find(
+    (item) => String(item.service?._id || item.service) === String(service._id)
+  );
+  const serviceFee = configured
+    ? Math.max(0, Number(configured.serviceFee || 0))
+    : Math.max(0, Number(service.basePrice || 0));
+  const labourCharge = configured
+    ? Math.max(0, Number(configured.labourCharge || 0))
+    : Math.max(0, Number(provider.labourCharge || 0));
+  const travelRatePerKm = Math.max(0, Number(provider.travelRatePerKm || 0));
+  const travelDistanceKm = Math.round(Number(distance || 0) * 100) / 100;
+  const travelCharge = Math.round(Number(distance || 0) * travelRatePerKm * 100) / 100;
+  const estimatedTotal = Math.round((serviceFee + labourCharge + travelCharge) * 100) / 100;
+  return {
+    pricingQuote: {
+      serviceFee,
+      labourCharge,
+      travelRatePerKm,
+      travelDistanceKm,
+      travelCharge,
+      estimatedTotal,
+    },
+  };
+};
+
 const hasValidGps = (provider) => {
   const coordinates = provider.currentLocation?.coordinates;
   return Array.isArray(coordinates) && coordinates.length === 2
@@ -118,7 +148,7 @@ export const findEligibleProviders = async ({ service, customerLat, customerLng,
   const candidates = await Provider.find(providerFilter)
     .populate('services', 'name slug icon color basePrice')
     .populate('user', 'name email phone avatar')
-    .select('fullName shopName shopAddress user categories services experienceYears rating reviewCount profilePicture currentLocation serviceRadiusKm travelRatePerKm labourCharge locationUpdatedAt')
+    .select('fullName shopName shopAddress user categories services experienceYears rating reviewCount profilePicture currentLocation serviceRadiusKm travelRatePerKm labourCharge servicePricing locationUpdatedAt')
     .limit(Math.min(200, Math.max(1, limit)))
     .lean();
 
@@ -144,6 +174,7 @@ export const findEligibleProviders = async ({ service, customerLat, customerLng,
       const ranking = calculateProviderScore(provider, customerLat, customerLng);
       return {
         ...provider,
+        ...buildProviderPriceQuote(provider, service || { _id: null, basePrice: 0 }, exactDistance),
         distance: Math.round(exactDistance * 10) / 10,
         matchScore: ranking.finalScore,
         matchBreakdown: ranking.breakdown,
