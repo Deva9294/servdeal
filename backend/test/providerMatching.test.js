@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateProviderScore } from '../src/services/rankingService.js';
-import { distanceKm } from '../src/services/providerMatchingService.js';
+import { buildProviderPriceQuote, distanceKm } from '../src/services/providerMatchingService.js';
 
 const providerAt = (lng, lat) => ({
   _id: 'provider-test',
@@ -31,4 +31,33 @@ test('provider score stays normalized and rewards closer qualified providers', (
   assert.ok(near.finalScore > far.finalScore);
   assert.equal(near.distanceKm, 0);
   assert.ok(near.breakdown.distanceScore > far.breakdown.distanceScore);
+});
+
+
+test('provider quote combines provider service fee, per-service labour and distance-based travel', () => {
+  const provider = {
+    travelRatePerKm: 12,
+    labourCharge: 80,
+    servicePricing: [{ service: 'service-1', serviceFee: 299, labourCharge: 50 }],
+  };
+  const quote = buildProviderPriceQuote(provider, { _id: 'service-1', basePrice: 250 }, 2.5).pricingQuote;
+
+  assert.deepEqual(quote, {
+    serviceFee: 299,
+    labourCharge: 50,
+    travelRatePerKm: 12,
+    travelDistanceKm: 2.5,
+    travelCharge: 30,
+    estimatedTotal: 379,
+  });
+});
+
+test('provider quote falls back to catalogue service fee and provider default labour', () => {
+  const provider = { travelRatePerKm: 0, labourCharge: 75, servicePricing: [] };
+  const quote = buildProviderPriceQuote(provider, { _id: 'service-2', basePrice: 299 }, 3).pricingQuote;
+
+  assert.equal(quote.serviceFee, 299);
+  assert.equal(quote.labourCharge, 75);
+  assert.equal(quote.travelCharge, 0);
+  assert.equal(quote.estimatedTotal, 374);
 });
