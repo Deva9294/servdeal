@@ -15,7 +15,7 @@ export const requestRefund = catchAsync(async (req, res) => {
   if (booking.status === 'completed' || booking.status === 'paid') {
     throw new AppError('Completed services cannot be refunded through this request.', 400);
   }
-  if (booking.paymentStatus !== 'paid' || booking.advancePaymentStatus !== 'paid') {
+  if (booking.paymentStatus !== 'paid' && booking.advancePaymentStatus !== 'paid') {
     throw new AppError('Refund is available only after the booking payment is confirmed.', 409);
   }
 
@@ -23,11 +23,16 @@ export const requestRefund = catchAsync(async (req, res) => {
     Number(booking.walletPaidAmount || 0) + Number(booking.onlinePaidAmount || 0)
     || Number(booking.advanceAmount || 0)
   );
+  const previousRefunds = await Refund.aggregate([
+    { $match: { booking: booking._id, user: req.user._id, status: { $in: ['approved', 'processing', 'completed'] } } },
+    { $group: { _id: null, total: { $sum: '$amount' } } },
+  ]);
+  const remainingRefundable = money(refundableAmount - Number(previousRefunds[0]?.total || 0));
   const requestedAmount = req.body.amount == null || req.body.amount === ''
-    ? refundableAmount
+    ? remainingRefundable
     : money(req.body.amount);
-  if (!Number.isFinite(requestedAmount) || requestedAmount <= 0 || requestedAmount > refundableAmount) {
-    throw new AppError(`Refund amount must be between ₹0.01 and ₹${refundableAmount.toFixed(2)}.`, 400);
+  if (!Number.isFinite(requestedAmount) || requestedAmount <= 0 || requestedAmount > remainingRefundable) {
+    throw new AppError(`Refund amount must be between ₹0.01 and ₹${remainingRefundable.toFixed(2)}.`, 400);
   }
 
   const existing = await Refund.findOne({
@@ -44,7 +49,7 @@ export const requestRefund = catchAsync(async (req, res) => {
     reason: String(reason || 'Customer refund request').slice(0, 1000),
     status: 'pending',
     refundMethod: 'wallet',
-    metadata: { refundableAmount, walletPaidAmount: money(booking.walletPaidAmount), onlinePaidAmount: money(booking.onlinePaidAmount) },
+    metadata: { refundableAmount, previouslyRefunded: money(previousRefunds[0]?.total), walletPaidAmount: money(booking.walletPaidAmount), onlinePaidAmount: money(booking.onlinePaidAmount) },
   });
 
   res.status(201).json({ success: true, data: refund });
