@@ -20,7 +20,7 @@ const paymentLogSchema = new mongoose.Schema(
     errorMessage: { type: String },
     ipAddress: { type: String },
     userAgent: { type: String },
-    processedBy: { type: String, enum: ['callback', 'api_verify', 'cron', 'admin'], default: 'callback' },
+    processedBy: { type: String, enum: ['callback', 'api_verify', 'cron', 'admin', 'payu_verify', 'payu_callback', 'payu_callback_retry', 'payu_callback_race'], default: 'callback' },
     metadata: mongoose.Schema.Types.Mixed,
   },
   { timestamps: true }
