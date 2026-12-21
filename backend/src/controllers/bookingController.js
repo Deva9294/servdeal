@@ -358,14 +358,20 @@ export const rejectBooking = catchAsync(async (req, res) => {
   );
   if (!booking) throw new AppError('Booking is no longer available or its advance payment is not confirmed.', 409);
 
-  if (Number(booking.walletPaidAmount || 0) > 0) {
+  // A provider can reject only after the advance is confirmed. Refund both
+  // the wallet portion and the online portion to the customer's ServDeal wallet.
+  const totalAdvancePaid = Math.round(Math.max(
+    Number(booking.advanceAmount || 0),
+    Number(booking.walletPaidAmount || 0) + Number(booking.onlinePaidAmount || 0)
+  ) * 100) / 100;
+  if (totalAdvancePaid > 0) {
     await refundWalletForBooking({
       userId: booking.customer, bookingId: booking._id,
-      amount: booking.walletPaidAmount,
+      amount: totalAdvancePaid,
       reason: `Wallet refund for provider-declined booking ${booking.bookingId}`,
     });
-    booking.paymentStatus = 'failed';
-    booking.advancePaymentStatus = 'failed';
+    booking.paymentStatus = 'refunded';
+    booking.advancePaymentStatus = 'refunded';
     await booking.save();
   }
 
