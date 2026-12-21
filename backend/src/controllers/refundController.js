@@ -2,27 +2,49 @@ import Refund from '../models/Refund.js';
 import Booking from '../models/Booking.js';
 import Wallet from '../models/Wallet.js';
 import WalletTransaction from '../models/WalletTransaction.js';
+import User from '../models/User.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
-export const requestRefund = catchAsync(async (req, res) => {
-  const { bookingId, amount, reason } = req.body;
+const money = (value) => Math.round(Number(value || 0) * 100) / 100;
 
+export const requestRefund = catchAsync(async (req, res) => {
+  const { bookingId, reason } = req.body;
   const booking = await Booking.findOne({ _id: bookingId, customer: req.user._id });
   if (!booking) throw new AppError('Booking not found', 404);
-  if (booking.status === 'completed') throw new AppError('Cannot refund completed booking', 400);
+  if (booking.status === 'completed' || booking.status === 'paid') {
+    throw new AppError('Completed services cannot be refunded through this request.', 400);
+  }
+  if (booking.paymentStatus !== 'paid' || booking.advancePaymentStatus !== 'paid') {
+    throw new AppError('Refund is available only after the booking payment is confirmed.', 409);
+  }
 
-  const existing = await Refund.findOne({ booking: bookingId, user: req.user._id, status: { $in: ['pending', 'approved', 'processing'] } });
-  if (existing) throw new AppError('Refund already requested for this booking', 400);
+  const refundableAmount = money(
+    Number(booking.walletPaidAmount || 0) + Number(booking.onlinePaidAmount || 0)
+    || Number(booking.advanceAmount || 0)
+  );
+  const requestedAmount = req.body.amount == null || req.body.amount === ''
+    ? refundableAmount
+    : money(req.body.amount);
+  if (!Number.isFinite(requestedAmount) || requestedAmount <= 0 || requestedAmount > refundableAmount) {
+    throw new AppError(`Refund amount must be between ₹0.01 and ₹${refundableAmount.toFixed(2)}.`, 400);
+  }
+
+  const existing = await Refund.findOne({
+    booking: bookingId,
+    user: req.user._id,
+    status: { $in: ['pending', 'approved', 'processing'] },
+  });
+  if (existing) throw new AppError('Refund already requested for this booking', 409);
 
   const refund = await Refund.create({
     user: req.user._id,
     booking: bookingId,
-    payment: booking.payment,
-    amount,
-    reason,
+    amount: requestedAmount,
+    reason: String(reason || 'Customer refund request').slice(0, 1000),
     status: 'pending',
     refundMethod: 'wallet',
+    metadata: { refundableAmount, walletPaidAmount: money(booking.walletPaidAmount), onlinePaidAmount: money(booking.onlinePaidAmount) },
   });
 
   res.status(201).json({ success: true, data: refund });
@@ -35,7 +57,7 @@ export const getMyRefunds = catchAsync(async (req, res) => {
 
   const [refunds, total] = await Promise.all([
     Refund.find(filter)
-      .populate('booking', 'bookingId amount service status')
+      .populate('booking', 'bookingId estimatedAmount service status')
       .sort('-createdAt')
       .skip((page - 1) * limit)
       .limit(Number(limit)),
@@ -50,50 +72,69 @@ export const getMyRefunds = catchAsync(async (req, res) => {
 });
 
 export const approveRefund = catchAsync(async (req, res) => {
-  const refund = await Refund.findById(req.params.id);
-  if (!refund) throw new AppError('Refund not found', 404);
-  if (refund.status !== 'pending') throw new AppError('Refund already processed', 400);
-
-  refund.status = 'approved';
-  refund.approvedBy = req.user._id;
-  refund.approvedAt = new Date();
-  await refund.save();
-
+  const refund = await Refund.findOneAndUpdate(
+    { _id: req.params.id, status: 'pending' },
+    { $set: { status: 'approved', approvedBy: req.user._id, approvedAt: new Date() } },
+    { new: true }
+  );
+  if (!refund) throw new AppError('Refund not found or already processed.', 409);
   res.json({ success: true, data: refund });
 });
 
 export const processRefund = catchAsync(async (req, res) => {
-  const refund = await Refund.findById(req.params.id);
-  if (!refund) throw new AppError('Refund not found', 404);
-  if (refund.status !== 'approved') throw new AppError('Refund must be approved first', 400);
+  const session = await Wallet.startSession();
+  let outcome;
+  try {
+    await session.withTransaction(async () => {
+      // Claim once. If any ledger/balance write fails, the transaction rolls back
+      // and the refund remains approved for a safe retry.
+      const refund = await Refund.findOneAndUpdate(
+        { _id: req.params.id, status: 'approved' },
+        { $set: { status: 'processing' } },
+        { new: true, session }
+      );
+      if (!refund) throw new AppError('Refund must be approved and not already processed.', 409);
 
-  let wallet = await Wallet.findOne({ user: refund.user });
-  if (!wallet) wallet = await Wallet.create({ user: refund.user });
+      const amount = money(refund.amount);
+      if (amount <= 0) throw new AppError('Invalid refund amount.', 400);
+      const wallet = await Wallet.findOneAndUpdate(
+        { user: refund.user },
+        { $inc: { balance: amount } },
+        { new: true, upsert: true, setDefaultsOnInsert: true, session }
+      );
+      const transactionId = `REF-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+      const [txn] = await WalletTransaction.create([{
+        user: refund.user,
+        wallet: wallet._id,
+        transactionId,
+        amount,
+        type: 'refund',
+        status: 'success',
+        description: `Refund for booking ${refund.booking}`,
+        metadata: { refundId: refund._id, bookingId: String(refund.booking), withdrawable: false },
+        processedAt: new Date(),
+      }], { session });
 
-  const txn = await WalletTransaction.create({
-    user: refund.user,
-    wallet: wallet._id,
-    transactionId: `REF-${Date.now()}`,
-    amount: refund.amount,
-    type: 'refund',
-    status: 'success',
-    description: `Refund for booking ${refund.booking}`,
-    metadata: { refundId: refund._id, bookingId: refund.booking },
-    processedAt: new Date(),
-  });
+      await User.findByIdAndUpdate(refund.user, { $inc: { walletBalance: amount } }, { session });
+      const completed = await Refund.findOneAndUpdate(
+        { _id: refund._id, status: 'processing' },
+        { $set: { status: 'completed', processedAt: new Date(), completedAt: new Date(), walletTransaction: txn._id } },
+        { new: true, session }
+      );
+      if (!completed) throw new AppError('Refund status changed during processing.', 409);
 
-  wallet.balance += refund.amount;
-  await wallet.save();
+      await Booking.findByIdAndUpdate(
+        refund.booking,
+        { $set: { paymentStatus: 'refunded', advancePaymentStatus: 'refunded', finalPaymentStatus: 'refunded' } },
+        { session }
+      );
+      outcome = { refund: completed, newBalance: wallet.balance };
+    });
+  } finally {
+    await session.endSession();
+  }
 
-  refund.status = 'completed';
-  refund.processedAt = new Date();
-  refund.completedAt = new Date();
-  refund.walletTransaction = txn._id;
-  await refund.save();
-
-  await Booking.findByIdAndUpdate(refund.booking, { paymentStatus: 'refunded' });
-
-  res.json({ success: true, data: { refund, newBalance: wallet.balance } });
+  res.json({ success: true, data: outcome });
 });
 
 export const getAdminRefunds = catchAsync(async (req, res) => {
@@ -104,7 +145,7 @@ export const getAdminRefunds = catchAsync(async (req, res) => {
   const [refunds, total] = await Promise.all([
     Refund.find(filter)
       .populate('user', 'name email phone')
-      .populate('booking', 'bookingId amount service')
+      .populate('booking', 'bookingId estimatedAmount service status')
       .sort('-createdAt')
       .skip((page - 1) * limit)
       .limit(Number(limit)),
