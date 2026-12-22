@@ -13,7 +13,7 @@ import Wallet from '../models/Wallet.js';
 import User from '../models/User.js';
 import WalletTransaction from '../models/WalletTransaction.js';
 import { debitWalletForBooking, refundWalletForBooking } from './walletController.js';
-import { generateBookingStartOTP, verifyBookingStartOTP } from '../services/otpService.js';
+import { generateBookingStartOTP, verifyBookingStartOTP, generateBookingCompleteOTP, verifyBookingCompleteOTP } from '../services/otpService.js';
 import { sendSmsOtp } from '../services/smsService.js';
 import BookingOTP from '../models/BookingOTP.js';
 
@@ -525,6 +525,32 @@ export const uploadWorkPhoto = catchAsync(async (req, res) => {
   res.status(201).json({ success: true, data: { url: uploaded.secure_url, workPhotos: booking.workPhotos } });
 });
 
+export const sendBookingCompletionOTP = catchAsync(async (req, res) => {
+  const booking = await Booking.findOne({
+    _id: req.params.id,
+    customer: req.user._id,
+    status: 'in_progress',
+  });
+  if (!booking) throw new AppError('Completion OTP can be requested only for your active booking.', 404);
+
+  const customer = await User.findById(req.user._id).select('phone');
+  if (!customer?.phone) throw new AppError('A verified mobile number is required for completion confirmation.', 400);
+
+  const otp = await generateBookingCompleteOTP(booking._id);
+  try {
+    await sendSmsOtp(customer.phone, otp);
+  } catch (error) {
+    await BookingOTP.updateOne(
+      { booking: booking._id },
+      { $unset: { completeOTP: 1, completeOTPExpires: 1 }, $set: { completeOTPVerified: false } }
+    );
+    console.error('[Booking completion OTP]', error.message);
+    throw new AppError('Could not send the completion OTP. Please try again later.', 503);
+  }
+
+  res.json({ success: true, message: 'Service-completion OTP sent to your registered mobile number.' });
+});
+
 export const completeJob = catchAsync(async (req, res) => {
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider not found', 404);
@@ -535,6 +561,9 @@ export const completeJob = catchAsync(async (req, res) => {
 
   const workPhotos = (booking.workPhotos || []).filter((url) => typeof url === 'string' && /^https:\/\//i.test(url)).slice(0, 10);
   if (!workPhotos.length) throw new AppError('Upload at least one work completion photo before completing the job.', 400);
+  const otpVerified = await verifyBookingCompleteOTP(booking._id, String(req.body.otp || ''));
+  if (!otpVerified) throw new AppError('Enter the valid customer completion OTP before closing this job.', 400);
+  booking.otpVerifiedComplete = true;
   if (req.body.providerNotes) booking.providerNotes = String(req.body.providerNotes).slice(0, 1000);
   booking.status = 'completed';
   booking.finalAmount = booking.estimatedAmount;
