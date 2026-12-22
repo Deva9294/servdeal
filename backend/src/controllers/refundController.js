@@ -8,7 +8,7 @@ import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
 
-const getCollectedBreakdown = (booking) => {
+export const getCollectedBreakdown = (booking) => {
   const walletOnlinePaid = Math.round((Number(booking.walletPaidAmount || 0) + Number(booking.onlinePaidAmount || 0)) * 100) / 100;
   // Prefer actual wallet/gateway collection. Legacy advanceAmount is accepted
   // only when a payment status confirms that the advance was collected.
@@ -18,6 +18,20 @@ const getCollectedBreakdown = (booking) => {
   const finalPaid = booking.finalPaymentStatus === 'paid'
     ? Math.round(Math.max(0, Number(booking.finalAmount || 0) - Number(booking.advanceAmount || 0)) * 100) / 100 : 0;
   return { advancePaid, finalPaid, totalPaid: Math.round((advancePaid + finalPaid) * 100) / 100 };
+};
+
+// Refunds are allocated to the advance first, then to the final-payment stage.
+// paymentStatus is a legacy alias for the advance-payment state.
+export const getRefundedPaymentStageUpdates = (booking, cumulativeRefunded) => {
+  const { advancePaid, finalPaid, totalPaid } = getCollectedBreakdown(booking);
+  const refunded = Math.max(0, Math.round(Number(cumulativeRefunded || 0) * 100) / 100);
+  const updates = {};
+  if (advancePaid > 0 && refunded >= advancePaid) {
+    updates.advancePaymentStatus = 'refunded';
+    updates.paymentStatus = 'refunded';
+  }
+  if (finalPaid > 0 && refunded >= totalPaid) updates.finalPaymentStatus = 'refunded';
+  return updates;
 };
 
 export const requestRefund = catchAsync(async (req, res) => {
@@ -87,15 +101,13 @@ export const getMyRefunds = catchAsync(async (req, res) => {
 });
 
 export const approveRefund = catchAsync(async (req, res) => {
-  const refund = await Refund.findById(req.params.id);
-  if (!refund) throw new AppError('Refund not found', 404);
-  if (refund.status !== 'pending') throw new AppError('Refund already processed', 400);
-
-  refund.status = 'approved';
-  refund.approvedBy = req.user._id;
-  refund.approvedAt = new Date();
-  await refund.save();
-
+  // Compare-and-set prevents two admins from approving the same request twice.
+  const refund = await Refund.findOneAndUpdate(
+    { _id: req.params.id, status: 'pending' },
+    { $set: { status: 'approved', approvedBy: req.user._id, approvedAt: new Date() } },
+    { new: true }
+  );
+  if (!refund) throw new AppError('Refund not found or already processed.', 409);
   res.json({ success: true, data: refund });
 });
 
@@ -154,13 +166,10 @@ export const processRefund = catchAsync(async (req, res) => {
         processedAt: new Date(),
       }], { session });
       await User.findByIdAndUpdate(refund.user, { $inc: { walletBalance: amount } }, { session });
-      const { advancePaid, finalPaid, totalPaid } = getCollectedBreakdown(booking);
-      const totalRefunded = Math.round(Number(booking.refundedAmount || 0) * 100) / 100;
-      const statusUpdate = {};
-      if (totalRefunded >= advancePaid) statusUpdate.advancePaymentStatus = 'refunded';
-      if (totalRefunded >= totalPaid) statusUpdate.paymentStatus = 'refunded';
-      if (finalPaid > 0 && totalRefunded >= totalPaid) statusUpdate.finalPaymentStatus = 'refunded';
-      if (Object.keys(statusUpdate).length) await Booking.updateOne({ _id: booking._id }, { $set: statusUpdate }, { session });
+      const statusUpdate = getRefundedPaymentStageUpdates(booking, booking.refundedAmount);
+      if (Object.keys(statusUpdate).length) {
+        await Booking.updateOne({ _id: booking._id }, { $set: statusUpdate }, { session });
+      }
       const completed = await Refund.findOneAndUpdate(
         { _id: refund._id, status: 'processing' },
         { $set: { status: 'completed', processedAt: new Date(), completedAt: new Date(), walletTransaction: txn._id } },
