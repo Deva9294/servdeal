@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -17,6 +17,16 @@ export default function WorkerProfilePage() {
   const [city, setCity] = useState(user?.city || '');
   const [bio, setBio] = useState('');
   const [saving, setSaving] = useState(false);
+  const [catalogue, setCatalogue] = useState<{ _id: string; name: string; category: string }[]>([]);
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [skillSearch, setSkillSearch] = useState('');
+  useEffect(() => {
+    Promise.all([api.get('/skills'), api.get('/workers/me')]).then(([skillsResponse, profileResponse]) => {
+      setCatalogue(skillsResponse.data.skills || []);
+      setSelectedSkills((profileResponse.data.worker?.skills || []).map((skill: { _id: string }) => skill._id));
+    }).catch(() => toast.error('Could not load the master service catalogue.'));
+  }, []);
+  const filteredSkills = useMemo(() => catalogue.filter((skill) => skill.name.toLowerCase().includes(skillSearch.trim().toLowerCase())), [catalogue, skillSearch]);
 
   const handleAvatarUpload = async (file: File) => {
     if (file.size > 2 * 1024 * 1024) {
@@ -44,7 +54,7 @@ export default function WorkerProfilePage() {
     try {
       await Promise.all([
         api.patch('/users/me', { phone, city }),
-        api.patch('/workers/me', { bio }),
+        api.patch('/workers/me', { bio, skills: selectedSkills }),
       ]);
       toast.success('Profile saved');
     } catch {
@@ -111,6 +121,18 @@ export default function WorkerProfilePage() {
         <Button onClick={saveProfile} disabled={saving} className="bg-brand-orange hover:bg-brand-orange/90">
           {saving ? 'Saving...' : 'Save Profile'}
         </Button>
+      </Card>
+
+      <Card className="space-y-4 p-6">
+        <div><h3 className="font-semibold text-brand-navy">My Service Skills</h3><p className="mt-1 text-sm text-slate-500">Select from the same active 85-service master catalogue used across ServDeal.</p></div>
+        <Input value={skillSearch} onChange={(e) => setSkillSearch(e.target.value)} placeholder="Search service skills" />
+        <p className="text-xs text-slate-500">Selected: {selectedSkills.length} · Available: {catalogue.length}</p>
+        <div className="flex max-h-64 flex-wrap gap-2 overflow-y-auto">
+          {filteredSkills.map((skill) => {
+            const active = selectedSkills.includes(skill._id);
+            return <button key={skill._id} type="button" onClick={() => setSelectedSkills((old) => active ? old.filter((id) => id !== skill._id) : [...old, skill._id])} className={`rounded-full border px-3 py-1.5 text-sm ${active ? 'border-brand-orange bg-orange-50 text-brand-orange' : 'border-slate-200 text-slate-700'}`}>{skill.name}</button>;
+          })}
+        </div>
       </Card>
 
       <Card className="p-6">
