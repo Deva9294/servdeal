@@ -44,15 +44,28 @@ export const reportReview = catchAsync(async (req, res) => {
   const { reason, details = '' } = req.body;
   const allowed = ['spam', 'abuse', 'fake', 'privacy', 'irrelevant', 'other'];
   if (!allowed.includes(reason)) throw new AppError('Choose a valid report reason.', 400);
-  const review = await Review.findById(req.params.id);
-  if (!review || !review.isVisible) throw new AppError('Review not found.', 404);
+  const review = await Review.findById(req.params.id).select('customer');
+  if (!review) throw new AppError('Review not found.', 404);
   if (String(review.customer) === String(req.user._id)) throw new AppError('You cannot report your own review.', 400);
-  if (review.reports.some((item) => String(item.user) === String(req.user._id))) {
+
+  // Enforce one report per user atomically; a read-then-save check can race.
+  const updated = await Review.findOneAndUpdate(
+    {
+      _id: req.params.id,
+      isVisible: { $ne: false },
+      reports: { $not: { $elemMatch: { user: req.user._id } } },
+    },
+    {
+      $push: { reports: { user: req.user._id, reason, details: String(details).trim().slice(0, 500) } },
+      $inc: { reportedCount: 1 },
+    },
+    { new: true, runValidators: true }
+  );
+  if (!updated) {
+    const stillVisible = await Review.exists({ _id: req.params.id, isVisible: { $ne: false } });
+    if (!stillVisible) throw new AppError('Review not found.', 404);
     throw new AppError('You have already reported this review.', 409);
   }
-  review.reports.push({ user: req.user._id, reason, details: String(details).trim().slice(0, 500) });
-  review.reportedCount = review.reports.length;
-  await review.save();
   res.status(201).json({ success: true, message: 'Review report submitted for moderation.' });
 });
 
