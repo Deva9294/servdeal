@@ -41,13 +41,14 @@ export const generateBookingStartOTP = async (bookingId) => {
 };
 
 export const verifyBookingStartOTP = async (bookingId, otp) => {
-  const record = await BookingOTP.findOne({ booking: bookingId });
-  if (!record || !record.startOTP || record.startOTPExpires < new Date()) return false;
-  if (record.startOTP !== otp) return false;
-  record.startOTPVerified = true;
-  record.startOTPVerifiedAt = new Date();
-  await record.save();
-  return true;
+  const code = String(otp || '');
+  if (!/^\\d{6}$/.test(code)) return false;
+  const verified = await BookingOTP.findOneAndUpdate(
+    { booking: bookingId, startOTP: code, startOTPExpires: { $gt: new Date() }, startOTPVerified: false },
+    { $set: { startOTPVerified: true, startOTPVerifiedAt: new Date() }, $unset: { startOTP: 1, startOTPExpires: 1 } },
+    { new: true }
+  );
+  return Boolean(verified);
 };
 
 export const generateBookingCompleteOTP = async (bookingId) => {
@@ -62,11 +63,12 @@ export const generateBookingCompleteOTP = async (bookingId) => {
 };
 
 export const verifyBookingCompleteOTP = async (bookingId, otp) => {
-  const record = await BookingOTP.findOne({ booking: bookingId });
-  if (!record || !record.completeOTP || record.completeOTPExpires < new Date()) return false;
-  if (record.completeOTP !== otp) return false;
-  record.completeOTPVerified = true;
-  record.completeOTPVerifiedAt = new Date();
-  await record.save();
-  return true;
+  const code = String(otp || '');
+  if (!/^\\d{6}$/.test(code)) return false;
+  const verified = await BookingOTP.findOneAndUpdate(
+    { booking: bookingId, completeOTP: code, completeOTPExpires: { $gt: new Date() }, completeOTPVerified: false },
+    { $set: { completeOTPVerified: true, completeOTPVerifiedAt: new Date() }, $unset: { completeOTP: 1, completeOTPExpires: 1 } },
+    { new: true }
+  );
+  return Boolean(verified);
 };
