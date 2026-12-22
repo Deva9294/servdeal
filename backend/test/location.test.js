@@ -130,7 +130,7 @@ test('booking start OTP can only be consumed once under concurrent requests', as
     startOTPVerified: false,
   });
 
-  const storedOtp = await BookingOTP.findOne({ booking: bookingId });
+  const storedOtp = await BookingOTP.findOne({ booking: bookingId }).select('+startOTP');
   assert.notEqual(storedOtp.startOTP, '123456');
   const results = await Promise.all([
     verifyBookingStartOTP(bookingId, '123456'),
