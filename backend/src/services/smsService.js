@@ -16,6 +16,9 @@ export async function sendSmsOtp(phone, otp) {
   const message = `Your ${BRAND} OTP is ${otp}. Valid for ${process.env.OTP_EXPIRE_MINUTES || 10} minutes. Do not share with anyone.`;
 
   if (provider === 'console') {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Console SMS delivery is disabled in production. Configure Twilio or MSG91.');
+    }
     console.log(`[SMS:console] To +91${normalized}: ${message}`);
     return { success: true, provider: 'console' };
   }
@@ -28,6 +31,9 @@ export async function sendSmsOtp(phone, otp) {
     return sendViaMsg91(normalized, otp, message);
   }
 
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('No production SMS provider is configured. Set SMS_PROVIDER to twilio or msg91.');
+  }
   console.log(`[SMS:dev-console] To +91${normalized}: ${message}`);
   return { success: true, provider: 'dev-console' };
 }
