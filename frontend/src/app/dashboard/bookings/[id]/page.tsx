@@ -32,6 +32,8 @@ export default function BookingDetailPage() {
   const [reviewComment, setReviewComment] = useState('');
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
+  const [otpRequesting, setOtpRequesting] = useState<'start' | 'completion' | null>(null);
+  const [otpNotice, setOtpNotice] = useState('');
 
   const { data: booking, isLoading } = useQuery({
     queryKey: ['booking', id],
@@ -99,6 +101,37 @@ export default function BookingDetailPage() {
           </Link>
         )}
       </div>
+
+      {(booking.status === 'arrived' || booking.status === 'in_progress') && (
+        <Card className="space-y-3 p-5">
+          <h3 className="font-semibold">{booking.status === 'arrived' ? 'Confirm service start' : 'Confirm service completion'}</h3>
+          <p className="text-sm text-slate-600">
+            {booking.status === 'arrived'
+              ? 'When the provider is at your location, request a one-time code. Share it with the provider only when you are ready for the work to begin.'
+              : 'After the provider has uploaded the work photos, request a completion code and share it only after checking the completed service.'}
+          </p>
+          <Button disabled={otpRequesting !== null} onClick={async () => {
+            const kind = booking.status === 'arrived' ? 'start' : 'completion';
+            setOtpRequesting(kind);
+            setOtpNotice('');
+            try {
+              await api.post(`/bookings/${id}/${kind === 'start' ? 'start-otp' : 'completion-otp'}`);
+              setOtpNotice(kind === 'start'
+                ? 'Start OTP sent to your registered mobile number. Share it with the provider when ready.'
+                : 'Completion OTP sent to your registered mobile number. Share it after verifying the work.');
+            } catch (error: unknown) {
+              const e = error as { response?: { data?: { message?: string } }; message?: string };
+              setOtpNotice(e.response?.data?.message || e.message || 'OTP could not be sent. Please try again.');
+            } finally {
+              setOtpRequesting(null);
+            }
+          }}>
+            {otpRequesting ? 'Sending OTP…' : booking.status === 'arrived' ? 'Send service-start OTP' : 'Send completion OTP'}
+          </Button>
+          {otpNotice && <p role="status" className="text-sm text-slate-700">{otpNotice}</p>}
+          <p className="text-xs text-slate-500">The code is sent to your registered phone. Never share it before you approve the corresponding action.</p>
+        </Card>
+      )}
 
       <Card className="p-5">
         <h3 className="font-semibold mb-4">Booking Timeline</h3>
