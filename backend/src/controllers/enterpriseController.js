@@ -399,33 +399,46 @@ export const getAnalytics = catchAsync(async (req, res) => {
 
 // ========== REAL-TIME TRACKING ==========
 export const updateProviderLocation = catchAsync(async (req, res) => {
-  const { lat, lng, bookingId } = req.body;
-  const provider = await Provider.findOneAndUpdate(
-    { user: req.user._id },
-    { currentLocation: { type: 'Point', coordinates: [lng, lat] }, isOnline: true, lastOnlineAt: new Date() },
-    { new: true }
-  );
-
-  if (bookingId) {
-    const booking = await Booking.findByIdAndUpdate(
-      bookingId,
-      { providerLocation: { lat, lng, updatedAt: new Date() } },
-      { new: true }
-    );
-    const io = req.app.get('io');
-    io?.to(`booking:${bookingId}`).emit('location:update', { lat, lng, providerId: provider?._id });
-
-    if (booking?.address?.lat && booking?.address?.lng) {
-      const distance = calculateDistance(lat, lng, booking.address.lat, booking.address.lng);
-      const etaMinutes = Math.max(5, Math.round(distance * 3));
-      await Booking.findByIdAndUpdate(bookingId, { etaMinutes });
-      io?.to(`booking:${bookingId}`).emit('eta:update', { etaMinutes, distanceKm: Math.round(distance * 100) / 100 });
-    }
+  const lat = Number(req.body.lat);
+  const lng = Number(req.body.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    throw new AppError('Valid GPS latitude and longitude are required.', 400);
   }
 
-  res.json({ success: true, data: provider });
-});
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider profile not found', 404);
 
+  provider.currentLocation = { type: 'Point', coordinates: [lng, lat] };
+  provider.locationUpdatedAt = new Date();
+  provider.lastOnlineAt = new Date();
+  await provider.save();
+
+  let updatedBooking = null;
+  if (req.body.bookingId) {
+    updatedBooking = await Booking.findOne({
+      _id: req.body.bookingId,
+      provider: provider._id,
+      status: { $in: ['on_the_way', 'arrived', 'in_progress'] },
+    });
+    if (!updatedBooking) throw new AppError('Active booking assigned to this provider was not found.', 404);
+
+    updatedBooking.providerLocation = { lat, lng, updatedAt: new Date() };
+    if (updatedBooking.status === 'arrived' || updatedBooking.status === 'in_progress') {
+      updatedBooking.etaMinutes = 0;
+    } else if (Number.isFinite(Number(updatedBooking.address?.lat)) && Number.isFinite(Number(updatedBooking.address?.lng))) {
+      const distance = calculateDistance(lat, lng, Number(updatedBooking.address.lat), Number(updatedBooking.address.lng));
+      updatedBooking.etaMinutes = Math.max(1, Math.ceil((distance / 25) * 60));
+    }
+    await updatedBooking.save();
+
+    const io = req.app.get('io');
+    const payload = { bookingId: updatedBooking._id, lat, lng, etaMinutes: updatedBooking.etaMinutes, updatedAt: updatedBooking.providerLocation.updatedAt };
+    io?.to(`booking:${updatedBooking._id}`).emit('booking:location', payload);
+    io?.to(`user:${updatedBooking.customer}`).emit('booking:location', payload);
+  }
+
+  res.json({ success: true, data: { provider, booking: updatedBooking } });
+});
 function calculateDistance(lat1, lng1, lat2, lng2) {
   const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
