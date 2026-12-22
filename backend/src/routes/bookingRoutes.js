@@ -14,6 +14,7 @@ router.get('/provider', restrictTo('provider'), ctrl.getProviderBookings);
 router.get('/:id/tracking', ctrl.getBookingTracking);
 router.get('/:id', ctrl.getBooking);
 router.post('/:id/start-otp', restrictTo('customer'), ctrl.sendBookingStartOTP);
+router.post('/:id/completion-otp', restrictTo('customer'), ctrl.sendBookingCompletionOTP);
 
 // Provider actions
 router.post('/:id/accept', restrictTo('provider'), ctrl.acceptBooking);
