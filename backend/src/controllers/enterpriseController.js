@@ -196,12 +196,17 @@ export const verifyCompleteOTP = catchAsync(async (req, res) => {
     throw new AppError('Upload completion proof before confirming the job.', 409);
   }
 
+  const finalAmount = Number(booking.finalAmount ?? booking.estimatedAmount ?? 0);
+  if (!Number.isFinite(finalAmount) || finalAmount <= 0) {
+    throw new AppError('Provider must save a valid final service amount before completion.', 409);
+  }
+
   const valid = await verifyBookingCompleteOTP(booking._id, req.body.otp);
   if (!valid) throw new AppError('Invalid, expired, or already used OTP', 400);
 
   booking.status = 'completed';
   booking.otpVerifiedComplete = true;
-  booking.finalAmount = Number(booking.estimatedAmount || 0);
+  booking.finalAmount = finalAmount;
   booking.timeline.push({ status: 'completed', note: 'Customer completion OTP verified by assigned provider' });
   await booking.save();
 
