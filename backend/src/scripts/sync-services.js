@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { connectDB } from '../config/db.js';
 import Category from '../models/Category.js';
 import Service from '../models/Service.js';
+import Skill from '../models/Skill.js';
 
 const categories = [
   { name: 'Home Services', slug: 'home-services', icon: 'home', sortOrder: 1 },
@@ -150,7 +151,7 @@ export const syncCatalogue = async ({ connect = true } = {}) => {
     const categoryId = catMap.get(primaryCatSlug);
     if (!categoryId) continue;
 
-    await Service.findOneAndUpdate(
+    const service = await Service.findOneAndUpdate(
       { slug: svc.slug },
       {
         $setOnInsert: {
@@ -166,14 +167,23 @@ export const syncCatalogue = async ({ connect = true } = {}) => {
       },
       { upsert: true, new: true }
     );
+
+    // Keep the worker skill picker on the exact same canonical 85-service list.
+    // Upsert by name first so existing worker skill references remain valid.
+    await Skill.findOneAndUpdate(
+      { name: svc.name },
+      { $set: { name: svc.name, slug: svc.slug, service: service._id, category: primaryCatSlug, icon: svc.icon, isActive: true } },
+      { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true }
+    );
   }
 
   const syncedServiceCount = await Service.countDocuments({ slug: { $in: services.map((service) => service.slug) } });
+  const syncedSkillCount = await Skill.countDocuments({ slug: { $in: services.map((service) => service.slug) }, isActive: true });
   const syncedCategoryCount = await Category.countDocuments({ slug: { $in: categories.map((category) => category.slug) } });
-  if (syncedServiceCount !== 85 || syncedCategoryCount !== categories.length) {
-    throw new Error(`Catalogue sync verification failed: ${syncedServiceCount}/85 services and ${syncedCategoryCount}/${categories.length} categories found.`);
+  if (syncedServiceCount !== 85 || syncedSkillCount !== 85 || syncedCategoryCount !== categories.length) {
+    throw new Error(`Catalogue sync verification failed: ${syncedServiceCount}/85 services, ${syncedSkillCount}/85 worker skills and ${syncedCategoryCount}/${categories.length} categories found.`);
   }
-  return { serviceCount: syncedServiceCount, categoryCount: syncedCategoryCount };
+  return { serviceCount: syncedServiceCount, skillCount: syncedSkillCount, categoryCount: syncedCategoryCount };
 };
 
 const isDirectExecution = process.argv[1]
@@ -182,7 +192,7 @@ const isDirectExecution = process.argv[1]
 if (isDirectExecution) {
   syncCatalogue()
     .then(({ serviceCount, categoryCount }) => {
-      console.log(`Verified ${serviceCount} catalogue services and ${categoryCount} categories in MongoDB.`);
+      console.log(`Verified ${serviceCount} catalogue services, ${skillCount} worker skills and ${categoryCount} categories in MongoDB.`);
       process.exit(0);
     })
     .catch((error) => {
