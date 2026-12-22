@@ -12,13 +12,20 @@ export const saveOTP = async (userId, otp) => {
 };
 
 export const verifyOTP = async (user, otp) => {
-  if (!user.otp || !user.otpExpires) return false;
-  if (user.otpExpires < new Date()) return false;
-  if (user.otp !== otp) return false;
+  if (!user?._id || typeof otp !== 'string' || !/^\\d{6}$/.test(otp)) return false;
+
+  // Consume the OTP atomically. A concurrent replay can no longer verify the
+  // same code twice because the first successful update removes it in MongoDB.
+  const verifiedUser = await User.findOneAndUpdate(
+    { _id: user._id, otp, otpExpires: { $gt: new Date() } },
+    { $unset: { otp: 1, otpExpires: 1 }, $set: { isVerified: true } },
+    { new: true }
+  );
+  if (!verifiedUser) return false;
+
   user.otp = undefined;
   user.otpExpires = undefined;
   user.isVerified = true;
-  await user.save();
   return true;
 };
 
