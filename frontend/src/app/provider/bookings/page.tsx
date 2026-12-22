@@ -36,6 +36,8 @@ export default function ProviderBookingsPage() {
   const locationWatchRef = useRef<number | null>(null);
   const [activeTrackingId, setActiveTrackingId] = useState<string | null>(null);
   const [uploadingPhotoId, setUploadingPhotoId] = useState<string | null>(null);
+  const [bookingOtps, setBookingOtps] = useState<Record<string, { start: string; completion: string }>>({});
+  const setBookingOtp = (id: string, kind: 'start' | 'completion', value: string) => setBookingOtps((current) => ({ ...current, [id]: { start: current[id]?.start || '', completion: current[id]?.completion || '', [kind]: value.replace(/\\D/g, '').slice(0, 6) } }));
 
   const { data: bookings, isLoading } = useQuery({
     queryKey: ['provider-bookings'],
@@ -137,7 +139,7 @@ export default function ProviderBookingsPage() {
   });
 
   const workStartMutation = useMutation({
-    mutationFn: (id: string) => api.post(`/bookings/${id}/work/start`),
+    mutationFn: ({ id, otp }: { id: string; otp: string }) => api.post(`/bookings/${id}/work/start`, { otp }),
     onSuccess: () => { toast.success('Work started'); qc.invalidateQueries({ queryKey: ['provider-bookings'] }); },
     onError: () => toast.error('Could not start work'),
   });
@@ -160,7 +162,7 @@ export default function ProviderBookingsPage() {
   };
 
   const completeMutation = useMutation({
-    mutationFn: (id: string) => api.post(`/bookings/${id}/complete`),
+    mutationFn: ({ id, otp }: { id: string; otp: string }) => api.post(`/bookings/${id}/complete`, { otp, providerNotes: '' }),
     onSuccess: (_res, id) => {
       toast.success('Service marked complete');
       if (activeTrackingId === id) stopTracking();
@@ -222,14 +224,24 @@ export default function ProviderBookingsPage() {
                 </Button>
               )}
               {b.status === 'on_the_way' && <Button size="sm" onClick={() => arrivedMutation.mutate(b._id)} disabled={arrivedMutation.isPending}>Mark Arrived</Button>}
-              {b.status === 'arrived' && <Button size="sm" onClick={() => workStartMutation.mutate(b._id)} disabled={workStartMutation.isPending}>Start Work</Button>}
+              {b.status === 'arrived' && (
+                <div className="flex w-full flex-wrap items-center gap-2">
+                  <label className="text-xs text-slate-600">Customer start OTP
+                    <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={bookingOtps[b._id]?.start || ''} onChange={(e) => setBookingOtp(b._id, 'start', e.target.value)} placeholder="6-digit OTP" className="mt-1 block w-36 rounded-lg border px-3 py-2 text-sm" />
+                  </label>
+                  <Button size="sm" onClick={() => workStartMutation.mutate({ id: b._id, otp: bookingOtps[b._id]?.start || '' })} disabled={workStartMutation.isPending || (bookingOtps[b._id]?.start || '').length !== 6}>Verify OTP & Start Work</Button>
+                </div>
+              )}
               {b.status === 'in_progress' && (
                 <>
                   <span className="text-xs text-green-600">Live location sharing</span>
                   <label className="block w-full text-xs text-slate-600">Upload work photo (JPG/PNG/WEBP, max 8 MB)<input type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block w-full text-xs" disabled={uploadingPhotoId === b._id} onChange={(e) => uploadWorkPhoto(b._id, e.target.files?.[0])} /></label>
                   <span className="text-xs text-slate-500">{b.workPhotos?.length || 0}/10 photos uploaded</span>
-                  <Button size="sm" onClick={() => completeMutation.mutate(b._id)} disabled={completeMutation.isPending || !(b.workPhotos?.length)}>
-                    Mark Complete
+                  <label className="block w-full text-xs text-slate-600">Customer completion OTP
+                    <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={bookingOtps[b._id]?.completion || ''} onChange={(e) => setBookingOtp(b._id, 'completion', e.target.value)} placeholder="6-digit OTP" className="mt-1 block w-36 rounded-lg border px-3 py-2 text-sm" />
+                  </label>
+                  <Button size="sm" onClick={() => completeMutation.mutate({ id: b._id, otp: bookingOtps[b._id]?.completion || '' })} disabled={completeMutation.isPending || !(b.workPhotos?.length) || (bookingOtps[b._id]?.completion || '').length !== 6}>
+                    Verify OTP & Complete
                   </Button>
                 </>
               )}
