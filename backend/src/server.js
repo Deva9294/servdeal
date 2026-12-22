@@ -26,7 +26,7 @@ const start = async () => {
     validateEnvironment();
     await connectDB();
     const catalogue = await syncCatalogue({ connect: false });
-    console.log(`✅ Master catalogue synced: ${catalogue.serviceCount} services, ${catalogue.categoryCount} categories`);
+    console.log(`✅ Master catalogue synced: ${catalogue.serviceCount} services, ${catalogue.skillCount} worker skills, ${catalogue.categoryCount} categories`);
     configureCloudinary();
     server.listen(PORT, () => {
       console.log(`✅ ServDeal API running on port ${PORT}`);

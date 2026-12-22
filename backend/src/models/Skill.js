@@ -3,6 +3,8 @@
 const skillSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, unique: true, trim: true },
+    slug: { type: String, trim: true, lowercase: true, sparse: true, unique: true },
+    service: { type: mongoose.Schema.Types.ObjectId, ref: 'Service', sparse: true, unique: true },
     category: { type: String, default: 'general', trim: true },
     icon: String,
     isActive: { type: Boolean, default: true },
