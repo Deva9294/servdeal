@@ -82,6 +82,7 @@ export const register = catchAsync(async (req, res) => {
 export const login = catchAsync(async (req, res) => {
   const { email, password } = validateLoginInput(req.body);
   const user = await User.findOne({ email }).select('+password');
+  if (user?.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
   if (!user || !user.password || !(await user.comparePassword(password))) {
     throw new AppError('Invalid email or password', 401);
   }
@@ -133,6 +134,7 @@ export const verifyOtpLogin = catchAsync(async (req, res) => {
 
   let user = await User.findOne({ phone: normalizedPhone }).select('+otp +otpExpires');
   if (user) {
+    if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
     const valid = await verifyOTP(user, String(req.body.otp || ''));
     if (!valid) throw new AppError('Invalid or expired OTP', 400);
   } else {
@@ -214,6 +216,7 @@ export const verifyEmailOtp = catchAsync(async (req, res) => {
   const otp = String(req.body.otp || '');
   const user = await User.findOne({ email }).select('+otp +otpExpires');
   if (!user) throw new AppError('User not found', 404);
+  if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
 
   const valid = await verifyOTP(user, otp);
   if (!valid) throw new AppError('Invalid or expired OTP', 400);
