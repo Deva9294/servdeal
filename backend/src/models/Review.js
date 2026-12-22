@@ -20,6 +20,18 @@ const reviewSchema = new mongoose.Schema(
     isVisible: { type: Boolean, default: true },
     helpfulCount: { type: Number, default: 0 },
     reportedCount: { type: Number, default: 0 },
+    reports: [{
+      user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+      reason: { type: String, enum: ['spam', 'abuse', 'fake', 'privacy', 'irrelevant', 'other'], required: true },
+      details: { type: String, maxlength: 500, default: '' },
+      createdAt: { type: Date, default: Date.now },
+    }],
+    moderationLog: [{
+      moderator: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+      action: { type: String, enum: ['approved', 'hidden'], required: true },
+      note: { type: String, maxlength: 500, default: '' },
+      createdAt: { type: Date, default: Date.now },
+    }],
   },
   { timestamps: true }
 );
