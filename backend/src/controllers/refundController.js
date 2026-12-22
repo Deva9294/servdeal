@@ -7,6 +7,19 @@ import User from '../models/User.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
+
+const getCollectedBreakdown = (booking) => {
+  const walletOnlinePaid = Math.round((Number(booking.walletPaidAmount || 0) + Number(booking.onlinePaidAmount || 0)) * 100) / 100;
+  // Prefer actual wallet/gateway collection. Legacy advanceAmount is accepted
+  // only when a payment status confirms that the advance was collected.
+  const advancePaid = walletOnlinePaid > 0 ? walletOnlinePaid
+    : (booking.advancePaymentStatus === 'paid' || booking.paymentStatus === 'paid'
+      ? Math.round(Number(booking.advanceAmount || 0) * 100) / 100 : 0);
+  const finalPaid = booking.finalPaymentStatus === 'paid'
+    ? Math.round(Math.max(0, Number(booking.finalAmount || 0) - Number(booking.advanceAmount || 0)) * 100) / 100 : 0;
+  return { advancePaid, finalPaid, totalPaid: Math.round((advancePaid + finalPaid) * 100) / 100 };
+};
+
 export const requestRefund = catchAsync(async (req, res) => {
   const { bookingId, reason } = req.body;
   if (!mongoose.isValidObjectId(bookingId)) throw new AppError('Invalid booking.', 400);
@@ -17,13 +30,7 @@ export const requestRefund = catchAsync(async (req, res) => {
       const booking = await Booking.findOne({ _id: bookingId, customer: req.user._id }).session(session);
       if (!booking) throw new AppError('Booking not found', 404);
       if (['completed', 'paid'].includes(booking.status)) throw new AppError('Completed services cannot be refunded through this request.', 400);
-      const advancePaid = Math.round(Math.max(
-        Number(booking.walletPaidAmount || 0) + Number(booking.onlinePaidAmount || 0),
-        Number(booking.advanceAmount || 0)
-      ) * 100) / 100;
-      const finalPaid = booking.finalPaymentStatus === 'paid'
-        ? Math.max(0, Number(booking.finalAmount || 0) - Number(booking.advanceAmount || 0)) : 0;
-      const collected = Math.round((advancePaid + finalPaid) * 100) / 100;
+      const { totalPaid: collected } = getCollectedBreakdown(booking);
       if (collected <= 0 || !['paid'].includes(booking.paymentStatus) && !['paid'].includes(booking.advancePaymentStatus) && booking.finalPaymentStatus !== 'paid') {
         throw new AppError('Refund is available only after confirmed payment.', 409);
       }
@@ -92,6 +99,30 @@ export const approveRefund = catchAsync(async (req, res) => {
   res.json({ success: true, data: refund });
 });
 
+export const rejectRefund = catchAsync(async (req, res) => {
+  const session = await mongoose.startSession();
+  let refund;
+  try {
+    await session.withTransaction(async () => {
+      refund = await Refund.findOneAndUpdate(
+        { _id: req.params.id, status: 'pending' },
+        { $set: { status: 'rejected', approvedBy: req.user._id, notes: String(req.body?.notes || 'Refund request rejected').slice(0, 1000) } },
+        { new: true, session }
+      );
+      if (!refund) throw new AppError('Pending refund request not found.', 409);
+      const booking = await Booking.findOneAndUpdate(
+        { _id: refund.booking, refundReservedAmount: { $gte: refund.amount } },
+        { $inc: { refundReservedAmount: -refund.amount } },
+        { new: true, session }
+      );
+      if (!booking) throw new AppError('Refund reservation is missing; manual reconciliation is required.', 409);
+    });
+  } finally {
+    await session.endSession();
+  }
+  res.json({ success: true, data: refund });
+});
+
 export const processRefund = catchAsync(async (req, res) => {
   const session = await mongoose.startSession();
   let outcome;
@@ -123,13 +154,7 @@ export const processRefund = catchAsync(async (req, res) => {
         processedAt: new Date(),
       }], { session });
       await User.findByIdAndUpdate(refund.user, { $inc: { walletBalance: amount } }, { session });
-      const advancePaid = Math.round(Math.max(
-        Number(booking.walletPaidAmount || 0) + Number(booking.onlinePaidAmount || 0),
-        Number(booking.advanceAmount || 0)
-      ) * 100) / 100;
-      const finalPaid = booking.finalPaymentStatus === 'paid'
-        ? Math.max(0, Number(booking.finalAmount || 0) - Number(booking.advanceAmount || 0)) : 0;
-      const totalPaid = Math.round((advancePaid + finalPaid) * 100) / 100;
+      const { advancePaid, totalPaid } = getCollectedBreakdown(booking);
       const totalRefunded = Math.round(Number(booking.refundedAmount || 0) * 100) / 100;
       const statusUpdate = {};
       if (totalRefunded >= advancePaid) statusUpdate.advancePaymentStatus = 'refunded';
