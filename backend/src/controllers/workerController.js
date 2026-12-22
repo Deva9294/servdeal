@@ -1,5 +1,6 @@
 import Worker from '../models/Worker.js';
 import JobPost from '../models/JobPost.js';
+import Skill from '../models/Skill.js';
 import { AppError } from '../utils/AppError.js';
 import { catchAsync } from '../utils/catchAsync.js';
 
@@ -21,9 +22,12 @@ export const registerWorker = catchAsync(async (req, res) => {
 
   const { skills, experienceYears, expectedDailyWage, expectedMonthlySalary, availabilityType, workingRadiusKm, location } = req.body;
   if (!Array.isArray(skills) || skills.length === 0) throw new AppError('Select at least one skill.', 400);
+  const uniqueSkills = [...new Set(skills.map((value) => String(value)))];
+  const validSkills = await Skill.find({ _id: { $in: uniqueSkills }, isActive: true }).select('_id');
+  if (validSkills.length !== uniqueSkills.length) throw new AppError('One or more selected skills are not active in the master service catalogue.', 400);
   const worker = await Worker.create({
     user: req.user._id,
-    skills,
+    skills: validSkills.map((skill) => skill._id),
     experienceYears: Number(experienceYears || 0),
     expectedDailyWage: Number(expectedDailyWage || 0),
     expectedMonthlySalary: Number(expectedMonthlySalary || 0),
@@ -45,9 +49,16 @@ export const updateMyWorkerProfile = catchAsync(async (req, res) => {
   const worker = await Worker.findOne({ user: req.user._id });
   if (!worker) throw new AppError('Worker profile not found', 404);
 
-  const allowedFields = ['skills', 'experienceYears', 'expectedDailyWage', 'expectedMonthlySalary', 'availabilityType', 'availableForWork', 'availability', 'workingRadiusKm', 'bio'];
+  const allowedFields = ['experienceYears', 'expectedDailyWage', 'expectedMonthlySalary', 'availabilityType', 'availableForWork', 'availability', 'workingRadiusKm', 'bio'];
   for (const field of allowedFields) {
     if (req.body[field] !== undefined) worker[field] = req.body[field];
+  }
+  if (req.body.skills !== undefined) {
+    if (!Array.isArray(req.body.skills)) throw new AppError('Skills must be an array.', 400);
+    const uniqueSkills = [...new Set(req.body.skills.map((value) => String(value)))];
+    const validSkills = await Skill.find({ _id: { $in: uniqueSkills }, isActive: true }).select('_id');
+    if (validSkills.length !== uniqueSkills.length) throw new AppError('One or more selected skills are not active in the master service catalogue.', 400);
+    worker.skills = validSkills.map((skill) => skill._id);
   }
   if (req.body.location !== undefined) worker.location = normalizeLocation(req.body.location);
   await worker.save();
