@@ -1,11 +1,4 @@
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
-import { normalizeIndianPhone } from '../utils/phone.js';
-
-const otpKeyGenerator = (req) => {
-  const phone = normalizeIndianPhone(req.body?.phone);
-  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-  return `${ipKeyGenerator(req.ip)}:${phone || email || 'unknown'}`;
-};
+import rateLimit from 'express-rate-limit';
 
 export const otpSendLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -13,7 +6,6 @@ export const otpSendLimiter = rateLimit({
   message: { success: false, message: 'Too many OTP requests. Try again in 15 minutes.' },
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: otpKeyGenerator,
 });
 
 export const otpVerifyLimiter = rateLimit({
@@ -22,5 +14,4 @@ export const otpVerifyLimiter = rateLimit({
   message: { success: false, message: 'Too many verification attempts.' },
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: otpKeyGenerator,
 });
