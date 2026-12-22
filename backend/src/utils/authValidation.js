@@ -13,7 +13,7 @@ export const validateRegistrationInput = (body = {}) => {
 
   if (!name || name.length > 80) throw new AppError('Name is required and must be 80 characters or fewer.', 400);
   if (!EMAIL_PATTERN.test(email) || email.length > 254) throw new AppError('Enter a valid email address.', 400);
-  if (password.length < 8 || password.length > 72) {
+  if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
     throw new AppError('Password must be between 8 and 72 characters.', 400);
   }
 
@@ -35,7 +35,7 @@ export const validateLoginInput = (body = {}) => {
 };
 
 export const validateNewPassword = (value) => {
-  if (typeof value !== 'string' || value.length < 8 || value.length > 72) {
+  if (typeof value !== 'string' || value.length < 8 || Buffer.byteLength(value, 'utf8') > 72) {
     throw new AppError('Password must be between 8 and 72 characters.', 400);
   }
   return value;
