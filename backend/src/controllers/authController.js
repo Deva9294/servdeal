@@ -11,7 +11,7 @@ import { generateOTP, saveOTP, verifyOTP } from '../services/otpService.js';
 import { sendSmsOtp } from '../services/smsService.js';
 import { sendEmailOtp as sendEmailOtpService, sendPasswordResetEmail } from '../services/emailService.js';
 import { normalizeIndianPhone } from '../utils/phone.js';
-import { normalizeEmail, validateLoginInput, validateRegistrationInput, validateNewPassword } from '../utils/authValidation.js';
+import { normalizeEmail, isValidEmail, validateLoginInput, validateRegistrationInput, validateNewPassword } from '../utils/authValidation.js';
 import { hashPendingPhoneOTP } from '../utils/phoneOtpSecurity.js';
 
 const sendTokens = (user, res) => {
