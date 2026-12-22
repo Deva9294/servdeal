@@ -7,9 +7,9 @@ const router = Router();
 
 router.use(protect);
 
-router.post('/', ctrl.createBooking);
-router.get('/my', ctrl.getMyBookings);
-router.delete('/:id/my-history', ctrl.deleteMyFailedBooking);
+router.post('/', restrictTo('customer'), ctrl.createBooking);
+router.get('/my', restrictTo('customer'), ctrl.getMyBookings);
+router.delete('/:id/my-history', restrictTo('customer'), ctrl.deleteMyFailedBooking);
 router.get('/provider', restrictTo('provider'), ctrl.getProviderBookings);
 router.get('/:id/tracking', ctrl.getBookingTracking);
 router.get('/:id', ctrl.getBooking);
