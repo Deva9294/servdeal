@@ -21,10 +21,11 @@ export default function WorkerProfilePage() {
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [skillSearch, setSkillSearch] = useState('');
   useEffect(() => {
-    Promise.all([api.get('/skills'), api.get('/workers/me')]).then(([skillsResponse, profileResponse]) => {
-      setCatalogue(skillsResponse.data.skills || []);
-      setSelectedSkills((profileResponse.data.worker?.skills || []).map((skill: { _id: string }) => skill._id));
-    }).catch(() => toast.error('Could not load the master service catalogue.'));
+    Promise.allSettled([api.get('/skills'), api.get('/workers/me')]).then(([skillsResult, profileResult]) => {
+      if (skillsResult.status === 'fulfilled') setCatalogue(skillsResult.value.data.skills || []);
+      else toast.error('Could not load the master service catalogue.');
+      if (profileResult.status === 'fulfilled') setSelectedSkills((profileResult.value.data.worker?.skills || []).map((skill: { _id: string }) => skill._id));
+    });
   }, []);
   const filteredSkills = useMemo(() => catalogue.filter((skill) => skill.name.toLowerCase().includes(skillSearch.trim().toLowerCase())), [catalogue, skillSearch]);
 
