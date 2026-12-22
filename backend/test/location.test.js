@@ -203,3 +203,17 @@ test('GET /auth/me never exposes OTP or refresh-token fields', async () => {
   assert.equal(response.body.user.refreshToken, undefined);
   assert.equal(response.body.user.password, undefined);
 });
+
+test('account OTPs are stored as keyed hashes and can be consumed only once', async () => {
+  const { saveOTP, verifyOTP } = await import('../src/services/otpService.js');
+  await saveOTP(user._id, '123456');
+
+  const stored = await mongoose.model('User').findById(user._id).select('+otp +otpExpires');
+  assert.notEqual(stored.otp, '123456');
+  assert.equal(stored.otp.length, 64);
+
+  const valid = await verifyOTP(stored, '123456');
+  assert.equal(valid, true);
+  const replay = await verifyOTP(stored, '123456');
+  assert.equal(replay, false);
+});
