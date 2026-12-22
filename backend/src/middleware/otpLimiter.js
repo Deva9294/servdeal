@@ -22,5 +22,5 @@ export const otpVerifyLimiter = rateLimit({
   message: { success: false, message: 'Too many verification attempts.' },
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => req.body?.phone || req.ip,
+  keyGenerator: otpKeyGenerator,
 });
