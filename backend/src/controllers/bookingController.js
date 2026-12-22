@@ -13,6 +13,9 @@ import Wallet from '../models/Wallet.js';
 import User from '../models/User.js';
 import WalletTransaction from '../models/WalletTransaction.js';
 import { debitWalletForBooking, refundWalletForBooking } from './walletController.js';
+import { generateBookingStartOTP, verifyBookingStartOTP } from '../services/otpService.js';
+import { sendSmsOtp } from '../services/smsService.js';
+import BookingOTP from '../models/BookingOTP.js';
 
 const distanceKm = (a, b) => {
   const toRad = (v) => (v * Math.PI) / 180;
@@ -426,13 +429,39 @@ export const markArrived = catchAsync(async (req, res) => {
   res.json({ success: true, data: booking });
 });
 
+export const sendBookingStartOTP = catchAsync(async (req, res) => {
+  const booking = await Booking.findOne({
+    _id: req.params.id,
+    customer: req.user._id,
+    status: 'arrived',
+  });
+  if (!booking) throw new AppError('OTP can be requested only for your booking after the provider arrives.', 404);
+
+  const customer = await User.findById(req.user._id).select('phone');
+  if (!customer?.phone) throw new AppError('A verified mobile number is required for start verification.', 400);
+
+  const otp = await generateBookingStartOTP(booking._id);
+  try {
+    await sendSmsOtp(customer.phone, otp);
+  } catch (error) {
+    await BookingOTP.deleteOne({ booking: booking._id });
+    console.error('[Booking start OTP]', error.message);
+    throw new AppError('Could not send the service-start OTP. Please try again later.', 503);
+  }
+
+  res.json({ success: true, message: 'Service-start OTP sent to your registered mobile number.' });
+});
+
 export const startWork = catchAsync(async (req, res) => {
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider not found', 404);
   const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id, status: 'arrived' });
   if (!booking) throw new AppError('Provider must mark arrival before starting work', 400);
+  const otpVerified = await verifyBookingStartOTP(booking._id, String(req.body.otp || ''));
+  if (!otpVerified) throw new AppError('Enter the valid customer OTP to start this service.', 400);
+  booking.otpVerifiedStart = true;
   booking.status = 'in_progress';
-  pushTimeline(booking, 'in_progress', 'Service work started');
+  pushTimeline(booking, 'in_progress', 'Customer OTP verified; service work started');
   await booking.save();
   const io = req.app.get('io');
   const payload = { bookingId: booking._id, status: 'in_progress' };
