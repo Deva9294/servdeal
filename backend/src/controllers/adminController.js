@@ -70,7 +70,7 @@ export const getDashboardStats = catchAsync(async (req, res) => {
 });
 
 export const getUsers = catchAsync(async (req, res) => {
-  const users = await User.find().select('-password').sort('-createdAt').limit(100);
+  const users = await User.find().select('-password -otp -otpExpires -refreshToken').sort('-createdAt').limit(100);
   res.json({ success: true, data: users });
 });
 
@@ -100,7 +100,7 @@ export const updateUser = catchAsync(async (req, res) => {
   const user = await User.findByIdAndUpdate(req.params.id, { $set: update }, {
     new: true,
     runValidators: true,
-  }).select('-password');
+  }).select('-password -otp -otpExpires -refreshToken');
 
   if (!user) throw new AppError('User not found.', 404);
   res.json({ success: true, data: user });
