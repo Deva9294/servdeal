@@ -47,10 +47,10 @@ router.get('/pricing/rules', protect, restrictTo('admin'), getPricingRules);
 router.post('/pricing/rules', protect, restrictTo('admin'), createPricingRule);
 
 // OTP Security
-router.post('/bookings/:id/otp/start', protect, generateStartOTP);
-router.post('/bookings/:id/otp/start/verify', protect, verifyStartOTP);
-router.post('/bookings/:id/otp/complete', protect, generateCompleteOTP);
-router.post('/bookings/:id/otp/complete/verify', protect, verifyCompleteOTP);
+router.post('/bookings/:id/otp/start', protect, restrictTo('customer'), generateStartOTP);
+router.post('/bookings/:id/otp/start/verify', protect, restrictTo('provider'), verifyStartOTP);
+router.post('/bookings/:id/otp/complete', protect, restrictTo('customer'), generateCompleteOTP);
+router.post('/bookings/:id/otp/complete/verify', protect, restrictTo('provider'), verifyCompleteOTP);
 
 // Subscriptions
 router.get('/subscriptions/plans', getSubscriptionPlans);
