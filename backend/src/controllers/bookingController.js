@@ -354,41 +354,56 @@ export const rejectBooking = catchAsync(async (req, res) => {
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider not found', 404);
 
+  const existingBooking = await Booking.findOne({
+    _id: req.params.id, provider: provider._id, status: 'pending', paymentStatus: 'paid',
+  });
+  if (!existingBooking) throw new AppError('Booking is no longer available or its advance payment is not confirmed.', 409);
+
+  // Refund only the amount confirmed as collected. New bookings store the exact
+  // wallet + PayU split; advanceAmount is a legacy fallback for paid records.
+  const recordedCollection = Math.round((
+    Number(existingBooking.walletPaidAmount || 0) + Number(existingBooking.onlinePaidAmount || 0)
+  ) * 100) / 100;
+  const refundAmount = recordedCollection > 0
+    ? recordedCollection
+    : Math.round(Number(existingBooking.advanceAmount || 0) * 100) / 100;
+  if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
+    throw new AppError('Confirmed collection amount is missing; booking was not cancelled. Please reconcile the payment first.', 409);
+  }
+
+  // Credit first with a stable idempotency key, then transition the booking.
+  // If the status update is retried, the refund ledger prevents a second credit.
+  await refundWalletForBooking({
+    userId: existingBooking.customer, bookingId: existingBooking._id, amount: refundAmount,
+    reason: `Wallet refund for provider-declined booking ${existingBooking.bookingId}`,
+  });
+
   const booking = await Booking.findOneAndUpdate(
-    { _id: req.params.id, provider: provider._id, status: 'pending', paymentStatus: 'paid' },
-    { $set: { status: 'cancelled' }, $push: { timeline: { status: 'cancelled', note: 'Provider declined the booking' } } },
+    { _id: existingBooking._id, provider: provider._id, status: 'pending', paymentStatus: 'paid' },
+    {
+      $set: { status: 'cancelled', paymentStatus: 'refunded', advancePaymentStatus: 'refunded' },
+      $push: { timeline: { status: 'cancelled', note: 'Provider declined the booking; confirmed payment returned to wallet' } },
+    },
     { new: true }
   );
-  if (!booking) throw new AppError('Booking is no longer available or its advance payment is not confirmed.', 409);
-
-  if (Number(booking.walletPaidAmount || 0) > 0) {
-    await refundWalletForBooking({
-      userId: booking.customer, bookingId: booking._id,
-      amount: booking.walletPaidAmount,
-      reason: `Wallet refund for provider-declined booking ${booking.bookingId}`,
-    });
-    booking.paymentStatus = 'failed';
-    booking.advancePaymentStatus = 'failed';
-    await booking.save();
-  }
+  if (!booking) throw new AppError('Refund was safely recorded, but the booking status changed. Please refresh the booking.', 409);
 
   provider.cancelledJobs = Number(provider.cancelledJobs || 0) + 1;
   await provider.save();
   await Notification.create({
     user: booking.customer,
     title: 'Booking Declined',
-    message: `Your booking ${booking.bookingId} was declined by the provider. Please choose another available provider or contact support.`,
+    message: `Your booking ${booking.bookingId} was declined by the provider. ₹${refundAmount.toFixed(2)} has been returned to your ServDeal wallet. Please choose another available provider or contact support.`,
     type: 'booking',
   });
 
   const io = req.app.get('io');
-  const rejectedPayload = { bookingId: booking._id, status: 'cancelled' };
+  const rejectedPayload = { bookingId: booking._id, status: 'cancelled', refundAmount };
   io?.to(`user:${booking.customer}`).emit('booking:rejected', rejectedPayload);
   io?.to(`booking:${booking._id}`).emit('booking:rejected', rejectedPayload);
 
-  res.json({ success: true, data: booking });
+  res.json({ success: true, data: booking, refund: { amount: refundAmount, destination: 'wallet' } });
 });
-
 export const startJob = catchAsync(async (req, res) => {
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider not found', 404);
