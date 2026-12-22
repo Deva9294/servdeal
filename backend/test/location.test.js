@@ -137,3 +137,50 @@ test('booking start OTP can only be consumed once under concurrent requests', as
   assert.equal(results.filter(Boolean).length, 1);
   assert.equal(results.filter((value) => !value).length, 1);
 });
+
+test('sending a first-time phone OTP does not create an unverified user', async () => {
+  const phone = '9000000003';
+  const response = await request(app)
+    .post('/api/v1/auth/otp/send')
+    .send({ phone })
+    .expect(200);
+
+  assert.equal(response.body.success, true);
+  const existingUser = await mongoose.model('User').findOne({ phone });
+  assert.equal(existingUser, null);
+
+  const PendingPhoneOTP = (await import('../src/models/PendingPhoneOTP.js')).default;
+  const pending = await PendingPhoneOTP.findOne({ phone });
+  assert.ok(pending);
+  assert.notEqual(pending.otpHash, '123456');
+  assert.ok(pending.expiresAt > new Date());
+});
+
+test('first-time phone account is created only after correct OTP verification', async () => {
+  const phone = '9000000004';
+  const PendingPhoneOTP = (await import('../src/models/PendingPhoneOTP.js')).default;
+  const { hashPendingPhoneOTP } = await import('../src/utils/phoneOtpSecurity.js');
+  await PendingPhoneOTP.create({
+    phone,
+    otpHash: hashPendingPhoneOTP(phone, '654321'),
+    expiresAt: new Date(Date.now() + 60_000),
+    attempts: 0,
+  });
+
+  const response = await request(app)
+    .post('/api/v1/auth/otp/verify')
+    .send({ phone, otp: '654321' })
+    .expect(200);
+
+  assert.equal(response.body.success, true);
+  assert.equal(response.body.user.role, 'customer');
+  const createdUser = await mongoose.model('User').findOne({ phone });
+  assert.ok(createdUser);
+  assert.equal(createdUser.isVerified, true);
+  assert.ok(await mongoose.model('Wallet').findOne({ user: createdUser._id }));
+
+  await request(app)
+    .post('/api/v1/auth/otp/verify')
+    .send({ phone, otp: '654321' })
+    .expect(400);
+});
