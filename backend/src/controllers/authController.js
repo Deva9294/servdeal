@@ -1,4 +1,6 @@
+import { randomBytes } from 'crypto';
 import User from '../models/User.js';
+import PendingPhoneOTP from '../models/PendingPhoneOTP.js';
 import Wallet from '../models/Wallet.js';
 import Provider from '../models/Provider.js';
 import ProviderProfile from '../models/ProviderProfile.js';
@@ -10,6 +12,7 @@ import { sendSmsOtp } from '../services/smsService.js';
 import { sendEmailOtp as sendEmailOtpService, sendPasswordResetEmail } from '../services/emailService.js';
 import { normalizeIndianPhone } from '../utils/phone.js';
 import { normalizeEmail, validateLoginInput, validateRegistrationInput, validateNewPassword } from '../utils/authValidation.js';
+import { hashPendingPhoneOTP } from '../utils/phoneOtpSecurity.js';
 
 const sendTokens = (user, res) => {
   const payload = { id: user._id, role: user.role };
@@ -89,34 +92,37 @@ export const sendOtp = catchAsync(async (req, res) => {
   const normalizedPhone = normalizeIndianPhone(req.body.phone);
   if (!normalizedPhone) throw new AppError('Enter valid 10-digit Indian mobile number', 400);
 
-  let user = await User.findOne({ phone: normalizedPhone });
-  if (!user) {
-    user = await User.create({
-      name: 'User',
-      email: `${normalizedPhone}@servdeal.temp`,
-      phone: normalizedPhone,
-      password: Math.random().toString(36),
-    });
-    await Wallet.create({ user: user._id });
+  const user = await User.findOne({ phone: normalizedPhone });
+  const otp = generateOTP();
+  const expiresAt = new Date(Date.now() + Number(process.env.OTP_EXPIRE_MINUTES || 10) * 60 * 1000);
+
+  if (user) {
+    await saveOTP(user._id, otp);
+  } else {
+    // Do not reserve a phone number or create an account until the owner proves
+    // possession of the number by successfully verifying this one-time code.
+    await PendingPhoneOTP.findOneAndUpdate(
+      { phone: normalizedPhone },
+      { $set: { otpHash: hashPendingPhoneOTP(normalizedPhone, otp), expiresAt, attempts: 0 } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
   }
 
-  const otp = generateOTP();
-  await saveOTP(user._id, otp);
-
-  let smsSent = false;
   try {
     await sendSmsOtp(normalizedPhone, otp);
-    smsSent = true;
   } catch (err) {
     console.error('[OTP SMS]', err.message);
-    if (process.env.NODE_ENV === 'production' && process.env.OTP_EXPOSE_IN_RESPONSE !== 'true') {
-      throw new AppError('Could not send SMS. Check SMS_PROVIDER settings.', 503);
+    if (user) {
+      await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
+    } else {
+      await PendingPhoneOTP.deleteOne({ phone: normalizedPhone });
     }
+    throw new AppError('Could not send SMS. Check SMS_PROVIDER settings.', 503);
   }
 
   res.json({
     success: true,
-    message: smsSent ? 'OTP sent to your mobile' : 'OTP generated (SMS not configured)',
+    message: 'If the number is eligible, an OTP has been sent.',
     phone: normalizedPhone,
   });
 });
@@ -125,11 +131,40 @@ export const verifyOtpLogin = catchAsync(async (req, res) => {
   const normalizedPhone = normalizeIndianPhone(req.body.phone);
   if (!normalizedPhone) throw new AppError('Invalid phone number', 400);
 
-  const user = await User.findOne({ phone: normalizedPhone }).select('+otp +otpExpires');
-  if (!user) throw new AppError('User not found', 404);
+  let user = await User.findOne({ phone: normalizedPhone }).select('+otp +otpExpires');
+  if (user) {
+    const valid = await verifyOTP(user, String(req.body.otp || ''));
+    if (!valid) throw new AppError('Invalid or expired OTP', 400);
+  } else {
+    const otp = String(req.body.otp || '');
+    if (!/^\\d{6}$/.test(otp)) throw new AppError('Invalid or expired OTP', 400);
 
-  const valid = await verifyOTP(user, req.body.otp);
-  if (!valid) throw new AppError('Invalid or expired OTP', 400);
+    const pending = await PendingPhoneOTP.findOneAndDelete({
+      phone: normalizedPhone,
+      otpHash: hashPendingPhoneOTP(normalizedPhone, otp),
+      expiresAt: { $gt: new Date() },
+      attempts: { $lt: 5 },
+    });
+    if (!pending) {
+      await PendingPhoneOTP.updateOne(
+        { phone: normalizedPhone, expiresAt: { $gt: new Date() }, attempts: { $lt: 5 } },
+        { $inc: { attempts: 1 } }
+      );
+      throw new AppError('Invalid or expired OTP', 400);
+    }
+
+    // New phone-based accounts are created only after successful OTP proof.
+    user = await User.create({
+      name: 'User',
+      email: `${normalizedPhone}@servdeal.temp`,
+      phone: normalizedPhone,
+      password: randomBytes(32).toString('hex'),
+      role: 'customer',
+      isVerified: true,
+    });
+    await Wallet.create({ user: user._id });
+  }
+
   return sendTokens(user, res);
 });
 
