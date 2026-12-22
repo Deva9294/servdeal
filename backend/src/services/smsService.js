@@ -19,6 +19,7 @@ export async function sendSmsOtp(phone, otp) {
     if (process.env.NODE_ENV === 'production') {
       throw new Error('Console SMS delivery is disabled in production. Configure Twilio or MSG91.');
     }
+    if (process.env.NODE_ENV === 'test') return { success: true, provider: 'test-console' };
     console.log(`[SMS:console] To +91${normalized}: ${message}`);
     return { success: true, provider: 'console' };
   }
@@ -34,6 +35,7 @@ export async function sendSmsOtp(phone, otp) {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('No production SMS provider is configured. Set SMS_PROVIDER to twilio or msg91.');
   }
+  if (process.env.NODE_ENV === 'test') return { success: true, provider: 'test-console' };
   console.log(`[SMS:dev-console] To +91${normalized}: ${message}`);
   return { success: true, provider: 'dev-console' };
 }
