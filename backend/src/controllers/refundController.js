@@ -3,6 +3,7 @@ import Refund from '../models/Refund.js';
 import Booking from '../models/Booking.js';
 import Wallet from '../models/Wallet.js';
 import WalletTransaction from '../models/WalletTransaction.js';
+import User from '../models/User.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
