@@ -1,6 +1,6 @@
 import { AppError } from './AppError.js';
 
-const EMAIL_PATTERN = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\\.[^\s@]+$/;
 const ALLOWED_REGISTRATION_ROLES = new Set(['customer', 'provider', 'worker', 'employer', 'employee']);
 
 export const normalizeEmail = (value) =>
