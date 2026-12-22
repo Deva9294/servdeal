@@ -38,3 +38,41 @@ export const getReviews = catchAsync(async (req, res) => {
     .sort('-createdAt');
   res.json({ success: true, data: reviews });
 });
+
+
+export const reportReview = catchAsync(async (req, res) => {
+  const { reason, details = '' } = req.body;
+  const allowed = ['spam', 'abuse', 'fake', 'privacy', 'irrelevant', 'other'];
+  if (!allowed.includes(reason)) throw new AppError('Choose a valid report reason.', 400);
+  const review = await Review.findById(req.params.id);
+  if (!review || !review.isVisible) throw new AppError('Review not found.', 404);
+  if (String(review.customer) === String(req.user._id)) throw new AppError('You cannot report your own review.', 400);
+  if (review.reports.some((item) => String(item.user) === String(req.user._id))) {
+    throw new AppError('You have already reported this review.', 409);
+  }
+  review.reports.push({ user: req.user._id, reason, details: String(details).trim().slice(0, 500) });
+  review.reportedCount = review.reports.length;
+  await review.save();
+  res.status(201).json({ success: true, message: 'Review report submitted for moderation.' });
+});
+
+export const moderateReview = catchAsync(async (req, res) => {
+  const { action, note = '' } = req.body;
+  if (!['approved', 'hidden'].includes(action)) throw new AppError('Choose approved or hidden moderation action.', 400);
+  const review = await Review.findById(req.params.id);
+  if (!review) throw new AppError('Review not found.', 404);
+  review.isVisible = action === 'approved';
+  review.isModerated = true;
+  review.moderationResult = { ...review.moderationResult?.toObject?.(), status: action === 'approved' ? 'approved' : 'rejected', reason: String(note).slice(0, 500) };
+  review.moderationLog.push({ moderator: req.user._id, action, note: String(note).slice(0, 500) });
+  await review.save();
+
+  const visibleReviews = await Review.find({ provider: review.provider, isVisible: { $ne: false } });
+  const provider = await Provider.findById(review.provider);
+  if (provider) {
+    provider.reviewCount = visibleReviews.length;
+    provider.rating = visibleReviews.length ? visibleReviews.reduce((sum, item) => sum + item.rating, 0) / visibleReviews.length : 0;
+    await provider.save();
+  }
+  res.json({ success: true, data: review });
+});
