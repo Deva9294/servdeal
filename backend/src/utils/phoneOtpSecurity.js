@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'crypto';
+import { createHmac } from 'crypto';
 
 export const hashPendingPhoneOTP = (phone, otp) => {
   const secret = process.env.JWT_SECRET;
@@ -8,8 +8,3 @@ export const hashPendingPhoneOTP = (phone, otp) => {
     .digest('hex');
 };
 
-export const matchesPendingPhoneOTP = (phone, otp, storedHash) => {
-  const candidate = Buffer.from(hashPendingPhoneOTP(phone, otp), 'hex');
-  const stored = Buffer.from(String(storedHash || ''), 'hex');
-  return candidate.length === stored.length && timingSafeEqual(candidate, stored);
-};
