@@ -353,7 +353,10 @@ export const googleLogin = catchAsync(async (req, res) => {
 });
 
 export const getMe = catchAsync(async (req, res) => {
-  res.json({ success: true, user: req.user });
+  const user = await User.findById(req.user._id)
+    .select('-password -otp -otpExpires -refreshToken');
+  if (!user) throw new AppError('User not found', 404);
+  res.json({ success: true, user });
 });
 
 export const logout = catchAsync(async (req, res) => {
