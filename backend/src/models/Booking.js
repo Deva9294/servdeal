@@ -83,6 +83,10 @@ const bookingSchema = new mongoose.Schema(
     payuPaymentLink: { type: String },
     payuTxnId: { type: String },
 
+    // One-time customer confirmation flags for the legacy OTP endpoints.
+    otpVerifiedStart: { type: Boolean, default: false },
+    otpVerifiedComplete: { type: Boolean, default: false },
+
     // Timeline & tracking
     timeline: [timelineSchema],
     providerLocation: {
