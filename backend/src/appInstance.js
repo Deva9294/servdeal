@@ -14,6 +14,10 @@ import { initSocket } from './socket/index.js';
 
 const app = express();
 
+// Render terminates TLS at one trusted reverse proxy. This keeps req.ip accurate
+// for rate limits and audit logs without trusting arbitrary forwarded chains.
+app.set('trust proxy', process.env.NODE_ENV === 'production' ? 1 : false);
+
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000')
   .split(',')
   .map((o) => o.trim())
