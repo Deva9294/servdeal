@@ -28,7 +28,7 @@ export const validateRegistrationInput = (body = {}) => {
 export const validateLoginInput = (body = {}) => {
   const email = normalizeEmail(body.email);
   const password = typeof body.password === 'string' ? body.password : '';
-  if (!EMAIL_PATTERN.test(email) || email.length > 254 || !password || password.length > 72) {
+  if (!EMAIL_PATTERN.test(email) || email.length > 254 || !password || Buffer.byteLength(password, 'utf8') > 72) {
     throw new AppError('Invalid email or password.', 400);
   }
   return { email, password };
