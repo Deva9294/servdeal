@@ -206,7 +206,8 @@ export const sendEmailOtp = catchAsync(async (req, res) => {
 });
 
 export const verifyEmailOtp = catchAsync(async (req, res) => {
-  const { email, otp } = req.body;
+  const email = normalizeEmail(req.body.email);
+  const otp = String(req.body.otp || '');
   const user = await User.findOne({ email }).select('+otp +otpExpires');
   if (!user) throw new AppError('User not found', 404);
 
@@ -216,7 +217,7 @@ export const verifyEmailOtp = catchAsync(async (req, res) => {
 });
 
 export const resendEmailOtp = catchAsync(async (req, res) => {
-  const { email } = req.body;
+  const email = normalizeEmail(req.body.email);
   const user = await User.findOne({ email });
   if (!user) throw new AppError('User not found', 404);
 
@@ -275,7 +276,7 @@ export const resetPassword = catchAsync(async (req, res) => {
   const { otp } = req.body;
   const user = await User.findOne({ email }).select('+password +otp +otpExpires');
   if (!user) throw new AppError('User not found', 404);
-  const valid = await verifyOTP(user, otp);
+  const valid = await verifyOTP(user, String(otp || ''));
   if (!valid) throw new AppError('Invalid OTP', 400);
   user.password = password;
   await user.save();
