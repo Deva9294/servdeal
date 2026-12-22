@@ -12,7 +12,7 @@ export const saveOTP = async (userId, otp) => {
 };
 
 export const verifyOTP = async (user, otp) => {
-  if (!user?._id || typeof otp !== 'string' || !/^\\d{6}$/.test(otp)) return false;
+  if (!user?._id || typeof otp !== 'string' || !/^\d{6}$/.test(otp)) return false;
 
   // Consume the OTP atomically. A concurrent replay can no longer verify the
   // same code twice because the first successful update removes it in MongoDB.
