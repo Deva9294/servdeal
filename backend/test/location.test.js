@@ -219,3 +219,51 @@ test('account OTPs are stored as keyed hashes and can be consumed only once', as
   const replay = await verifyOTP(stored, '123456');
   assert.equal(replay, false);
 });
+
+test('profile update response never exposes OTP or refresh-token fields', async () => {
+  await mongoose.model('User').findByIdAndUpdate(user._id, {
+    otp: 'legacy-otp',
+    otpExpires: new Date(Date.now() + 60_000),
+    refreshToken: 'sensitive-refresh-token',
+  });
+
+  const response = await request(app)
+    .patch('/api/v1/users/me')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ name: 'Updated Customer' })
+    .expect(200);
+
+  assert.equal(response.body.data.otp, undefined);
+  assert.equal(response.body.data.otpExpires, undefined);
+  assert.equal(response.body.data.refreshToken, undefined);
+  assert.equal(response.body.data.password, undefined);
+});
+
+test('admin user listing never exposes authentication secrets', async () => {
+  const admin = await mongoose.model('User').create({
+    name: 'ServDeal Test Admin',
+    email: 'servdeal-admin-route-test@example.com',
+    phone: '9000000005',
+    password: 'TestPassword123!',
+    role: 'admin',
+  });
+  await mongoose.model('User').findByIdAndUpdate(admin._id, {
+    otp: 'legacy-otp',
+    otpExpires: new Date(Date.now() + 60_000),
+    refreshToken: 'sensitive-refresh-token',
+  });
+  const { signAccessToken } = await import('../src/utils/generateToken.js');
+  const adminToken = signAccessToken({ id: admin._id, role: admin.role });
+
+  const response = await request(app)
+    .get('/api/v1/admin/users')
+    .set('Authorization', `Bearer ${adminToken}`)
+    .expect(200);
+
+  const listedAdmin = response.body.data.find((item) => String(item._id) === String(admin._id));
+  assert.ok(listedAdmin);
+  assert.equal(listedAdmin.otp, undefined);
+  assert.equal(listedAdmin.otpExpires, undefined);
+  assert.equal(listedAdmin.refreshToken, undefined);
+  assert.equal(listedAdmin.password, undefined);
+});
