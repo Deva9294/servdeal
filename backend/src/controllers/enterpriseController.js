@@ -14,7 +14,7 @@ import TrustReport from '../models/TrustReport.js';
 import Review from '../models/Review.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
-import { findRankedProviders, updateProviderStats } from '../services/rankingService.js';
+import { findRankedProviders } from '../services/rankingService.js';
 import { autoAssignBooking, acceptBookingOffer, rejectBookingOffer } from '../services/assignmentService.js';
 import { calculateDynamicPrice } from '../services/pricingService.js';
 import { generateBookingStartOTP, verifyBookingStartOTP, generateBookingCompleteOTP, verifyBookingCompleteOTP } from '../services/otpService.js';
