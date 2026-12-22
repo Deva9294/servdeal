@@ -37,7 +37,7 @@ export default function ProviderBookingsPage() {
   const [activeTrackingId, setActiveTrackingId] = useState<string | null>(null);
   const [uploadingPhotoId, setUploadingPhotoId] = useState<string | null>(null);
   const [bookingOtps, setBookingOtps] = useState<Record<string, { start: string; completion: string }>>({});
-  const setBookingOtp = (id: string, kind: 'start' | 'completion', value: string) => setBookingOtps((current) => ({ ...current, [id]: { start: current[id]?.start || '', completion: current[id]?.completion || '', [kind]: value.replace(/\\D/g, '').slice(0, 6) } }));
+  const setBookingOtp = (id: string, kind: 'start' | 'completion', value: string) => setBookingOtps((current) => ({ ...current, [id]: { start: current[id]?.start || '', completion: current[id]?.completion || '', [kind]: value.replace(/\D/g, '').slice(0, 6) } }));
 
   const { data: bookings, isLoading } = useQuery({
     queryKey: ['provider-bookings'],
