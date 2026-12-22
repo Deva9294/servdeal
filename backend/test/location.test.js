@@ -184,3 +184,22 @@ test('first-time phone account is created only after correct OTP verification', 
     .send({ phone, otp: '654321' })
     .expect(400);
 });
+
+test('GET /auth/me never exposes OTP or refresh-token fields', async () => {
+  await mongoose.model('User').findByIdAndUpdate(user._id, {
+    otp: '123456',
+    otpExpires: new Date(Date.now() + 60_000),
+    refreshToken: 'sensitive-refresh-token',
+  });
+
+  const response = await request(app)
+    .get('/api/v1/auth/me')
+    .set('Authorization', `Bearer ${token}`)
+    .expect(200);
+
+  assert.equal(response.body.success, true);
+  assert.equal(response.body.user.otp, undefined);
+  assert.equal(response.body.user.otpExpires, undefined);
+  assert.equal(response.body.user.refreshToken, undefined);
+  assert.equal(response.body.user.password, undefined);
+});
