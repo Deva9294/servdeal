@@ -30,7 +30,7 @@ export const createReview = catchAsync(async (req, res) => {
 });
 
 export const getReviews = catchAsync(async (req, res) => {
-  const filter = {};
+  const filter = { isVisible: { $ne: false } };
   if (req.query.provider) filter.provider = req.query.provider;
   if (req.query.service) filter.service = req.query.service;
   const reviews = await Review.find(filter)
