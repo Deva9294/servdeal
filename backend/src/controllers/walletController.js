@@ -169,9 +169,12 @@ export const refundWalletForBooking = async ({ userId, bookingId, amount, reason
       const transactionId = `BOOKING-REFUND-${bookingId}`;
       const existing = await WalletTransaction.findOne({
         user: userId,
-        transactionId,
         type: 'refund',
         status: 'success',
+        $or: [
+          { transactionId },
+          { 'metadata.bookingId': String(bookingId), 'metadata.source': { $in: ['booking_refund', 'booking_failure_refund'] } },
+        ],
       }).session(session);
       if (existing) {
         const wallet = await Wallet.findOne({ user: userId }).session(session);
