@@ -78,3 +78,32 @@ test('PATCH /api/v1/users/me saves authenticated customer location', async () =>
   assert.equal(savedUser.location.lat, 12.34);
   assert.equal(savedUser.location.lng, 56.78);
 });
+
+test('customer accounts cannot access provider-only profile endpoints', async () => {
+  const response = await request(app)
+    .get('/api/v1/providers/profile/me')
+    .set('Authorization', `Bearer ${token}`)
+    .expect(403);
+
+  assert.equal(response.body.success, false);
+});
+
+test('customer booking endpoints reject non-customer roles before controller execution', async () => {
+  const providerUser = await mongoose.model('User').create({
+    name: 'ServDeal Test Provider',
+    email: 'servdeal-provider-route-test@example.com',
+    phone: '9000000002',
+    password: 'TestPassword123!',
+    role: 'provider',
+  });
+  const providerToken = (await import('../src/utils/generateToken.js'))
+    .signAccessToken({ id: providerUser._id, role: providerUser.role });
+
+  const response = await request(app)
+    .post('/api/v1/bookings')
+    .set('Authorization', `Bearer ${providerToken}`)
+    .send({})
+    .expect(403);
+
+  assert.equal(response.body.success, false);
+});
