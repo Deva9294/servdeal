@@ -174,11 +174,11 @@ export const verifyOtpLogin = catchAsync(async (req, res) => {
 
 export const sendEmailOtp = catchAsync(async (req, res) => {
   const email = normalizeEmail(req.body.email);
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
     throw new AppError('Valid email is required', 400);
   }
 
-  let user = await User.findOne({ email });
+  const user = await User.findOne({ email });
   if (!user) {
     return res.json({
       success: true,
@@ -190,19 +190,23 @@ export const sendEmailOtp = catchAsync(async (req, res) => {
   const otp = generateOTP();
   await saveOTP(user._id, otp);
 
-  let emailSent = false;
   try {
     await sendEmailOtpService(email, user.name, otp);
-    emailSent = true;
   } catch (err) {
     console.error('[Email OTP]', err.message);
+    await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
+    if (process.env.NODE_ENV === 'production') {
+      throw new AppError('Could not send email OTP. Please try again later.', 503);
+    }
+    return res.json({
+      success: true,
+      message: 'OTP generated for local testing (email delivery is not configured).',
+      email,
+      otp,
+    });
   }
 
-  res.json({
-    success: true,
-    message: emailSent ? 'OTP sent to your email' : 'OTP generated (email not configured)',
-    email,
-  });
+  res.json({ success: true, message: 'OTP sent to your email', email });
 });
 
 export const verifyEmailOtp = catchAsync(async (req, res) => {
@@ -224,23 +228,22 @@ export const resendEmailOtp = catchAsync(async (req, res) => {
   const otp = generateOTP();
   await saveOTP(user._id, otp);
 
-  let emailSent = false;
   try {
     await sendEmailOtpService(email, user.name, otp);
-    emailSent = true;
   } catch (err) {
     console.error('[Resend Email OTP]', err.message);
+    await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
+    if (process.env.NODE_ENV === 'production') {
+      throw new AppError('Could not resend email OTP. Please try again later.', 503);
+    }
+    return res.json({
+      success: true,
+      message: 'OTP regenerated for local testing (email delivery is not configured).',
+      otp,
+    });
   }
 
-  const exposeOtp =
-    !emailSent &&
-    (process.env.NODE_ENV === 'development' || process.env.OTP_EXPOSE_IN_RESPONSE === 'true');
-
-  res.json({
-    success: true,
-    message: emailSent ? 'New OTP sent to your email' : 'OTP regenerated (email not configured)',
-    ...(exposeOtp && { otp }),
-  });
+  res.json({ success: true, message: 'New OTP sent to your email' });
 });
 
 // =========================================
@@ -250,17 +253,15 @@ export const resendEmailOtp = catchAsync(async (req, res) => {
 export const forgotPassword = catchAsync(async (req, res) => {
   const email = normalizeEmail(req.body.email);
   const user = email ? await User.findOne({ email }) : null;
-  
+
   if (user) {
     const otp = generateOTP();
     await saveOTP(user._id, otp);
-
-    let emailSent = false;
     try {
       await sendPasswordResetEmail(user.email, user.name, otp);
-      emailSent = true;
     } catch (err) {
       console.error('[Forgot Password Email]', err.message);
+      await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
     }
   }
 
