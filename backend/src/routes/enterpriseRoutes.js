@@ -73,6 +73,6 @@ router.patch('/trust/reports/:id', protect, restrictTo('admin'), updateTrustRepo
 router.get('/analytics', protect, getAnalytics);
 
 // Real-Time Tracking
-router.post('/location/update', protect, restrictTo('provider', 'worker'), updateProviderLocation);
+router.post('/location/update', protect, restrictTo('provider'), updateProviderLocation);
 
 export default router;
