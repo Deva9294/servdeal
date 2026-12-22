@@ -174,7 +174,7 @@ export const verifyOtpLogin = catchAsync(async (req, res) => {
 
 export const sendEmailOtp = catchAsync(async (req, res) => {
   const email = normalizeEmail(req.body.email);
-  if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (!isValidEmail(email)) {
     throw new AppError('Valid email is required', 400);
   }
 
