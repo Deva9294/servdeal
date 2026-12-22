@@ -102,6 +102,5 @@ const providerSchema = new mongoose.Schema(
 
 providerSchema.index({ currentLocation: '2dsphere' });
 providerSchema.index({ verificationStatus: 1, categories: 1 });
-providerSchema.index({ user: 1 });
 
 export default mongoose.model('Provider', providerSchema);
