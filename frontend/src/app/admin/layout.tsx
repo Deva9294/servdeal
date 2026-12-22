@@ -18,6 +18,7 @@ const baseNavItems = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/providers', label: 'Providers', icon: Wrench },
+  { href: '/admin/services', label: 'Service Catalogue', icon: Wrench },
   { href: '/admin/bookings', label: 'Bookings', icon: Calendar },
   { href: '/admin/earnings', label: 'Earnings', icon: DollarSign },
   { href: '/admin/reviews', label: 'Reviews', icon: Star },
