@@ -43,6 +43,9 @@ export const getRankedProviders = catchAsync(async (req, res) => {
 export const triggerAutoAssign = catchAsync(async (req, res) => {
   const booking = await Booking.findById(req.params.id);
   if (!booking) throw new AppError('Booking not found', 404);
+  if (req.user.role === 'customer' && String(booking.customer) !== String(req.user._id)) {
+    throw new AppError('Not authorized to assign this booking.', 403);
+  }
   if (booking.provider) throw new AppError('Already assigned', 400);
 
   const io = req.app.get('io');
@@ -133,16 +136,15 @@ export const getPricingRules = catchAsync(async (req, res) => {
 
 // ========== OTP SECURITY ==========
 export const generateStartOTP = catchAsync(async (req, res) => {
-  const booking = await Booking.findById(req.params.id);
+  const booking = await Booking.findOne({ _id: req.params.id, customer: req.user._id });
   if (!booking) throw new AppError('Booking not found', 404);
-  if (booking.status !== 'confirmed') throw new AppError('Booking not confirmed yet', 400);
+  if (booking.status !== 'upcoming') throw new AppError('Booking must be accepted before the start OTP can be generated.', 409);
 
   const otp = await generateBookingStartOTP(booking._id);
-
   await Notification.create({
     user: booking.customer,
     title: 'Job Start OTP',
-    message: `Your OTP to start the job is ${otp}. Share it with your provider.`,
+    message: `Your OTP to start booking ${booking.bookingId} is ${otp}. Share it only with your assigned provider.`,
     type: 'otp',
   });
 
@@ -150,78 +152,67 @@ export const generateStartOTP = catchAsync(async (req, res) => {
 });
 
 export const verifyStartOTP = catchAsync(async (req, res) => {
-  const { otp } = req.body;
-  const valid = await verifyBookingStartOTP(req.params.id, otp);
-  if (!valid) throw new AppError('Invalid or expired OTP', 400);
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider profile not found', 404);
+  const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id, status: 'upcoming' });
+  if (!booking) throw new AppError('Assigned upcoming booking not found.', 404);
 
-  const booking = await Booking.findByIdAndUpdate(
-    req.params.id,
-    { status: 'ongoing', otpVerifiedStart: true },
-    { new: true }
-  );
-  booking.timeline.push({ status: 'ongoing', note: 'Job started after OTP verification' });
+  const valid = await verifyBookingStartOTP(booking._id, req.body.otp);
+  if (!valid) throw new AppError('Invalid, expired, or already used OTP', 400);
+
+  booking.status = 'on_the_way';
+  booking.otpVerifiedStart = true;
+  booking.timeline.push({ status: 'on_the_way', note: 'Customer start OTP verified by assigned provider' });
   await booking.save();
 
   const io = req.app.get('io');
   io?.to(`booking:${booking._id}`).emit('booking:started', booking);
-
-  res.json({ success: true, message: 'Job started successfully', data: booking });
+  io?.to(`user:${booking.customer}`).emit('booking:started', { bookingId: booking._id, status: booking.status });
+  res.json({ success: true, message: 'Job start confirmed', data: booking });
 });
 
 export const generateCompleteOTP = catchAsync(async (req, res) => {
-  const booking = await Booking.findById(req.params.id);
+  const booking = await Booking.findOne({ _id: req.params.id, customer: req.user._id });
   if (!booking) throw new AppError('Booking not found', 404);
-  if (booking.status !== 'ongoing') throw new AppError('Job not ongoing', 400);
+  if (booking.status !== 'in_progress') throw new AppError('Job must be in progress before completion can be confirmed.', 409);
 
   const otp = await generateBookingCompleteOTP(booking._id);
-
   await Notification.create({
     user: booking.customer,
     title: 'Job Completion OTP',
-    message: `Your OTP to complete the job is ${otp}. Share it with your provider.`,
+    message: `Your OTP to confirm completion of booking ${booking.bookingId} is ${otp}. Share it only after the work is finished.`,
     type: 'otp',
   });
 
-  res.json({ success: true, message: 'Complete OTP generated', data: { otp } });
+  res.json({ success: true, message: 'Completion OTP generated', data: { otp } });
 });
 
 export const verifyCompleteOTP = catchAsync(async (req, res) => {
-  const { otp } = req.body;
-  const valid = await verifyBookingCompleteOTP(req.params.id, otp);
-  if (!valid) throw new AppError('Invalid or expired OTP', 400);
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider profile not found', 404);
+  const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id, status: 'in_progress' });
+  if (!booking) throw new AppError('Assigned in-progress booking not found.', 404);
+  if (!(booking.workPhotos || []).some((url) => typeof url === 'string' && /^https:\\/\\//i.test(url))) {
+    throw new AppError('Upload completion proof before confirming the job.', 409);
+  }
 
-  const booking = await Booking.findByIdAndUpdate(
-    req.params.id,
-    { status: 'completed', otpVerifiedComplete: true, paymentStatus: 'paid' },
-    { new: true }
-  );
-  booking.timeline.push({ status: 'completed', note: 'Job completed after OTP verification' });
+  const valid = await verifyBookingCompleteOTP(booking._id, req.body.otp);
+  if (!valid) throw new AppError('Invalid, expired, or already used OTP', 400);
+
+  booking.status = 'completed';
+  booking.otpVerifiedComplete = true;
+  booking.finalAmount = Number(booking.estimatedAmount || 0);
+  booking.timeline.push({ status: 'completed', note: 'Customer completion OTP verified by assigned provider' });
   await booking.save();
 
-  await updateProviderStats(booking.provider);
-
-  // Credit provider wallet on job completion (all payment methods)
-  if (booking.provider) {
-    const providerDoc = await Provider.findById(booking.provider);
-    const providerUserId = providerDoc ? providerDoc.user : booking.provider;
-    let wallet = await Wallet.findOne({ user: providerUserId });
-    if (!wallet) wallet = await Wallet.create({ user: providerUserId, role: 'provider' });
-    wallet.balance += booking.providerEarning;
-    wallet.totalEarnings += booking.providerEarning;
-    wallet.transactions.push({
-      type: 'credit',
-      amount: booking.providerEarning,
-      description: `Earning for booking ${booking.bookingId}`,
-      booking: booking._id,
-    });
-    await wallet.save();
-  }
+  provider.completedJobs = Number(provider.completedJobs || 0) + 1;
+  await provider.save();
 
   const io = req.app.get('io');
   io?.to(`booking:${booking._id}`).emit('booking:completed', booking);
   await notifyCustomerBooking(booking.customer, 'Job Completed', `Your booking ${booking.bookingId} has been completed`, booking, io);
 
-  res.json({ success: true, message: 'Job completed successfully', data: booking });
+  res.json({ success: true, message: 'Job completion confirmed', data: booking });
 });
 
 // ========== SUBSCRIPTION PLANS ==========
