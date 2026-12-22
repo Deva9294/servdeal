@@ -42,7 +42,7 @@ export const generateBookingStartOTP = async (bookingId) => {
 
 export const verifyBookingStartOTP = async (bookingId, otp) => {
   const code = String(otp || '');
-  if (!/^\\d{6}$/.test(code)) return false;
+  if (!/^\d{6}$/.test(code)) return false;
   const verified = await BookingOTP.findOneAndUpdate(
     { booking: bookingId, startOTP: code, startOTPExpires: { $gt: new Date() }, startOTPVerified: false },
     { $set: { startOTPVerified: true, startOTPVerifiedAt: new Date() }, $unset: { startOTP: 1, startOTPExpires: 1 } },
@@ -64,7 +64,7 @@ export const generateBookingCompleteOTP = async (bookingId) => {
 
 export const verifyBookingCompleteOTP = async (bookingId, otp) => {
   const code = String(otp || '');
-  if (!/^\\d{6}$/.test(code)) return false;
+  if (!/^\d{6}$/.test(code)) return false;
   const verified = await BookingOTP.findOneAndUpdate(
     { booking: bookingId, completeOTP: code, completeOTPExpires: { $gt: new Date() }, completeOTPVerified: false },
     { $set: { completeOTPVerified: true, completeOTPVerifiedAt: new Date() }, $unset: { completeOTP: 1, completeOTPExpires: 1 } },
