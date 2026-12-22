@@ -121,15 +121,17 @@ test('customer cannot call provider-only booking OTP verification', async () => 
 
 test('booking start OTP can only be consumed once under concurrent requests', async () => {
   const BookingOTP = (await import('../src/models/BookingOTP.js')).default;
-  const { verifyBookingStartOTP } = await import('../src/services/otpService.js');
+  const { hashAccountOTP, verifyBookingStartOTP } = await import('../src/services/otpService.js');
   const bookingId = new mongoose.Types.ObjectId();
   await BookingOTP.create({
     booking: bookingId,
-    startOTP: '123456',
+    startOTP: hashAccountOTP(bookingId, '123456'),
     startOTPExpires: new Date(Date.now() + 60_000),
     startOTPVerified: false,
   });
 
+  const storedOtp = await BookingOTP.findOne({ booking: bookingId });
+  assert.notEqual(storedOtp.startOTP, '123456');
   const results = await Promise.all([
     verifyBookingStartOTP(bookingId, '123456'),
     verifyBookingStartOTP(bookingId, '123456'),
