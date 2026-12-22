@@ -50,6 +50,9 @@ const bookingSchema = new mongoose.Schema(
     labourCharge: { type: Number, default: 0 },
     estimatedPartsAmount: { type: Number, default: 0 },
     advanceAmount: { type: Number, default: 0 },
+    // Atomic refund reservations and cumulative completed refunds.
+    refundReservedAmount: { type: Number, default: 0, min: 0 },
+    refundedAmount: { type: Number, default: 0, min: 0 },
     walletPaidAmount: { type: Number, default: 0 },
     onlinePaidAmount: { type: Number, default: 0 },
     pricingBreakdown: { type: mongoose.Schema.Types.Mixed, default: {} },
@@ -65,19 +68,19 @@ const bookingSchema = new mongoose.Schema(
     },
     paymentStatus: {
       type: String,
-      enum: ['pending', 'paid', 'failed'],
+      enum: ['pending', 'paid', 'failed', 'refunded'],
       default: 'pending',
     },
     // Keep the advance and post-service balance separate; paymentStatus remains
     // the advance flag for compatibility with provider booking visibility.
     advancePaymentStatus: {
       type: String,
-      enum: ['pending', 'paid', 'failed'],
+      enum: ['pending', 'paid', 'failed', 'refunded'],
       default: 'pending',
     },
     finalPaymentStatus: {
       type: String,
-      enum: ['pending', 'paid', 'failed'],
+      enum: ['pending', 'paid', 'failed', 'refunded'],
       default: 'pending',
     },
     payuPaymentLink: { type: String },
