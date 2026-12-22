@@ -26,7 +26,7 @@ export const errorHandler = (err, req, res, _next) => {
   if (statusCode >= 500 && !err.isOperational) message = 'Internal Server Error';
 
   if (process.env.NODE_ENV !== 'test') {
-    console.error('[API Error]', { name: err.name, statusCode, message: err.message, path: req.originalUrl });
+    console.error('[API Error]', { name: err.name, statusCode, message: err.message, path: req.path });
   }
 
   res.status(statusCode).json({
