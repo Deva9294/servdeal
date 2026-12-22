@@ -53,11 +53,11 @@ test('refunding the full advance marks only the advance stage refunded', () => {
 });
 
 test('refunding the remaining amount marks the final stage refunded too', () => {
-  const booking = { walletPaidAmount: 80, onlinePaidAmount: 120, advanceAmount: 200, finalAmount: 500 };
+  const booking = { walletPaidAmount: 80, onlinePaidAmount: 120, advanceAmount: 200, finalAmount: 500, finalPaymentStatus: 'paid' };
   assert.deepEqual(getRefundedPaymentStageUpdates(booking, 500), { advancePaymentStatus: 'refunded', paymentStatus: 'refunded', finalPaymentStatus: 'refunded' });
 });
 
 test('partial final-stage refund does not mark final payment fully refunded', () => {
-  const booking = { walletPaidAmount: 80, onlinePaidAmount: 120, advanceAmount: 200, finalAmount: 500 };
+  const booking = { walletPaidAmount: 80, onlinePaidAmount: 120, advanceAmount: 200, finalAmount: 500, finalPaymentStatus: 'paid' };
   assert.deepEqual(getRefundedPaymentStageUpdates(booking, 499.99), { advancePaymentStatus: 'refunded', paymentStatus: 'refunded' });
 });
