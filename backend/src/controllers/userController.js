@@ -85,7 +85,7 @@ export const getMe = catchAsync(async (req, res) => {
 
 export const changePassword = catchAsync(async (req, res) => {
   const { currentPassword, newPassword } = req.body;
-  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 8 || Buffer.byteLength(newPassword, 'utf8') > 72) {
     throw new AppError('Enter your current password and a new password of at least 8 characters.', 400);
   }
 
