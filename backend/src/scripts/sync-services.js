@@ -117,6 +117,8 @@ const services = [
 ];
 
 
+export const getCatalogueDefinition = () => ({ categories, services });
+
 const validateCatalogue = () => {
   const categorySlugs = new Set(categories.map((category) => category.slug));
   const serviceSlugs = new Set();
