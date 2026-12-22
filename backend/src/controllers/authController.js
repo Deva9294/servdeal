@@ -9,6 +9,7 @@ import { generateOTP, saveOTP, verifyOTP } from '../services/otpService.js';
 import { sendSmsOtp } from '../services/smsService.js';
 import { sendEmailOtp as sendEmailOtpService, sendPasswordResetEmail } from '../services/emailService.js';
 import { normalizeIndianPhone } from '../utils/phone.js';
+import { normalizeEmail, validateLoginInput, validateRegistrationInput, validateNewPassword } from '../utils/authValidation.js';
 
 const sendTokens = (user, res) => {
   const payload = { id: user._id, role: user.role };
@@ -38,8 +39,8 @@ const sendTokens = (user, res) => {
 };
 
 export const register = catchAsync(async (req, res) => {
-  const { name, email, phone, password, role } = req.body;
-  const normalizedPhone = normalizeIndianPhone(phone);
+  const { name, email, password, role } = validateRegistrationInput(req.body);
+  const normalizedPhone = normalizeIndianPhone(req.body.phone);
   if (!normalizedPhone) throw new AppError('Invalid phone number', 400);
 
   if (await User.findOne({ $or: [{ email }, { phone: normalizedPhone }] })) {
@@ -76,9 +77,9 @@ export const register = catchAsync(async (req, res) => {
 });
 
 export const login = catchAsync(async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = validateLoginInput(req.body);
   const user = await User.findOne({ email }).select('+password');
-  if (!user || !(await user.comparePassword(password))) {
+  if (!user || !user.password || !(await user.comparePassword(password))) {
     throw new AppError('Invalid email or password', 401);
   }
   return sendTokens(user, res);
@@ -211,7 +212,8 @@ export const resendEmailOtp = catchAsync(async (req, res) => {
 // =========================================
 
 export const forgotPassword = catchAsync(async (req, res) => {
-  const user = await User.findOne({ email: req.body.email });
+  const email = normalizeEmail(req.body.email);
+  const user = email ? await User.findOne({ email }) : null;
   
   if (user) {
     const otp = generateOTP();
@@ -233,7 +235,9 @@ export const forgotPassword = catchAsync(async (req, res) => {
 });
 
 export const resetPassword = catchAsync(async (req, res) => {
-  const { email, otp, password } = req.body;
+  const email = normalizeEmail(req.body.email);
+  const password = validateNewPassword(req.body.password);
+  const { otp } = req.body;
   const user = await User.findOne({ email }).select('+password +otp +otpExpires');
   if (!user) throw new AppError('User not found', 404);
   const valid = await verifyOTP(user, otp);
