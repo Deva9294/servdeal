@@ -162,8 +162,19 @@ export const refundWalletForBooking = async ({ userId, bookingId, amount, reason
   let result;
   try {
     await session.withTransaction(async () => {
+      // This idempotency namespace is reserved for automated booking reversals.
+      // Customer/admin refund transactions use their own refund IDs and cannot
+      // suppress a legitimate failed-payment or provider-decline reversal.
+      const source = 'booking_failure_refund';
+      const transactionId = `BOOKING-REFUND-${bookingId}`;
       const existing = await WalletTransaction.findOne({
-        user: userId, type: 'refund', status: 'success', 'metadata.bookingId': String(bookingId),
+        user: userId,
+        type: 'refund',
+        status: 'success',
+        $or: [
+          { transactionId },
+          { 'metadata.bookingId': String(bookingId), 'metadata.source': { $in: ['booking_refund', 'booking_failure_refund'] } },
+        ],
       }).session(session);
       if (existing) {
         const wallet = await Wallet.findOne({ user: userId }).session(session);
@@ -178,11 +189,10 @@ export const refundWalletForBooking = async ({ userId, bookingId, amount, reason
       const updated = await Wallet.findOneAndUpdate(
         { _id: wallet._id }, { $inc: { balance: refundAmount } }, { new: true, session }
       );
-      const transactionId = generateTxnId();
       await WalletTransaction.create([{
         user: userId, wallet: updated._id, transactionId, amount: refundAmount,
         type: 'refund', status: 'success', description: reason,
-        metadata: { source: 'booking_refund', bookingId: String(bookingId), withdrawable: false },
+        metadata: { source, bookingId: String(bookingId), idempotencyKey: transactionId, withdrawable: false },
         processedAt: new Date(),
       }], { session });
       await User.findByIdAndUpdate(userId, { $inc: { walletBalance: refundAmount } }, { session });
