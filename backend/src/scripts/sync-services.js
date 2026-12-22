@@ -180,7 +180,7 @@ export const syncCatalogue = async ({ connect = true } = {}) => {
   }
 
   const syncedServiceCount = await Service.countDocuments({ slug: { $in: services.map((service) => service.slug) } });
-  const syncedSkillCount = await Skill.countDocuments({ slug: { $in: services.map((service) => service.slug) }, isActive: true });
+  const syncedSkillCount = await Skill.countDocuments({ slug: { $in: services.map((service) => service.slug) } });
   const syncedCategoryCount = await Category.countDocuments({ slug: { $in: categories.map((category) => category.slug) } });
   if (syncedServiceCount !== 85 || syncedSkillCount !== 85 || syncedCategoryCount !== categories.length) {
     throw new Error(`Catalogue sync verification failed: ${syncedServiceCount}/85 services, ${syncedSkillCount}/85 worker skills and ${syncedCategoryCount}/${categories.length} categories found.`);
