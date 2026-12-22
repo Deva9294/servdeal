@@ -11,16 +11,22 @@ export const errorHandler = (err, req, res, _next) => {
       .join(', ');
   }
   if (err.code === 11000) {
-    statusCode = 400;
-    message = 'Duplicate field value';
+    statusCode = 409;
+    message = 'A record with this information already exists.';
   }
-  if (err.name === 'JsonWebTokenError') {
+  if (err.name === 'CastError') {
+    statusCode = 400;
+    message = 'Invalid resource identifier.';
+  }
+  if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError') {
     statusCode = 401;
     message = 'Invalid token';
   }
 
-  if (process.env.NODE_ENV === 'development') {
-    console.error(err);
+  if (statusCode >= 500 && !err.isOperational) message = 'Internal Server Error';
+
+  if (process.env.NODE_ENV !== 'test') {
+    console.error('[API Error]', { name: err.name, statusCode, message: err.message, path: req.path });
   }
 
   res.status(statusCode).json({
@@ -31,5 +37,5 @@ export const errorHandler = (err, req, res, _next) => {
 };
 
 export const notFound = (req, res, next) => {
-  next(new AppError(`Route not found: ${req.originalUrl}`, 404));
+  next(new AppError('API route not found.', 404));
 };

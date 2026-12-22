@@ -1,4 +1,6 @@
+import { randomBytes } from 'crypto';
 import User from '../models/User.js';
+import PendingPhoneOTP from '../models/PendingPhoneOTP.js';
 import Wallet from '../models/Wallet.js';
 import Provider from '../models/Provider.js';
 import ProviderProfile from '../models/ProviderProfile.js';
@@ -9,6 +11,8 @@ import { generateOTP, saveOTP, verifyOTP } from '../services/otpService.js';
 import { sendSmsOtp } from '../services/smsService.js';
 import { sendEmailOtp as sendEmailOtpService, sendPasswordResetEmail } from '../services/emailService.js';
 import { normalizeIndianPhone } from '../utils/phone.js';
+import { normalizeEmail, isValidEmail, validateLoginInput, validateRegistrationInput, validateNewPassword } from '../utils/authValidation.js';
+import { hashPendingPhoneOTP } from '../utils/phoneOtpSecurity.js';
 
 const sendTokens = (user, res) => {
   const payload = { id: user._id, role: user.role };
@@ -38,8 +42,8 @@ const sendTokens = (user, res) => {
 };
 
 export const register = catchAsync(async (req, res) => {
-  const { name, email, phone, password, role } = req.body;
-  const normalizedPhone = normalizeIndianPhone(phone);
+  const { name, email, password, role } = validateRegistrationInput(req.body);
+  const normalizedPhone = normalizeIndianPhone(req.body.phone);
   if (!normalizedPhone) throw new AppError('Invalid phone number', 400);
 
   if (await User.findOne({ $or: [{ email }, { phone: normalizedPhone }] })) {
@@ -76,9 +80,10 @@ export const register = catchAsync(async (req, res) => {
 });
 
 export const login = catchAsync(async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = validateLoginInput(req.body);
   const user = await User.findOne({ email }).select('+password');
-  if (!user || !(await user.comparePassword(password))) {
+  if (user?.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
+  if (!user || !user.password || !(await user.comparePassword(password))) {
     throw new AppError('Invalid email or password', 401);
   }
   return sendTokens(user, res);
@@ -88,34 +93,37 @@ export const sendOtp = catchAsync(async (req, res) => {
   const normalizedPhone = normalizeIndianPhone(req.body.phone);
   if (!normalizedPhone) throw new AppError('Enter valid 10-digit Indian mobile number', 400);
 
-  let user = await User.findOne({ phone: normalizedPhone });
-  if (!user) {
-    user = await User.create({
-      name: 'User',
-      email: `${normalizedPhone}@servdeal.temp`,
-      phone: normalizedPhone,
-      password: Math.random().toString(36),
-    });
-    await Wallet.create({ user: user._id });
+  const user = await User.findOne({ phone: normalizedPhone });
+  const otp = generateOTP();
+  const expiresAt = new Date(Date.now() + Number(process.env.OTP_EXPIRE_MINUTES || 10) * 60 * 1000);
+
+  if (user) {
+    await saveOTP(user._id, otp);
+  } else {
+    // Do not reserve a phone number or create an account until the owner proves
+    // possession of the number by successfully verifying this one-time code.
+    await PendingPhoneOTP.findOneAndUpdate(
+      { phone: normalizedPhone },
+      { $set: { otpHash: hashPendingPhoneOTP(normalizedPhone, otp), expiresAt, attempts: 0 } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
   }
 
-  const otp = generateOTP();
-  await saveOTP(user._id, otp);
-
-  let smsSent = false;
   try {
     await sendSmsOtp(normalizedPhone, otp);
-    smsSent = true;
   } catch (err) {
     console.error('[OTP SMS]', err.message);
-    if (process.env.NODE_ENV === 'production' && process.env.OTP_EXPOSE_IN_RESPONSE !== 'true') {
-      throw new AppError('Could not send SMS. Check SMS_PROVIDER settings.', 503);
+    if (user) {
+      await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
+    } else {
+      await PendingPhoneOTP.deleteOne({ phone: normalizedPhone });
     }
+    throw new AppError('Could not send SMS. Check SMS_PROVIDER settings.', 503);
   }
 
   res.json({
     success: true,
-    message: smsSent ? 'OTP sent to your mobile' : 'OTP generated (SMS not configured)',
+    message: 'If the number is eligible, an OTP has been sent.',
     phone: normalizedPhone,
   });
 });
@@ -124,11 +132,41 @@ export const verifyOtpLogin = catchAsync(async (req, res) => {
   const normalizedPhone = normalizeIndianPhone(req.body.phone);
   if (!normalizedPhone) throw new AppError('Invalid phone number', 400);
 
-  const user = await User.findOne({ phone: normalizedPhone }).select('+otp +otpExpires');
-  if (!user) throw new AppError('User not found', 404);
+  let user = await User.findOne({ phone: normalizedPhone }).select('+otp +otpExpires');
+  if (user) {
+    if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
+    const valid = await verifyOTP(user, String(req.body.otp || ''));
+    if (!valid) throw new AppError('Invalid or expired OTP', 400);
+  } else {
+    const otp = String(req.body.otp || '');
+    if (!/^\d{6}$/.test(otp)) throw new AppError('Invalid or expired OTP', 400);
 
-  const valid = await verifyOTP(user, req.body.otp);
-  if (!valid) throw new AppError('Invalid or expired OTP', 400);
+    const pending = await PendingPhoneOTP.findOneAndDelete({
+      phone: normalizedPhone,
+      otpHash: hashPendingPhoneOTP(normalizedPhone, otp),
+      expiresAt: { $gt: new Date() },
+      attempts: { $lt: 5 },
+    });
+    if (!pending) {
+      await PendingPhoneOTP.updateOne(
+        { phone: normalizedPhone, expiresAt: { $gt: new Date() }, attempts: { $lt: 5 } },
+        { $inc: { attempts: 1 } }
+      );
+      throw new AppError('Invalid or expired OTP', 400);
+    }
+
+    // New phone-based accounts are created only after successful OTP proof.
+    user = await User.create({
+      name: 'User',
+      email: `${normalizedPhone}@servdeal.temp`,
+      phone: normalizedPhone,
+      password: randomBytes(32).toString('hex'),
+      role: 'customer',
+      isVerified: true,
+    });
+    await Wallet.create({ user: user._id });
+  }
+
   return sendTokens(user, res);
 });
 
@@ -137,12 +175,12 @@ export const verifyOtpLogin = catchAsync(async (req, res) => {
 // =========================================
 
 export const sendEmailOtp = catchAsync(async (req, res) => {
-  const { email } = req.body;
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  const email = normalizeEmail(req.body.email);
+  if (!isValidEmail(email)) {
     throw new AppError('Valid email is required', 400);
   }
 
-  let user = await User.findOne({ email });
+  const user = await User.findOne({ email });
   if (!user) {
     return res.json({
       success: true,
@@ -154,25 +192,31 @@ export const sendEmailOtp = catchAsync(async (req, res) => {
   const otp = generateOTP();
   await saveOTP(user._id, otp);
 
-  let emailSent = false;
   try {
     await sendEmailOtpService(email, user.name, otp);
-    emailSent = true;
   } catch (err) {
     console.error('[Email OTP]', err.message);
+    await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
+    if (process.env.NODE_ENV === 'production') {
+      throw new AppError('Could not send email OTP. Please try again later.', 503);
+    }
+    return res.json({
+      success: true,
+      message: 'OTP generated for local testing (email delivery is not configured).',
+      email,
+      otp,
+    });
   }
 
-  res.json({
-    success: true,
-    message: emailSent ? 'OTP sent to your email' : 'OTP generated (email not configured)',
-    email,
-  });
+  res.json({ success: true, message: 'OTP sent to your email', email });
 });
 
 export const verifyEmailOtp = catchAsync(async (req, res) => {
-  const { email, otp } = req.body;
+  const email = normalizeEmail(req.body.email);
+  const otp = String(req.body.otp || '');
   const user = await User.findOne({ email }).select('+otp +otpExpires');
   if (!user) throw new AppError('User not found', 404);
+  if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
 
   const valid = await verifyOTP(user, otp);
   if (!valid) throw new AppError('Invalid or expired OTP', 400);
@@ -180,30 +224,29 @@ export const verifyEmailOtp = catchAsync(async (req, res) => {
 });
 
 export const resendEmailOtp = catchAsync(async (req, res) => {
-  const { email } = req.body;
+  const email = normalizeEmail(req.body.email);
   const user = await User.findOne({ email });
   if (!user) throw new AppError('User not found', 404);
 
   const otp = generateOTP();
   await saveOTP(user._id, otp);
 
-  let emailSent = false;
   try {
     await sendEmailOtpService(email, user.name, otp);
-    emailSent = true;
   } catch (err) {
     console.error('[Resend Email OTP]', err.message);
+    await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
+    if (process.env.NODE_ENV === 'production') {
+      throw new AppError('Could not resend email OTP. Please try again later.', 503);
+    }
+    return res.json({
+      success: true,
+      message: 'OTP regenerated for local testing (email delivery is not configured).',
+      otp,
+    });
   }
 
-  const exposeOtp =
-    !emailSent &&
-    (process.env.NODE_ENV === 'development' || process.env.OTP_EXPOSE_IN_RESPONSE === 'true');
-
-  res.json({
-    success: true,
-    message: emailSent ? 'New OTP sent to your email' : 'OTP regenerated (email not configured)',
-    ...(exposeOtp && { otp }),
-  });
+  res.json({ success: true, message: 'New OTP sent to your email' });
 });
 
 // =========================================
@@ -211,18 +254,17 @@ export const resendEmailOtp = catchAsync(async (req, res) => {
 // =========================================
 
 export const forgotPassword = catchAsync(async (req, res) => {
-  const user = await User.findOne({ email: req.body.email });
-  
+  const email = normalizeEmail(req.body.email);
+  const user = email ? await User.findOne({ email }) : null;
+
   if (user) {
     const otp = generateOTP();
     await saveOTP(user._id, otp);
-
-    let emailSent = false;
     try {
       await sendPasswordResetEmail(user.email, user.name, otp);
-      emailSent = true;
     } catch (err) {
       console.error('[Forgot Password Email]', err.message);
+      await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
     }
   }
 
@@ -233,10 +275,12 @@ export const forgotPassword = catchAsync(async (req, res) => {
 });
 
 export const resetPassword = catchAsync(async (req, res) => {
-  const { email, otp, password } = req.body;
+  const email = normalizeEmail(req.body.email);
+  const password = validateNewPassword(req.body.password);
+  const { otp } = req.body;
   const user = await User.findOne({ email }).select('+password +otp +otpExpires');
   if (!user) throw new AppError('User not found', 404);
-  const valid = await verifyOTP(user, otp);
+  const valid = await verifyOTP(user, String(otp || ''));
   if (!valid) throw new AppError('Invalid OTP', 400);
   user.password = password;
   await user.save();
@@ -313,7 +357,10 @@ export const googleLogin = catchAsync(async (req, res) => {
 });
 
 export const getMe = catchAsync(async (req, res) => {
-  res.json({ success: true, user: req.user });
+  const user = await User.findById(req.user._id)
+    .select('-password -otp -otpExpires -refreshToken');
+  if (!user) throw new AppError('User not found', 404);
+  res.json({ success: true, user });
 });
 
 export const logout = catchAsync(async (req, res) => {

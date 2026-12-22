@@ -19,7 +19,7 @@ export const updateMe = catchAsync(async (req, res) => {
     }
   }
 
-  const user = await User.findByIdAndUpdate(req.user._id, updates, { new: true }).select('-password');
+  const user = await User.findByIdAndUpdate(req.user._id, updates, { new: true }).select('-password -otp -otpExpires -refreshToken');
 
   // Sync location to provider document if user is a provider
   if (updates.location && user.role === 'provider') {
@@ -71,7 +71,7 @@ export const uploadAvatar = catchAsync(async (req, res) => {
     req.user._id,
     { avatar: result.secure_url },
     { new: true }
-  ).select('-password');
+  ).select('-password -otp -otpExpires -refreshToken');
   res.json({ success: true, message: 'Avatar uploaded', avatar: result.secure_url, user });
 });
 
@@ -85,7 +85,7 @@ export const getMe = catchAsync(async (req, res) => {
 
 export const changePassword = catchAsync(async (req, res) => {
   const { currentPassword, newPassword } = req.body;
-  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 8 || Buffer.byteLength(newPassword, 'utf8') > 72) {
     throw new AppError('Enter your current password and a new password of at least 8 characters.', 400);
   }
 

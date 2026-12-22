@@ -4,7 +4,7 @@ const walletTransactionSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     wallet: { type: mongoose.Schema.Types.ObjectId, ref: 'Wallet', index: true },
-    transactionId: { type: String, required: true, unique: true, index: true },
+    transactionId: { type: String, required: true, unique: true },
     payuTxnId: { type: String, index: true },
     payment: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment', index: true },
     amount: { type: Number, required: true, min: 0 },
