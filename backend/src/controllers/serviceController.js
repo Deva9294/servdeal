@@ -1,6 +1,7 @@
 import Service from '../models/Service.js';
 import Category from '../models/Category.js';
 import Review from '../models/Review.js';
+import Skill from '../models/Skill.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import { smartSearch } from '../services/aiService.js';
@@ -70,5 +71,8 @@ export const updateService = catchAsync(async (req, res) => {
   if (Object.keys(update).length === 0) throw new AppError('No valid service fields were provided.', 400);
   const service = await Service.findByIdAndUpdate(req.params.id, { $set: update }, { new: true, runValidators: true });
   if (!service) throw new AppError('Service not found.', 404);
+  if (update.isActive !== undefined) {
+    await Skill.updateMany({ service: service._id }, { $set: { isActive: Boolean(service.isActive) } });
+  }
   res.json({ success: true, data: service });
 });
