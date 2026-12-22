@@ -192,7 +192,7 @@ export const verifyCompleteOTP = catchAsync(async (req, res) => {
   if (!provider) throw new AppError('Provider profile not found', 404);
   const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id, status: 'in_progress' });
   if (!booking) throw new AppError('Assigned in-progress booking not found.', 404);
-  if (!(booking.workPhotos || []).some((url) => typeof url === 'string' && /^https:\\/\\//i.test(url))) {
+  if (!(booking.workPhotos || []).some((url) => typeof url === 'string' && url.startsWith('https://'))) {
     throw new AppError('Upload completion proof before confirming the job.', 409);
   }
 
