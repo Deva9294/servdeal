@@ -58,3 +58,11 @@ test('new password validation enforces bcrypt-safe length bounds', () => {
   assert.throws(() => validateNewPassword('short'), /8 and 72 characters/);
   assert.throws(() => validateNewPassword('x'.repeat(73)), /8 and 72 characters/);
 });
+
+test('password validation enforces the bcrypt UTF-8 byte limit', () => {
+  assert.throws(() => validateNewPassword('अ'.repeat(25)), /8 and 72 characters/);
+  assert.throws(() => validateLoginInput({
+    email: 'user@example.com',
+    password: 'अ'.repeat(25),
+  }), /Invalid email or password/);
+});
