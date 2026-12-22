@@ -1,13 +1,19 @@
 import User from '../models/User.js';
 import BookingOTP from '../models/BookingOTP.js';
-import { randomInt } from 'crypto';
+import { createHmac, randomInt } from 'crypto';
+
+export const hashAccountOTP = (userId, otp) => {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error('JWT_SECRET is required to protect account OTPs.');
+  return createHmac('sha256', secret).update(`${userId}:${String(otp || '')}`).digest('hex');
+};
 
 export const generateOTP = () =>
   randomInt(100000, 999999).toString();
 
 export const saveOTP = async (userId, otp) => {
   const expires = new Date(Date.now() + (process.env.OTP_EXPIRE_MINUTES || 10) * 60 * 1000);
-  await User.findByIdAndUpdate(userId, { otp, otpExpires: expires });
+  await User.findByIdAndUpdate(userId, { otp: hashAccountOTP(userId, otp), otpExpires: expires });
   return otp;
 };
 
@@ -16,8 +22,11 @@ export const verifyOTP = async (user, otp) => {
 
   // Consume the OTP atomically. A concurrent replay can no longer verify the
   // same code twice because the first successful update removes it in MongoDB.
+  const hashedOtp = hashAccountOTP(user._id, otp);
+  // Accept a still-live legacy plaintext OTP once during rollout, then always
+  // store new OTPs as keyed hashes so a database read cannot reveal live codes.
   const verifiedUser = await User.findOneAndUpdate(
-    { _id: user._id, otp, otpExpires: { $gt: new Date() } },
+    { _id: user._id, otp: { $in: [hashedOtp, otp] }, otpExpires: { $gt: new Date() } },
     { $unset: { otp: 1, otpExpires: 1 }, $set: { isVerified: true } },
     { new: true }
   );
