@@ -107,3 +107,33 @@ test('customer booking endpoints reject non-customer roles before controller exe
 
   assert.equal(response.body.success, false);
 });
+
+test('customer cannot call provider-only booking OTP verification', async () => {
+  const bookingId = new mongoose.Types.ObjectId().toString();
+  const response = await request(app)
+    .post(`/api/v1/enterprise/bookings/${bookingId}/otp/start/verify`)
+    .set('Authorization', `Bearer ${token}`)
+    .send({ otp: '123456' })
+    .expect(403);
+
+  assert.equal(response.body.success, false);
+});
+
+test('booking start OTP can only be consumed once under concurrent requests', async () => {
+  const BookingOTP = (await import('../src/models/BookingOTP.js')).default;
+  const { verifyBookingStartOTP } = await import('../src/services/otpService.js');
+  const bookingId = new mongoose.Types.ObjectId();
+  await BookingOTP.create({
+    booking: bookingId,
+    startOTP: '123456',
+    startOTPExpires: new Date(Date.now() + 60_000),
+    startOTPVerified: false,
+  });
+
+  const results = await Promise.all([
+    verifyBookingStartOTP(bookingId, '123456'),
+    verifyBookingStartOTP(bookingId, '123456'),
+  ]);
+  assert.equal(results.filter(Boolean).length, 1);
+  assert.equal(results.filter((value) => !value).length, 1);
+});
