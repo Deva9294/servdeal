@@ -165,7 +165,7 @@ export default function ProviderBookingsPage() {
     mutationFn: ({ id, otp }: { id: string; otp: string }) => api.post(`/bookings/${id}/complete`, { otp, providerNotes: '' }),
     onSuccess: (_res, id) => {
       toast.success('Service marked complete');
-      if (activeTrackingId === id) stopTracking();
+      if (activeTrackingId === id.id) stopTracking();
       qc.invalidateQueries({ queryKey: ['provider-bookings'] });
     },
     onError: (err: unknown) => {
