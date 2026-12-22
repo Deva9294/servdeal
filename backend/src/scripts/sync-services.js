@@ -172,7 +172,7 @@ export const syncCatalogue = async ({ connect = true } = {}) => {
     // Upsert by name first so existing worker skill references remain valid.
     await Skill.findOneAndUpdate(
       { name: svc.name },
-      { $set: { name: svc.name, slug: svc.slug, service: service._id, category: primaryCatSlug, icon: svc.icon, isActive: true } },
+      { $set: { name: svc.name, slug: svc.slug, service: service._id, category: primaryCatSlug, icon: svc.icon, isActive: service.isActive } },
       { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true }
     );
   }
