@@ -43,7 +43,7 @@ export const generateBookingStartOTP = async (bookingId) => {
   const expires = new Date(Date.now() + 30 * 60 * 1000);
   await BookingOTP.findOneAndUpdate(
     { booking: bookingId },
-    { booking: bookingId, startOTP: otp, startOTPExpires: expires, startOTPVerified: false },
+    { booking: bookingId, startOTP: hashAccountOTP(bookingId, otp), startOTPExpires: expires, startOTPVerified: false },
     { upsert: true, new: true }
   );
   return otp;
@@ -53,7 +53,7 @@ export const verifyBookingStartOTP = async (bookingId, otp) => {
   const code = String(otp || '');
   if (!/^\d{6}$/.test(code)) return false;
   const verified = await BookingOTP.findOneAndUpdate(
-    { booking: bookingId, startOTP: code, startOTPExpires: { $gt: new Date() }, startOTPVerified: false },
+    { booking: bookingId, startOTP: { $in: [hashAccountOTP(bookingId, code), code] }, startOTPExpires: { $gt: new Date() }, startOTPVerified: false },
     { $set: { startOTPVerified: true, startOTPVerifiedAt: new Date() }, $unset: { startOTP: 1, startOTPExpires: 1 } },
     { new: true }
   );
@@ -65,7 +65,7 @@ export const generateBookingCompleteOTP = async (bookingId) => {
   const expires = new Date(Date.now() + 60 * 60 * 1000);
   await BookingOTP.findOneAndUpdate(
     { booking: bookingId },
-    { completeOTP: otp, completeOTPExpires: expires, completeOTPVerified: false },
+    { completeOTP: hashAccountOTP(bookingId, otp), completeOTPExpires: expires, completeOTPVerified: false },
     { upsert: true, new: true }
   );
   return otp;
@@ -75,7 +75,7 @@ export const verifyBookingCompleteOTP = async (bookingId, otp) => {
   const code = String(otp || '');
   if (!/^\d{6}$/.test(code)) return false;
   const verified = await BookingOTP.findOneAndUpdate(
-    { booking: bookingId, completeOTP: code, completeOTPExpires: { $gt: new Date() }, completeOTPVerified: false },
+    { booking: bookingId, completeOTP: { $in: [hashAccountOTP(bookingId, code), code] }, completeOTPExpires: { $gt: new Date() }, completeOTPVerified: false },
     { $set: { completeOTPVerified: true, completeOTPVerifiedAt: new Date() }, $unset: { completeOTP: 1, completeOTPExpires: 1 } },
     { new: true }
   );
