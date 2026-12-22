@@ -137,7 +137,7 @@ export const verifyOtpLogin = catchAsync(async (req, res) => {
     if (!valid) throw new AppError('Invalid or expired OTP', 400);
   } else {
     const otp = String(req.body.otp || '');
-    if (!/^\\d{6}$/.test(otp)) throw new AppError('Invalid or expired OTP', 400);
+    if (!/^\d{6}$/.test(otp)) throw new AppError('Invalid or expired OTP', 400);
 
     const pending = await PendingPhoneOTP.findOneAndDelete({
       phone: normalizedPhone,
