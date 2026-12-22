@@ -6,6 +6,7 @@ const router = Router();
 router.post('/', protect, ctrl.createTicket);
 router.get('/my', protect, ctrl.getMyTickets);
 router.get('/', protect, restrictTo('admin', 'superadmin'), ctrl.getAllTickets);
+router.post('/:id/replies', protect, ctrl.replyToTicket);
 router.patch('/:id', protect, restrictTo('admin', 'superadmin'), ctrl.updateTicket);
 
 export default router;
