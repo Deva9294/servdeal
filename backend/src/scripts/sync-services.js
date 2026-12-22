@@ -191,7 +191,7 @@ const isDirectExecution = process.argv[1]
 
 if (isDirectExecution) {
   syncCatalogue()
-    .then(({ serviceCount, categoryCount }) => {
+    .then(({ serviceCount, skillCount, categoryCount }) => {
       console.log(`Verified ${serviceCount} catalogue services, ${skillCount} worker skills and ${categoryCount} categories in MongoDB.`);
       process.exit(0);
     })
