@@ -154,7 +154,7 @@ export const processRefund = catchAsync(async (req, res) => {
         processedAt: new Date(),
       }], { session });
       await User.findByIdAndUpdate(refund.user, { $inc: { walletBalance: amount } }, { session });
-      const { advancePaid, totalPaid } = getCollectedBreakdown(booking);
+      const { advancePaid, finalPaid, totalPaid } = getCollectedBreakdown(booking);
       const totalRefunded = Math.round(Number(booking.refundedAmount || 0) * 100) / 100;
       const statusUpdate = {};
       if (totalRefunded >= advancePaid) statusUpdate.advancePaymentStatus = 'refunded';
