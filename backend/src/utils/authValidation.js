@@ -6,6 +6,11 @@ const ALLOWED_REGISTRATION_ROLES = new Set(['customer', 'provider', 'worker', 'e
 export const normalizeEmail = (value) =>
   typeof value === 'string' ? value.trim().toLowerCase() : '';
 
+export const isValidEmail = (value) => {
+  const email = normalizeEmail(value);
+  return EMAIL_PATTERN.test(email) && email.length <= 254;
+};
+
 export const validateRegistrationInput = (body = {}) => {
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   const email = normalizeEmail(body.email);
