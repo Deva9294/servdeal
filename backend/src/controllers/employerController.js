@@ -22,7 +22,7 @@ export const getMyEmployerProfile = catchAsync(async (req, res) => {
 
 export const updateMyEmployerProfile = catchAsync(async (req, res) => {
   const employer = await Employer.findOneAndUpdate({ user: req.user._id }, req.body, {
-    new: true,
+    returnDocument: 'after',
     runValidators: true,
   });
   if (!employer) throw new AppError('Employer profile not found', 404);
