@@ -2,6 +2,7 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
 export type AuthUser = {
   id: string;
+  _id?: string;
   name: string;
   email: string;
   phone: string;
@@ -46,7 +47,14 @@ const authSlice = createSlice({
       state,
       action: PayloadAction<{ user: AuthUser; token: string }>
     ) => {
-      state.user = action.payload.user;
+      const previousUser = state.user;
+      const sameAccount = Boolean(previousUser?.email && action.payload.user.email
+        && previousUser.email.trim().toLowerCase() === action.payload.user.email.trim().toLowerCase());
+      const nextUser = sameAccount ? { ...previousUser, ...action.payload.user } : action.payload.user;
+      if (sameAccount && !action.payload.user.avatar && previousUser?.avatar) {
+        nextUser.avatar = previousUser.avatar;
+      }
+      state.user = nextUser;
       state.token = action.payload.token;
       state.isInitializing = false;
       if (typeof window !== 'undefined') {
