@@ -91,12 +91,14 @@ export default function WalletPage() {
     if (!anyGateway) return toast.error('No payment gateway is configured. Contact support.');
     setLoading(true);
     try {
-      if (razorpayEnabled) {
-        await payWithRazorpay({ amount: amt, purpose: 'wallet', description: 'Wallet top-up' });
-        toast.success('Payment successful!');
-      } else {
+      if (payuEnabled) {
         await payWithPayU({ amount: amt, purpose: 'wallet', description: 'Wallet top-up' });
         toast.success('Redirecting to PayU for payment...');
+      } else if (razorpayEnabled) {
+        await payWithRazorpay({ amount: amt, purpose: 'wallet', description: 'Wallet top-up' });
+        toast.success('Redirecting to Razorpay for payment...');
+      } else {
+        throw new Error('No payment gateway is configured. Contact support.');
       }
       qc.invalidateQueries({ queryKey: ['wallet'] });
       qc.invalidateQueries({ queryKey: ['wallet-transactions'] });
