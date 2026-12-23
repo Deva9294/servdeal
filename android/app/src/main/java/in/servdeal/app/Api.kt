@@ -17,7 +17,7 @@ data class ApiResponse<T>(
 )
 data class UserDto(val id: String? = null, val name: String? = null, val email: String? = null, val phone: String? = null, val role: String? = null)
 data class ServiceItem(val _id: String? = null, val name: String? = null, val slug: String? = null, val icon: String? = null, val description: String? = null, val shortDescription: String? = null, val basePrice: Double? = null)
-data class BookingItem(val _id: String? = null, val bookingId: String? = null, val status: String? = null, val category: String? = null, val service: ServiceItem? = null, val scheduledAt: String? = null, val timeSlot: String? = null, val estimatedAmount: Double? = null)
+data class BookingItem(val _id: String? = null, val bookingId: String? = null, val status: String? = null, val category: String? = null, val service: ServiceItem? = null, val customer: UserDto? = null, val scheduledAt: String? = null, val timeSlot: String? = null, val estimatedAmount: Double? = null)
 
 interface ServDealApi {
     @POST("auth/login") suspend fun login(@Body body: Map<String, String>): ApiResponse<UserDto>
@@ -29,9 +29,9 @@ interface ServDealApi {
     @GET("bookings/provider") suspend fun providerBookings(@Header("Authorization") token: String): ApiResponse<List<BookingItem>>
     @POST("bookings/{id}/accept") suspend fun acceptBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
     @POST("bookings/{id}/reject") suspend fun rejectBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
-    @POST("bookings/{id}/start") suspend fun startBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
+    @POST("bookings/{id}/start") suspend fun startBooking(@Header("Authorization") token: String, @Path("id") id: String, @Body body: Map<String, Double> = emptyMap()): ApiResponse<BookingItem>
     @POST("bookings/{id}/arrived") suspend fun markArrived(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
-    @POST("bookings/{id}/work/start") suspend fun startWork(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
+    @POST("bookings/{id}/work/start") suspend fun startWork(@Header("Authorization") token: String, @Path("id") id: String, @Body body: Map<String, String>): ApiResponse<BookingItem>
     @POST("bookings/{id}/complete") suspend fun completeBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
 }
 object Api {
