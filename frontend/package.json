@@ -47,5 +47,9 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3"
+  },
+  "overrides": {
+    "brace-expansion": "^1.1.21",
+    "postcss": "^8.5.23"
   }
 }
