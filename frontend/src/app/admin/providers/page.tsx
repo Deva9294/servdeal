@@ -126,7 +126,7 @@ export default function AdminProvidersPage() {
       <Card className="space-y-4 p-4">
         <div>
           <h2 className="text-lg font-bold text-brand-navy">Shop GPS Approval Queue</h2>
-          <p className="text-sm text-slate-500">Permanent shop pin is separate from the provider's moving live GPS. Only approved pins can be used for nearby matching.</p>
+          <p className="text-sm text-slate-500">Permanent shop pin is separate from the provider&apos;s moving live GPS. Only approved pins can be used for nearby matching.</p>
         </div>
         {locationReviews.length === 0 ? (
           <p className="text-sm text-slate-500">No pending shop location reviews.</p>
