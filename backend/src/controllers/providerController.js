@@ -108,8 +108,6 @@ export const registerProvider = catchAsync(async (req, res) => {
     skills: Array.isArray(skills) ? skills : (skills ? skills.split(',').map(s => s.trim()) : []),
     experienceYears: experienceYears || 0,
     bankDetails: bankDetails || {},
-    currentLocation: { type: 'Point', coordinates: [location.lng, location.lat] },
-    locationUpdatedAt: new Date(),
     verificationStatus: 'pending_verification',
     rejectionReason: '',
     serviceRadiusKm: Math.min(20, Math.max(1, Number(maxServiceRadius) || 20)),
@@ -124,11 +122,37 @@ export const registerProvider = catchAsync(async (req, res) => {
   };
 
   if (provider) {
+    // The registered shop pin is permanent. Re-registration cannot silently move it.
+    const savedCoordinates = provider.currentLocation?.coordinates || [];
+    const requestedCoordinates = [Number(location.lng), Number(location.lat)];
+    const hasSavedPin = savedCoordinates.length === 2
+      && savedCoordinates.every(Number.isFinite)
+      && !(savedCoordinates[0] === 0 && savedCoordinates[1] === 0);
     Object.assign(provider, payload);
+    provider.isOnline = false;
+    if (!hasSavedPin) {
+      provider.currentLocation = { type: 'Point', coordinates: requestedCoordinates };
+      provider.locationUpdatedAt = new Date();
+      provider.shopLocationVerificationStatus = 'pending';
+    } else if (savedCoordinates[0] !== requestedCoordinates[0] || savedCoordinates[1] !== requestedCoordinates[1]) {
+      provider.shopLocationChangeRequest = {
+        coordinates: requestedCoordinates,
+        requestedAt: new Date(),
+        status: 'pending',
+        reason: 'Provider requested a shop location change during re-registration.',
+      };
+    }
     await provider.save();
   } else {
     await User.findByIdAndUpdate(req.user._id, { role: 'provider' });
-    provider = await Provider.create({ user: req.user._id, ...payload });
+    provider = await Provider.create({
+      user: req.user._id,
+      ...payload,
+      currentLocation: { type: 'Point', coordinates: [Number(location.lng), Number(location.lat)] },
+      locationUpdatedAt: new Date(),
+      shopLocationVerificationStatus: 'pending',
+      isOnline: false,
+    });
   }
 
   res.status(201).json({
@@ -234,11 +258,8 @@ export const updateProvider = catchAsync(async (req, res) => {
     }
   }
 
-  // Auto-location update only
-  if (req.body.location && req.body.location.lat != null && req.body.location.lng != null) {
-    update.currentLocation = { type: 'Point', coordinates: [req.body.location.lng, req.body.location.lat] };
-    update.locationUpdatedAt = new Date();
-  }
+  // Shop coordinates are immutable in provider self-service updates.
+  // Moving GPS must use PATCH /location and is stored separately.
 
   Object.assign(provider, update);
   await provider.save();
@@ -251,6 +272,9 @@ export const toggleOnline = catchAsync(async (req, res) => {
   if (!provider) throw new AppError('Provider profile not found', 404);
   if (provider.verificationStatus !== 'verified') {
     throw new AppError('Your provider profile must be verified before going online.', 403);
+  }
+  if (provider.shopLocationVerificationStatus !== 'verified' || !provider.shopLocationVerifiedAt) {
+    throw new AppError('Your shop GPS pin must be approved by admin before going online.', 403);
   }
   if (!provider.isOnline) {
     const [lng, lat] = provider.currentLocation?.coordinates || [];
@@ -303,28 +327,27 @@ export const updateLocation = catchAsync(async (req, res) => {
   const { lat, lng } = req.body;
   const latitude = Number(lat);
   const longitude = Number(lng);
-  if (lat == null || lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+  if (lat == null || lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude)
+    || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
     throw new AppError('Valid latitude and longitude are required.', 400);
   }
-  const updatedAt = new Date();
-  const provider = await Provider.findOneAndUpdate(
-    { user: req.user._id },
-    {
-      $set: {
-        currentLocation: { type: 'Point', coordinates: [longitude, latitude] },
-        locationUpdatedAt: updatedAt,
-      },
-    },
-    { new: true }
-  );
-  if (!provider) throw new AppError('Provider profile not found', 404);
 
-  // Propagate live GPS only to this provider's active customer bookings.
-  // Do not overwrite the registered shop/service-base address with moving GPS.
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider profile not found', 404);
+  if (provider.verificationStatus !== 'verified' || provider.shopLocationVerificationStatus !== 'verified'
+    || !provider.shopLocationVerifiedAt || provider.isOnline !== true) {
+    throw new AppError('Only an approved online provider can publish live GPS.', 403);
+  }
+
+  const updatedAt = new Date();
+  provider.liveLocation = { lat: latitude, lng: longitude, updatedAt };
+  await provider.save();
+
+  // Moving GPS is shared only with customers whose booking is actively on the way.
   const activeBookings = await Booking.find({
     provider: provider._id,
-    status: { $in: ['upcoming', 'on_the_way', 'arrived', 'in_progress'] },
-  }).select('_id address status');
+    status: 'on_the_way',
+  }).select('_id address');
   const toRad = (value) => (value * Math.PI) / 180;
   const distanceKm = (a, b) => {
     const dLat = toRad(b.lat - a.lat);
@@ -334,24 +357,21 @@ export const updateLocation = catchAsync(async (req, res) => {
     return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
   };
   await Promise.all(activeBookings.map((booking) => {
-    const update = {
-      providerLocation: { lat: latitude, lng: longitude, updatedAt },
-    };
+    const update = { providerLocation: { lat: latitude, lng: longitude, updatedAt } };
     const customerLat = Number(booking.address?.lat);
     const customerLng = Number(booking.address?.lng);
     if (Number.isFinite(customerLat) && Number.isFinite(customerLng)) {
       const km = distanceKm({ lat: latitude, lng: longitude }, { lat: customerLat, lng: customerLng });
       update.etaMinutes = Math.max(1, Math.ceil((km / 25) * 60));
     }
-    return Booking.updateOne({ _id: booking._id }, { $set: update });
+    return Booking.updateOne({ _id: booking._id, status: 'on_the_way' }, { $set: update });
   }));
 
   res.json({
     success: true,
-    data: { location: provider.currentLocation, activeBookingsUpdated: activeBookings.length },
+    data: { liveLocation: provider.liveLocation, activeBookingsUpdated: activeBookings.length },
   });
 });
-
 
 const PROVIDER_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const DEFAULT_PROVIDER_SETTINGS = {

@@ -268,7 +268,7 @@ export const getBooking = catchAsync(async (req, res) => {
 
 export const getBookingTracking = catchAsync(async (req, res) => {
   const booking = await Booking.findById(req.params.id)
-    .populate({ path: 'provider', select: 'fullName shopName currentLocation profilePicture phone' });
+    .populate({ path: 'provider', select: 'fullName shopName profilePicture phone' });
   if (!booking) throw new AppError('Booking not found', 404);
 
   const isCustomer = String(booking.customer) === String(req.user._id);
@@ -277,10 +277,13 @@ export const getBookingTracking = catchAsync(async (req, res) => {
   }
 
   if (!['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status)) {
-    throw new AppError('Live tracking is available only when provider is assigned or en route.', 400);
+    throw new AppError('Tracking is unavailable for this booking status.', 400);
   }
 
-  const locationUpdatedAt = booking.providerLocation?.updatedAt ? new Date(booking.providerLocation.updatedAt) : null;
+  // A moving provider pin is customer-visible only while the provider is travelling.
+  const isEnRoute = booking.status === 'on_the_way';
+  const locationUpdatedAt = isEnRoute && booking.providerLocation?.updatedAt
+    ? new Date(booking.providerLocation.updatedAt) : null;
   const locationAgeMs = locationUpdatedAt ? Date.now() - locationUpdatedAt.getTime() : null;
   const locationFresh = locationAgeMs != null && locationAgeMs >= 0 && locationAgeMs <= 90_000;
 
@@ -289,7 +292,7 @@ export const getBookingTracking = catchAsync(async (req, res) => {
     data: {
       bookingId: booking.bookingId,
       status: booking.status,
-      providerLocation: booking.providerLocation,
+      providerLocation: isEnRoute && locationFresh ? booking.providerLocation : null,
       locationFresh,
       locationAgeSeconds: locationAgeMs == null ? null : Math.max(0, Math.floor(locationAgeMs / 1000)),
       address: booking.address,
@@ -434,6 +437,7 @@ export const markArrived = catchAsync(async (req, res) => {
   const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id, status: 'on_the_way' });
   if (!booking) throw new AppError('Booking not found or provider is not en route', 404);
   booking.status = 'arrived';
+  booking.providerLocation = null;
   booking.etaMinutes = 0;
   pushTimeline(booking, 'arrived', 'Provider has arrived at the service location');
   await booking.save();
@@ -493,20 +497,19 @@ export const updateJobLocation = catchAsync(async (req, res) => {
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider not found', 404);
 
-  const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id, status: { $in: ['on_the_way', 'arrived', 'in_progress'] } });
+  const booking = await Booking.findOne({ _id: req.params.id, provider: provider._id, status: 'on_the_way' });
   if (!booking) throw new AppError('Active booking not found', 404);
 
   const customerLat = Number(booking.address?.lat);
   const customerLng = Number(booking.address?.lng);
   const remainingKm = Number.isFinite(customerLat) && Number.isFinite(customerLng)
     ? distanceKm({ lat, lng }, { lat: customerLat, lng: customerLng }) : null;
-  booking.providerLocation = { lat, lng, updatedAt: new Date() };
-  if (booking.status === 'arrived' || booking.status === 'in_progress') booking.etaMinutes = 0;
-  else if (remainingKm != null) booking.etaMinutes = Math.max(1, Math.ceil((remainingKm / 25) * 60));
-  await provider.updateOne({
-    currentLocation: { type: 'Point', coordinates: [lng, lat] },
-    locationUpdatedAt: new Date(),
-  });
+  const updatedAt = new Date();
+  booking.providerLocation = { lat, lng, updatedAt };
+  if (remainingKm != null) booking.etaMinutes = Math.max(1, Math.ceil((remainingKm / 25) * 60));
+  // Keep the permanent shop pin untouched; store the provider's moving GPS separately.
+  provider.liveLocation = { lat, lng, updatedAt };
+  await provider.save();
   await booking.save();
 
   const io = req.app.get('io');

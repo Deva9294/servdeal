@@ -13,6 +13,8 @@ import { Search, ShieldCheck, ShieldX, Eye, MapPin, Camera } from 'lucide-react'
 
 interface ProviderProfile {
   _id: string;
+  fullName?: string;
+  phone?: string;
   user: { name: string; email: string; phone: string; avatar?: string };
   overallStatus: string;
   kycStatus: string;
@@ -33,6 +35,10 @@ interface ProviderProfile {
   profilePicture?: string;
   shopLocation?: { lat: number; lng: number };
   shopAddress?: { line1?: string; city?: string; state?: string; pincode?: string };
+  shopLocationVerificationStatus?: 'pending' | 'verified' | 'rejected';
+  shopLocationVerifiedAt?: string;
+  currentLocation?: { type?: string; coordinates?: number[] };
+  shopLocationChangeRequest?: { coordinates?: number[]; requestedAt?: string; status?: string; reason?: string };
 }
 
 export default function AdminProvidersPage() {
@@ -53,6 +59,25 @@ export default function AdminProvidersPage() {
   });
 
   const providers: ProviderProfile[] = data?.profiles || [];
+
+  const { data: locationReviewData } = useQuery({
+    queryKey: ['admin-shop-location-reviews'],
+    queryFn: async () => (await api.get('/admin/shop-locations/pending')).data,
+  });
+  const locationReviews: ProviderProfile[] = locationReviewData?.data || [];
+
+  const reviewShopLocation = async (providerId: string, decision: 'approved' | 'rejected', reason?: string) => {
+    setActionLoading(providerId);
+    try {
+      await api.patch(`/admin/providers/${providerId}/shop-location/review`, { decision, reason });
+      toast.success(decision === 'approved' ? 'Shop GPS approved' : 'Shop GPS request rejected');
+      qc.invalidateQueries({ queryKey: ['admin-shop-location-reviews'] });
+      qc.invalidateQueries({ queryKey: ['admin-providers'] });
+    } catch (error) {
+      const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+      toast.error(message || 'Shop GPS review failed');
+    } finally { setActionLoading(null); }
+  };
 
   const handleAction = async (id: string, status: string, reason?: string) => {
     setActionLoading(id);
@@ -97,6 +122,41 @@ export default function AdminProvidersPage() {
           />
         </div>
       </div>
+
+      <Card className="space-y-4 p-4">
+        <div>
+          <h2 className="text-lg font-bold text-brand-navy">Shop GPS Approval Queue</h2>
+          <p className="text-sm text-slate-500">Permanent shop pin is separate from the provider&apos;s moving live GPS. Only approved pins can be used for nearby matching.</p>
+        </div>
+        {locationReviews.length === 0 ? (
+          <p className="text-sm text-slate-500">No pending shop location reviews.</p>
+        ) : locationReviews.map((provider) => {
+          const requested = provider.shopLocationChangeRequest?.status === 'pending';
+          const coords = requested ? provider.shopLocationChangeRequest?.coordinates : provider.currentLocation?.coordinates;
+          const lat = coords?.[1];
+          const lng = coords?.[0];
+          return (
+            <div key={provider._id} className="rounded-xl border border-slate-200 p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-semibold">{provider.user?.name || provider.fullName || 'Provider'}</p>
+                  <p className="text-xs text-slate-500">{provider.shopName || 'Shop'} · {provider.user?.phone || provider.phone || 'No phone'}</p>
+                </div>
+                <Badge status="pending">{requested ? 'Location change request' : 'Initial shop pin'}</Badge>
+              </div>
+              <p className="text-sm">GPS: {Number.isFinite(lat) && Number.isFinite(lng) ? `${lat}, ${lng}` : 'Coordinates missing'}</p>
+              {Number.isFinite(lat) && Number.isFinite(lng) && (
+                <a className="text-sm text-brand-orange underline" href={`https://www.google.com/maps?q=${lat},${lng}`} target="_blank" rel="noreferrer">Review pin in Google Maps</a>
+              )}
+              {provider.shopLocationChangeRequest?.reason && <p className="text-xs text-slate-500">{provider.shopLocationChangeRequest.reason}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => reviewShopLocation(provider._id, 'approved')} disabled={actionLoading === provider._id || !Number.isFinite(lat) || !Number.isFinite(lng)}>Approve GPS</Button>
+                <Button size="sm" variant="destructive" onClick={() => { const reason = window.prompt('Rejection reason (minimum 5 characters)'); if (reason && reason.trim().length >= 5) void reviewShopLocation(provider._id, 'rejected', reason); else if (reason !== null) toast.error('Enter a reason of at least 5 characters'); }} disabled={actionLoading === provider._id}>Reject</Button>
+              </div>
+            </div>
+          );
+        })}
+      </Card>
 
       {isLoading && (
         <div className="space-y-3">

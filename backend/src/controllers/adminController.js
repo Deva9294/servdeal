@@ -231,3 +231,90 @@ export const getCustomerRetentionAnalytics = catchAsync(async (req, res) => {
     },
   });
 });
+
+
+// Permanent shop GPS review queue. Moving GPS is never used here.
+export const getPendingShopLocationReviews = catchAsync(async (req, res) => {
+  const providers = await Provider.find({
+    $or: [
+      { shopLocationVerificationStatus: 'pending' },
+      { 'shopLocationChangeRequest.status': 'pending' },
+    ],
+  }).populate('user', 'name email phone avatar').sort('-updatedAt').lean();
+
+  const data = providers.map((provider) => ({
+    ...provider,
+    shopCoordinates: provider.currentLocation?.coordinates || [],
+    requestedCoordinates: provider.shopLocationChangeRequest?.coordinates || null,
+  }));
+  res.json({ success: true, count: data.length, data });
+});
+
+export const reviewShopLocation = catchAsync(async (req, res) => {
+  const { decision, reason } = req.body;
+  if (!['approved', 'rejected'].includes(decision)) {
+    throw new AppError("Decision must be 'approved' or 'rejected'.", 400);
+  }
+  if (decision === 'rejected' && (!reason || String(reason).trim().length < 5)) {
+    throw new AppError('A rejection reason of at least 5 characters is required.', 400);
+  }
+
+  const provider = await Provider.findById(req.params.id);
+  if (!provider) throw new AppError('Provider not found.', 404);
+
+  const request = provider.shopLocationChangeRequest;
+  const hasPendingChange = request?.status === 'pending'
+    && Array.isArray(request.coordinates) && request.coordinates.length === 2;
+  const hasPendingInitialPin = provider.shopLocationVerificationStatus === 'pending'
+    && !hasPendingChange;
+
+  if (!hasPendingChange && !hasPendingInitialPin) {
+    throw new AppError('No pending shop location review exists for this provider.', 409);
+  }
+
+  if (decision === 'approved') {
+    const coordinates = hasPendingChange ? request.coordinates : provider.currentLocation?.coordinates;
+    const [lng, lat] = coordinates || [];
+    if (!Number.isFinite(Number(lng)) || !Number.isFinite(Number(lat))
+      || Number(lng) < -180 || Number(lng) > 180 || Number(lat) < -90 || Number(lat) > 90
+      || (Number(lng) === 0 && Number(lat) === 0)) {
+      throw new AppError('A valid non-zero shop GPS pin is required before approval.', 400);
+    }
+    if (hasPendingChange) {
+      provider.currentLocation = { type: 'Point', coordinates: [Number(lng), Number(lat)] };
+      provider.locationUpdatedAt = new Date();
+      request.status = 'approved';
+      request.reason = '';
+      provider.shopLocationChangeRequest = request;
+    }
+    provider.shopLocationVerificationStatus = 'verified';
+    provider.shopLocationVerifiedAt = new Date();
+  } else if (hasPendingChange) {
+    request.status = 'rejected';
+    request.reason = String(reason).trim();
+    provider.shopLocationChangeRequest = request;
+    // Keep the previously approved shop pin and its verification intact.
+  } else {
+    provider.shopLocationVerificationStatus = 'rejected';
+    provider.shopLocationVerifiedAt = undefined;
+    provider.isOnline = false;
+    provider.shopLocationChangeRequest = {
+      ...(request?.toObject?.() || request || {}),
+      status: 'rejected',
+      reason: String(reason).trim(),
+    };
+  }
+
+  await provider.save();
+  res.json({
+    success: true,
+    message: decision === 'approved' ? 'Shop location approved.' : 'Shop location request rejected.',
+    data: {
+      providerId: provider._id,
+      shopLocationVerificationStatus: provider.shopLocationVerificationStatus,
+      shopLocationVerifiedAt: provider.shopLocationVerifiedAt,
+      currentLocation: provider.currentLocation,
+      shopLocationChangeRequest: provider.shopLocationChangeRequest,
+    },
+  });
+});

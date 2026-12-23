@@ -53,6 +53,12 @@ export const upsertProfile = catchAsync(async (req, res) => {
   }
 
   if (profile) {
+    // Existing shop coordinates are admin-controlled and immutable in self-service edits.
+    delete updateData.shopLocation;
+    if (updateData.address && typeof updateData.address === 'object') {
+      delete updateData.address.lat;
+      delete updateData.address.lng;
+    }
     // Preserve existing status unless requesting verification
     if (!requestVerification) {
       delete updateData.overallStatus;
@@ -133,14 +139,16 @@ export const upsertProfile = catchAsync(async (req, res) => {
   // Editing documents or a bio must not make an old GPS fix appear fresh.
   if (validCoordinates) {
     const oldCoordinates = providerDoc?.currentLocation?.coordinates || [];
-    const locationChanged = oldCoordinates.length !== 2
-      || Math.abs(Number(oldCoordinates[0]) - coordinates[0]) > 0.000001
-      || Math.abs(Number(oldCoordinates[1]) - coordinates[1]) > 0.000001;
-    providerData.currentLocation = { type: 'Point', coordinates };
-    providerData.shopLocation = { type: 'Point', coordinates };
-    providerData.locationUpdatedAt = locationChanged || !providerDoc?.locationUpdatedAt
-      ? new Date()
-      : providerDoc.locationUpdatedAt;
+    const hasSavedPin = oldCoordinates.length === 2
+      && oldCoordinates.every(Number.isFinite)
+      && !(oldCoordinates[0] === 0 && oldCoordinates[1] === 0);
+    // Only first-time profile creation may initialize the shop pin. Later edits
+    // cannot silently replace the registered coordinates.
+    if (!hasSavedPin) {
+      providerData.currentLocation = { type: 'Point', coordinates };
+      providerData.locationUpdatedAt = new Date();
+      providerData.shopLocationVerificationStatus = 'pending';
+    }
   }
 
   if (providerDoc) {
@@ -175,6 +183,9 @@ export const toggleAvailability = catchAsync(async (req, res) => {
   if (requestedAvailable) {
     if (provider.verificationStatus !== 'verified') {
       throw new AppError('Your KYC must be approved before going online.', 403);
+    }
+    if (provider.shopLocationVerificationStatus !== 'verified' || !provider.shopLocationVerifiedAt) {
+      throw new AppError('Your permanent shop GPS pin must be approved by admin before going online.', 403);
     }
     const [lng, lat] = provider.currentLocation?.coordinates || [];
     const validLocation = Number.isFinite(lng) && Number.isFinite(lat)
@@ -394,15 +405,23 @@ export const verifyProvider = catchAsync(async (req, res) => {
     providerDoc.services = serviceDocs.map((service) => service._id);
     if (hasCoords) {
       const oldCoords = providerDoc.currentLocation?.coordinates || [];
-      const locationChanged = oldCoords.length !== 2
-        || Math.abs(Number(oldCoords[0]) - coords[0]) > 0.000001
-        || Math.abs(Number(oldCoords[1]) - coords[1]) > 0.000001;
-      providerDoc.currentLocation = { type: 'Point', coordinates: coords };
-      providerDoc.shopLocation = { type: 'Point', coordinates: coords };
-      // Admin approval must not refresh a stale GPS reading.
-      if (locationChanged || !providerDoc.locationUpdatedAt) {
+      const hasSavedPin = oldCoords.length === 2
+        && oldCoords.every(Number.isFinite)
+        && !(oldCoords[0] === 0 && oldCoords[1] === 0);
+      if (!hasSavedPin) {
+        providerDoc.currentLocation = { type: 'Point', coordinates: coords };
         providerDoc.locationUpdatedAt = new Date();
       }
+      // Profile/KYC approval does not approve the permanent shop pin.
+      // Only the dedicated shop-location review endpoint can verify it.
+      if (providerDoc.shopLocationVerificationStatus !== 'verified') {
+        providerDoc.shopLocationVerificationStatus = 'pending';
+        providerDoc.shopLocationVerifiedAt = undefined;
+      }
+    } else {
+      providerDoc.shopLocationVerificationStatus = 'pending';
+      providerDoc.shopLocationVerifiedAt = undefined;
+      providerDoc.isOnline = false;
     }
     providerDoc.serviceRadiusKm = Math.min(20, Math.max(1, Number(profile.maxTravelDistanceKm) || 20));
     providerDoc.shopAddress = profile.shopAddress || providerDoc.shopAddress;
@@ -422,6 +441,8 @@ export const verifyProvider = catchAsync(async (req, res) => {
         ? { type: 'Point', coordinates: coords }
         : undefined,
       locationUpdatedAt: hasCoords ? new Date() : undefined,
+      shopLocationVerificationStatus: 'pending',
+      shopLocationVerifiedAt: undefined,
       bio: profile.bio || '',
       skills: (profile.skills || []).map((s) => s.name),
       serviceRadiusKm: Math.min(20, Math.max(1, Number(profile.maxTravelDistanceKm) || 20)),
