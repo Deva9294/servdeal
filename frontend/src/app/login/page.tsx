@@ -52,7 +52,7 @@ function LoginForm() {
 
   const resolveRoleDestination = (userRole: string) => {
     if (userRole === 'admin' || userRole === 'superadmin') return '/admin';
-    if (userRole === 'provider') return '/provider/dashboard';
+    if (userRole === 'provider') return '/provider';
     if (userRole === 'worker') return '/worker';
     if (userRole === 'employer') return '/employer';
     if (userRole === 'employee') return '/dashboard';
@@ -66,23 +66,8 @@ function LoginForm() {
       const { data } = await api.post('/auth/login', { email, password });
       const userRole = data.user.role;
 
-      // Validate role: customer portal me sirf customer/admin login
-      // provider portal me sirf provider login
-      const roleMappings: Record<string, string[]> = {
-        customer: ['customer', 'admin', 'superadmin'],
-        provider: ['provider'],
-        worker: ['worker'],
-        employer: ['employer'],
-        employee: ['employee'],
-      };
-
-      const allowed = roleMappings[activeRole] || ['customer'];
-      if (!allowed.includes(userRole)) {
-        toast.error(`This account is a ${userRole}. Please use the ${userRole} login portal.`);
-        setLoading(false);
-        return;
-      }
-
+      // The authenticated account role is authoritative. Route users to their
+      // own dashboard even if they opened the login page from another role tab.
       dispatch(setCredentials({ user: data.user, token: data.token }));
       const isProd = window.location.protocol === 'https:';
       const sameSite = isProd ? 'None' : 'Lax';
@@ -102,7 +87,8 @@ function LoginForm() {
       }
 
       toast.success(`Welcome back, ${data.user.name}!`);
-      router.push(resolveRoleDestination(userRole));
+      router.replace(resolveRoleDestination(userRole));
+      router.refresh();
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: { message?: string } }; message?: string };
       const msg = axiosErr?.response?.data?.message;

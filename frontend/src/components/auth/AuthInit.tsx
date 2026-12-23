@@ -5,35 +5,39 @@ import { useDispatch } from 'react-redux';
 import api from '@/lib/api';
 import { setCredentials, logout, finishInitializing } from '@/store/authSlice';
 
+function readStoredToken() {
+  const cookieParts = document.cookie.split('; ');
+  const cookie = cookieParts.find((part) => part.startsWith('token='));
+  return cookie ? decodeURIComponent(cookie.slice('token='.length)) : localStorage.getItem('token');
+}
+
 export function AuthInit() {
   const dispatch = useDispatch();
 
   useEffect(() => {
-    // Check cookie first, then localStorage
-    const getCookie = (name: string) => {
-      const value = `; ${document.cookie}`;
-      const parts = value.split(`; ${name}=`);
-      if (parts.length === 2) return parts.pop()?.split(';').shift();
-      return null;
-    };
-    const token = getCookie('token') || localStorage.getItem('token');
+    let active = true;
+    const token = readStoredToken();
     if (!token) {
       dispatch(finishInitializing());
-      return;
+      return () => { active = false; };
     }
-    api
-      .get('/auth/me')
+
+    api.get('/auth/me')
       .then(({ data }) => {
+        // A login may have replaced the token while this startup request was in flight.
+        // Never let an older response overwrite the newer authenticated session.
+        if (!active || readStoredToken() !== token) return;
+        if (!data?.user) throw new Error('Session response did not include a user');
         dispatch(setCredentials({ user: data.user, token }));
       })
       .catch((err) => {
+        if (!active || readStoredToken() !== token) return;
         const status = (err as { response?: { status?: number } }).response?.status;
-        if (status === 401) {
-          dispatch(logout());
-        } else {
-          dispatch(finishInitializing());
-        }
+        if (status === 401) dispatch(logout());
+        else dispatch(finishInitializing());
       });
+
+    return () => { active = false; };
   }, [dispatch]);
 
   return null;
