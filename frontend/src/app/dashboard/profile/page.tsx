@@ -20,6 +20,8 @@ export default function ProfilePage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [avatar, setAvatar] = useState<string>('');
   const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -35,9 +37,10 @@ export default function ProfilePage() {
         name: user.name || '',
         email: user.email || '',
         phone: user.phone || '',
-        city: user.city || 'Patna',
+        city: user.city || '',
       });
       setAvatar(user.avatar || '');
+      setAvatarFailed(false);
       if (user.location) setPosition([user.location.lat, user.location.lng]);
     }
   }, [user]);
@@ -69,11 +72,15 @@ export default function ProfilePage() {
   };
 
   const save = async () => {
+    setSaving(true);
     try {
-      await api.patch('/users/me', form);
+      const { data } = await api.patch('/users/me', form);
+      dispatch(updateUser(data?.data || form));
       toast.success('Profile updated');
     } catch {
-      toast.success('Profile saved locally');
+      toast.error('Profile update failed. Please try again.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -99,8 +106,8 @@ export default function ProfilePage() {
     <div className="mx-auto max-w-xl space-y-6">
       <PageHeader title="My Profile" description="Manage your personal information" />
       <Card className="flex items-center gap-4 p-6">
-        {avatar ? (
-          <img src={avatar} alt="avatar" className="h-20 w-20 rounded-full object-cover" />
+        {avatar && !avatarFailed ? (
+          <img src={avatar} alt="avatar" className="h-20 w-20 rounded-full object-cover" onError={() => setAvatarFailed(true)} />
         ) : (
           <div className="flex h-20 w-20 items-center justify-center rounded-full bg-brand-orange text-2xl font-bold text-white">
             {form.name[0]}
@@ -125,7 +132,7 @@ export default function ProfilePage() {
           </div>
         ))}
         <div className="space-y-4">
-          <Button onClick={save}>Save Changes</Button>
+          <Button onClick={save} disabled={saving}>{saving ? 'Saving...' : 'Save Changes'}</Button>
           <div>
             <label className="text-sm font-medium">Live Location</label>
             <div className="mt-2 space-y-2">
