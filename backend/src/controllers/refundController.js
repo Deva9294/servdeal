@@ -58,7 +58,7 @@ export const requestRefund = catchAsync(async (req, res) => {
           { $add: [{ $ifNull: ['$refundedAmount', 0] }, { $ifNull: ['$refundReservedAmount', 0] }, amount] },
           collected,
         ] },
-      }, { $inc: { refundReservedAmount: amount } }, { new: true, session });
+      }, { $inc: { refundReservedAmount: amount } }, { returnDocument: 'after', session });
       if (!reservation) throw new AppError('Requested refund exceeds the remaining refundable amount.', 409);
       const existing = await Refund.findOne({
         booking: booking._id, user: req.user._id,
@@ -105,7 +105,7 @@ export const approveRefund = catchAsync(async (req, res) => {
   const refund = await Refund.findOneAndUpdate(
     { _id: req.params.id, status: 'pending' },
     { $set: { status: 'approved', approvedBy: req.user._id, approvedAt: new Date() } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!refund) throw new AppError('Refund not found or already processed.', 409);
   res.json({ success: true, data: refund });
@@ -119,13 +119,13 @@ export const rejectRefund = catchAsync(async (req, res) => {
       refund = await Refund.findOneAndUpdate(
         { _id: req.params.id, status: 'pending' },
         { $set: { status: 'rejected', approvedBy: req.user._id, notes: String(req.body?.notes || 'Refund request rejected').slice(0, 1000) } },
-        { new: true, session }
+        { returnDocument: 'after', session }
       );
       if (!refund) throw new AppError('Pending refund request not found.', 409);
       const booking = await Booking.findOneAndUpdate(
         { _id: refund.booking, refundReservedAmount: { $gte: refund.amount } },
         { $inc: { refundReservedAmount: -refund.amount } },
-        { new: true, session }
+        { returnDocument: 'after', session }
       );
       if (!booking) throw new AppError('Refund reservation is missing; manual reconciliation is required.', 409);
     });
@@ -142,7 +142,7 @@ export const processRefund = catchAsync(async (req, res) => {
     await session.withTransaction(async () => {
       const refund = await Refund.findOneAndUpdate(
         { _id: req.params.id, status: 'approved' },
-        { $set: { status: 'processing' } }, { new: true, session }
+        { $set: { status: 'processing' } }, { returnDocument: 'after', session }
       );
       if (!refund) throw new AppError('Refund must be approved and not already processed.', 409);
       const amount = Math.round(Number(refund.amount) * 100) / 100;
@@ -150,12 +150,12 @@ export const processRefund = catchAsync(async (req, res) => {
       const booking = await Booking.findOneAndUpdate(
         { _id: refund.booking, refundReservedAmount: { $gte: amount } },
         { $inc: { refundReservedAmount: -amount, refundedAmount: amount } },
-        { new: true, session }
+        { returnDocument: 'after', session }
       );
       if (!booking) throw new AppError('Refund reservation is missing; no wallet credit was issued.', 409);
       const wallet = await Wallet.findOneAndUpdate(
         { user: refund.user }, { $inc: { balance: amount } },
-        { new: true, upsert: true, setDefaultsOnInsert: true, session }
+        { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true, session }
       );
       const transactionId = `REFUND-${refund._id}`;
       const [txn] = await WalletTransaction.create([{
@@ -173,7 +173,7 @@ export const processRefund = catchAsync(async (req, res) => {
       const completed = await Refund.findOneAndUpdate(
         { _id: refund._id, status: 'processing' },
         { $set: { status: 'completed', processedAt: new Date(), completedAt: new Date(), walletTransaction: txn._id } },
-        { new: true, session }
+        { returnDocument: 'after', session }
       );
       if (!completed) throw new AppError('Refund status changed during processing.', 409);
       outcome = { refund: completed, newBalance: wallet.balance };
