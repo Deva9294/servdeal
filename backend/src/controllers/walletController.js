@@ -173,7 +173,7 @@ export const refundWalletForBooking = async ({ userId, bookingId, amount, reason
         status: 'success',
         $or: [
           { transactionId },
-          { 'metadata.bookingId': String(bookingId), 'metadata.source': { $in: ['booking_refund', 'booking_failure_refund'] } },
+          { 'metadata.bookingId': String(bookingId), 'metadata.source': 'booking_failure_refund' },
         ],
       }).session(session);
       if (existing) {

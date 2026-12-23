@@ -13,6 +13,7 @@ import Wallet from '../models/Wallet.js';
 import User from '../models/User.js';
 import WalletTransaction from '../models/WalletTransaction.js';
 import { debitWalletForBooking, refundWalletForBooking } from './walletController.js';
+import { calculateWalletPaymentSplit } from '../services/walletPaymentService.js';
 import { generateBookingStartOTP, verifyBookingStartOTP, generateBookingCompleteOTP, verifyBookingCompleteOTP } from '../services/otpService.js';
 import { sendSmsOtp } from '../services/smsService.js';
 import BookingOTP from '../models/BookingOTP.js';
@@ -112,8 +113,7 @@ export const createBooking = catchAsync(async (req, res) => {
   const availableWallet = walletLedgerCount === 0
     ? Math.max(walletBalance, legacyBalance)
     : walletBalance;
-  const walletPaidAmount = Math.round(Math.min(availableWallet, advanceAmount) * 100) / 100;
-  const onlinePaidAmount = Math.round(Math.max(0, advanceAmount - walletPaidAmount) * 100) / 100;
+  const { walletPaidAmount, onlinePaidAmount } = calculateWalletPaymentSplit(advanceAmount, availableWallet);
   if (onlinePaidAmount > 0 && !isPayuConfigured()) {
     throw new AppError('Online payment is not configured. Please contact support or add sufficient wallet balance.', 503);
   }

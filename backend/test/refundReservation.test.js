@@ -6,7 +6,7 @@ import { getCollectedBreakdown, getRefundedPaymentStageUpdates } from '../src/co
 
 const id = '507f1f77bcf86cd799439011';
 
-test('booking tracks reserved and completed refund totals', () => {
+test('booking tracks reserved and completed refund totals', async () => {
   const booking = new Booking({
     customer: id,
     service: '507f1f77bcf86cd799439012',
@@ -15,10 +15,10 @@ test('booking tracks reserved and completed refund totals', () => {
   });
   assert.equal(booking.refundReservedAmount, 0);
   assert.equal(booking.refundedAmount, 0);
-  assert.equal(booking.validateSync(), undefined);
+  await booking.validate();
 });
 
-test('booking accepts refunded status for each payment stage', () => {
+test('booking accepts refunded status for each payment stage', async () => {
   const booking = new Booking({
     customer: id,
     service: '507f1f77bcf86cd799439012',
@@ -28,17 +28,17 @@ test('booking accepts refunded status for each payment stage', () => {
     advancePaymentStatus: 'refunded',
     finalPaymentStatus: 'refunded',
   });
-  assert.equal(booking.validateSync(), undefined);
+  await booking.validate();
 });
 
-test('refund amount must be non-negative and required', () => {
+test('refund amount must be non-negative and required', async () => {
   const refund = new Refund({
     user: id,
     booking: '507f1f77bcf86cd799439012',
     amount: -1,
     reason: 'Test',
   });
-  assert.ok(refund.validateSync());
+  await assert.rejects(refund.validate());
 });
 
 test('partial refund leaves advance and final payment stages unchanged', () => {

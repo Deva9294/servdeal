@@ -31,6 +31,5 @@ const refundSchema = new mongoose.Schema(
 
 refundSchema.index({ user: 1, status: 1 });
 refundSchema.index({ createdAt: -1 });
-refundSchema.index({ booking: 1 });
 
 export default mongoose.model('Refund', refundSchema);

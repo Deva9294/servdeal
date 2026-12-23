@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import PaymentLog from '../src/models/PaymentLog.js';
 
-test('PayU callback processor labels pass PaymentLog validation', () => {
+test('PayU callback processor labels pass PaymentLog validation', async () => {
   for (const processedBy of [
     'payu_verify',
     'payu_callback',
@@ -16,6 +16,6 @@ test('PayU callback processor labels pass PaymentLog validation', () => {
       status: 'paid',
       processedBy,
     });
-    assert.equal(log.validateSync(), undefined, `unexpected validation error for ${processedBy}`);
+    await log.validate();
   }
 });
