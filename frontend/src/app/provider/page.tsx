@@ -136,12 +136,14 @@ export default function ProviderDashboard() {
               : 'Shop GPS is waiting for admin approval.'}
           </p>
           <p className="mt-1 text-xs text-white/70">
-            {hasActiveJourney
+            {hasActiveJourney && providerProfile?.isOnline
               ? 'Live GPS sharing is active for your accepted journey.'
-              : 'Live GPS is shared only while travelling to an accepted booking.'}
+              : hasActiveJourney
+                ? 'Your journey is active. Go Online to resume live GPS sharing.'
+                : 'Live GPS is shared only while travelling to an accepted booking.'}
           </p>
         </div>
-        {hasActiveJourney && (
+        {hasActiveJourney && providerProfile?.isOnline && (
           <Button variant="outline" size="sm" className="border-white/30 text-white hover:bg-white/20" onClick={updateLocation} disabled={locLoading}>
             <MapPin className="h-4 w-4 mr-1" />
             {locLoading ? 'Updating...' : 'Refresh GPS'}
@@ -160,6 +162,7 @@ export default function ProviderDashboard() {
         {providerProfile?.verificationStatus !== 'verified' && <p className="w-full text-xs text-amber-700">Online mode unlocks after admin verifies your provider profile.</p>}
         {providerProfile?.verificationStatus === 'verified' && providerProfile?.shopLocationVerificationStatus !== 'verified' && <p className="w-full text-xs text-amber-700">Your permanent shop GPS pin must be approved by admin before going online.</p>}
         {providerProfile?.isOnline && hasActiveJourney && <p className="w-full text-xs text-amber-700">Finish your active journey before switching Offline.</p>}
+        {!providerProfile?.isOnline && hasActiveJourney && <p className="w-full text-xs text-amber-700">Your active journey is in progress. Go Online to resume customer GPS tracking.</p>}
       </Card>
 
       {/* Earnings + Upcoming Bookings */}
