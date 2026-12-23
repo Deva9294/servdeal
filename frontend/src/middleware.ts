@@ -15,7 +15,8 @@ function getRoleFromToken(token: string): string | null {
     const parts = token.split('.');
     if (parts.length < 2) return null;
     const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');\n    const decoded = JSON.parse(atob(padded));
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    const decoded = JSON.parse(atob(padded));
     return decoded?.role || null;
   } catch {
     return null;
