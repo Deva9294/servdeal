@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/Input';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatCurrency } from '@/lib/utils';
 import { payWithPayU } from '@/lib/payu';
-import { payWithRazorpay } from '@/lib/razorpay';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
@@ -81,9 +80,10 @@ export default function WalletPage() {
   });
 
   const payuEnabled = config?.payu?.enabled;
-  const razorpayEnabled = config?.razorpay?.enabled;
-  const anyGateway = payuEnabled || razorpayEnabled;
-  const gatewayName = payuEnabled ? 'PayU' : razorpayEnabled ? 'Razorpay' : 'None';
+  // The current backend wallet order and verification flow is PayU-specific.
+  // Do not route wallet top-ups through the unfinished Razorpay path.
+  const anyGateway = Boolean(payuEnabled);
+  const gatewayName = payuEnabled ? 'PayU' : 'None';
 
   const handleTopUp = async () => {
     const amt = Number(amount);
@@ -91,15 +91,9 @@ export default function WalletPage() {
     if (!anyGateway) return toast.error('No payment gateway is configured. Contact support.');
     setLoading(true);
     try {
-      if (payuEnabled) {
-        await payWithPayU({ amount: amt, purpose: 'wallet', description: 'Wallet top-up' });
-        toast.success('Redirecting to PayU for payment...');
-      } else if (razorpayEnabled) {
-        await payWithRazorpay({ amount: amt, purpose: 'wallet', description: 'Wallet top-up' });
-        toast.success('Redirecting to Razorpay for payment...');
-      } else {
-        throw new Error('No payment gateway is configured. Contact support.');
-      }
+      if (!payuEnabled) throw new Error('PayU is not configured for wallet top-ups. Contact support.');
+      await payWithPayU({ amount: amt, purpose: 'wallet', description: 'Wallet top-up' });
+      toast.success('Redirecting to PayU for payment...');
       qc.invalidateQueries({ queryKey: ['wallet'] });
       qc.invalidateQueries({ queryKey: ['wallet-transactions'] });
     } catch (err: unknown) {
