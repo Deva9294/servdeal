@@ -157,7 +157,7 @@ export const verifyPayment = catchAsync(async (req, res) => {
     const claimed = await Payment.findOneAndUpdate(
       { _id: payment._id, status: 'created' },
       { $set: { status: 'paid', gatewayPaymentId: String(mihpayid || '') } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!claimed) {
       const latest = await Payment.findById(payment._id);
@@ -254,7 +254,7 @@ export const payuCallback = catchAsync(async (req, res) => {
   const claimedPayment = await Payment.findOneAndUpdate(
     { _id: payment._id, status: { $ne: 'paid' } },
     { $set: { status: 'paid', gatewayPaymentId: String(mihpayid || '') } },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   // Another concurrent callback may have completed this transaction first.
@@ -278,7 +278,7 @@ export const payuCallback = catchAsync(async (req, res) => {
     const booking = await Booking.findByIdAndUpdate(
       payment.metadata?.bookingId,
       { paymentStatus: 'paid', payuTxnId: String(mihpayid) },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (booking) {
       if (payment.metadata?.paymentStage !== 'final') {
