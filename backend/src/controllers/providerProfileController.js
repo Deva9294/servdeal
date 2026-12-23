@@ -184,6 +184,9 @@ export const toggleAvailability = catchAsync(async (req, res) => {
     if (provider.verificationStatus !== 'verified') {
       throw new AppError('Your KYC must be approved before going online.', 403);
     }
+    if (provider.shopLocationVerificationStatus !== 'verified' || !provider.shopLocationVerifiedAt) {
+      throw new AppError('Your permanent shop GPS pin must be approved by admin before going online.', 403);
+    }
     const [lng, lat] = provider.currentLocation?.coordinates || [];
     const validLocation = Number.isFinite(lng) && Number.isFinite(lat)
       && !(lng === 0 && lat === 0)
@@ -409,8 +412,12 @@ export const verifyProvider = catchAsync(async (req, res) => {
         providerDoc.currentLocation = { type: 'Point', coordinates: coords };
         providerDoc.locationUpdatedAt = new Date();
       }
-      providerDoc.shopLocationVerificationStatus = status === 'approved' ? 'verified' : 'pending';
-      providerDoc.shopLocationVerifiedAt = status === 'approved' ? new Date() : undefined;
+      // Profile/KYC approval does not approve the permanent shop pin.
+      // Only the dedicated shop-location review endpoint can verify it.
+      if (providerDoc.shopLocationVerificationStatus !== 'verified') {
+        providerDoc.shopLocationVerificationStatus = 'pending';
+        providerDoc.shopLocationVerifiedAt = undefined;
+      }
     } else {
       providerDoc.shopLocationVerificationStatus = 'pending';
       providerDoc.shopLocationVerifiedAt = undefined;
@@ -434,8 +441,8 @@ export const verifyProvider = catchAsync(async (req, res) => {
         ? { type: 'Point', coordinates: coords }
         : undefined,
       locationUpdatedAt: hasCoords ? new Date() : undefined,
-      shopLocationVerificationStatus: hasCoords ? 'verified' : 'pending',
-      shopLocationVerifiedAt: hasCoords ? new Date() : undefined,
+      shopLocationVerificationStatus: 'pending',
+      shopLocationVerifiedAt: undefined,
       bio: profile.bio || '',
       skills: (profile.skills || []).map((s) => s.name),
       serviceRadiusKm: Math.min(20, Math.max(1, Number(profile.maxTravelDistanceKm) || 20)),
