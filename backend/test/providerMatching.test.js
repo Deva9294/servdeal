@@ -75,3 +75,14 @@ test('provider presence remains discoverable after logout while explicit Online 
   assert.equal(isProviderDiscoverable({ ...provider, isOnline: false }), false);
   assert.equal(isProviderDiscoverable({ ...provider, verificationStatus: 'pending_verification' }), false);
 });
+
+
+test('provider discovery and booking enforce the same provider-specific radius', () => {
+  const provider = { serviceRadiusKm: 5 };
+  assert.equal(isWithinProviderRadius(provider, 5), true);
+  assert.equal(isWithinProviderRadius(provider, 5.01), false);
+  assert.equal(isWithinProviderRadius(provider, 20), false);
+  assert.equal(isWithinProviderRadius({ serviceRadiusKm: 40 }, 20), true);
+  assert.equal(isWithinProviderRadius({}, 20), true);
+  assert.equal(isWithinProviderRadius({}, 20.01), false);
+});
