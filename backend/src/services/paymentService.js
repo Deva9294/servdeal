@@ -28,12 +28,21 @@ export const getRazorpay = () => {
 const getPayuKey = () => process.env.PAYU_MERCHANT_KEY || process.env.PAYU_KEY;
 const getPayuSalt = () => process.env.PAYU_MERCHANT_SALT || process.env.PAYU_SALT;
 
-const configuredPayuBaseUrl = (process.env.PAYU_BASE_URL || '').trim().replace(/\/+$/, '');
-const PAYU_ACTION_URL = configuredPayuBaseUrl
-  ? (configuredPayuBaseUrl.endsWith('/_payment') ? configuredPayuBaseUrl : `${configuredPayuBaseUrl}/_payment`)
-  : process.env.PAYU_ENV === 'production'
-    ? 'https://secure.payu.in/_payment'
-    : 'https://test.payu.in/_payment';
+export const getPayuActionUrl = (baseUrl = process.env.PAYU_BASE_URL, environment = process.env.PAYU_ENV) => {
+  const rawBaseUrl = String(baseUrl || '').trim();
+  if (!rawBaseUrl) {
+    return environment === 'production'
+      ? 'https://secure.payu.in/_payment'
+      : 'https://test.payu.in/_payment';
+  }
+  const withProtocol = /^https?:\/\//i.test(rawBaseUrl) ? rawBaseUrl : `https://${rawBaseUrl}`;
+  const normalizedBaseUrl = withProtocol.replace(/\/+$/, '');
+  return normalizedBaseUrl.endsWith('/_payment')
+    ? normalizedBaseUrl
+    : `${normalizedBaseUrl}/_payment`;
+};
+
+const PAYU_ACTION_URL = getPayuActionUrl();
 
 export const isPayuConfigured = () => Boolean(getPayuKey() && getPayuSalt());
 
