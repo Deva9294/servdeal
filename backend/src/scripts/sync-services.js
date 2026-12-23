@@ -142,7 +142,7 @@ export const syncCatalogue = async ({ connect = true } = {}) => {
     let doc = await Category.findOneAndUpdate(
       { slug: cat.slug },
       { $setOnInsert: cat },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
     catMap.set(cat.slug, doc._id);
   }
@@ -167,7 +167,7 @@ export const syncCatalogue = async ({ connect = true } = {}) => {
           description: `Book verified ${svc.name} professionals with ServDeal.`,
         },
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     // Keep the worker skill picker on the exact same canonical 85-service list.
@@ -175,7 +175,7 @@ export const syncCatalogue = async ({ connect = true } = {}) => {
     await Skill.findOneAndUpdate(
       { name: svc.name },
       { $set: { name: svc.name, slug: svc.slug, service: service._id, category: primaryCatSlug, icon: svc.icon, isActive: service.isActive } },
-      { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, runValidators: true }
     );
   }
 
