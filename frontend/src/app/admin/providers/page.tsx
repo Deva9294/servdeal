@@ -13,6 +13,8 @@ import { Search, ShieldCheck, ShieldX, Eye, MapPin, Camera } from 'lucide-react'
 
 interface ProviderProfile {
   _id: string;
+  fullName?: string;
+  phone?: string;
   user: { name: string; email: string; phone: string; avatar?: string };
   overallStatus: string;
   kycStatus: string;
