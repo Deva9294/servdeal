@@ -8,10 +8,11 @@ export const getBookingPaymentFailurePatch = (paymentStage) => {
   return null;
 };
 
+export const PAYU_RETRYABLE_STATUSES = Object.freeze(['created', 'failed']);
+
 export const canTransitionPayuPayment = (currentStatus, nextStatus) => {
-  const retryableStatuses = ['created', 'failed'];
   if (nextStatus === 'paid' || nextStatus === 'failed') {
-    return retryableStatuses.includes(currentStatus);
+    return PAYU_RETRYABLE_STATUSES.includes(currentStatus);
   }
   return false;
 };
