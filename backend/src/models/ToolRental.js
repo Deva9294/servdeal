@@ -38,11 +38,10 @@ const toolRentalSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-toolRentalSchema.pre('save', function generateRentalId(next) {
+toolRentalSchema.pre('save', function generateRentalId() {
   if (!this.rentalId) {
     this.rentalId = `TR${Date.now().toString().slice(-6)}`;
   }
-  next();
 });
 
 toolRentalSchema.index({ renter: 1 });
