@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateProviderScore } from '../src/services/rankingService.js';
-import { buildProviderPriceQuote, distanceKm, isProviderDiscoverable } from '../src/services/providerMatchingService.js';
+import { buildProviderPriceQuote, distanceKm, isProviderDiscoverable, isWithinProviderRadius } from '../src/services/providerMatchingService.js';
 
 const providerAt = (lng, lat) => ({
   _id: 'provider-test',
