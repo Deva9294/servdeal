@@ -129,6 +129,7 @@ export const registerProvider = catchAsync(async (req, res) => {
       && savedCoordinates.every(Number.isFinite)
       && !(savedCoordinates[0] === 0 && savedCoordinates[1] === 0);
     Object.assign(provider, payload);
+    provider.isOnline = false;
     if (!hasSavedPin) {
       provider.currentLocation = { type: 'Point', coordinates: requestedCoordinates };
       provider.locationUpdatedAt = new Date();
