@@ -107,6 +107,6 @@ export const updateTeam = catchAsync(async (req, res) => {
   const updates = {};
   allowed.forEach((k) => { if (req.body[k] !== undefined) updates[k] = req.body[k]; });
 
-  const updated = await Team.findByIdAndUpdate(req.params.id, updates, { new: true });
+  const updated = await Team.findByIdAndUpdate(req.params.id, updates, { returnDocument: 'after' });
   res.json({ success: true, team: updated });
 });
