@@ -77,6 +77,8 @@ const hasValidGps = (provider) => {
 // provider-published service location until the provider switches Offline.
 export const isProviderDiscoverable = (provider) => (
   provider?.verificationStatus === 'verified'
+  && provider?.shopLocationVerificationStatus === 'verified'
+  && Boolean(provider?.shopLocationVerifiedAt)
   && provider?.isOnline === true
   && hasValidGps(provider)
 );
@@ -106,8 +108,9 @@ export const getEligibleProvider = async ({
   providerId, service, customerLat, customerLng, scheduledAt, timeSlot,
 }) => {
   const provider = await Provider.findById(providerId);
-  if (!provider || provider.verificationStatus !== 'verified' || provider.isOnline !== true) {
-    throw new AppError('Provider is not verified and online. Please refresh nearby providers.', 409);
+  if (!provider || provider.verificationStatus !== 'verified' || provider.isOnline !== true
+    || provider.shopLocationVerificationStatus !== 'verified' || !provider.shopLocationVerifiedAt) {
+    throw new AppError('Provider profile and shop location must be admin-verified and online. Please refresh nearby providers.', 409);
   }
   if (!providerOffersService(provider, service)) {
     throw new AppError('This provider does not offer the selected active service.', 409);
