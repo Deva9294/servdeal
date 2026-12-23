@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateProviderScore } from '../src/services/rankingService.js';
-import { buildProviderPriceQuote, distanceKm, isProviderDiscoverable } from '../src/services/providerMatchingService.js';
+import { buildProviderPriceQuote, distanceKm, isProviderDiscoverable, isWithinProviderRadius } from '../src/services/providerMatchingService.js';
 
 const providerAt = (lng, lat) => ({
   _id: 'provider-test',
@@ -74,4 +74,15 @@ test('provider presence remains discoverable after logout while explicit Online 
   assert.equal(isProviderDiscoverable(provider), true);
   assert.equal(isProviderDiscoverable({ ...provider, isOnline: false }), false);
   assert.equal(isProviderDiscoverable({ ...provider, verificationStatus: 'pending_verification' }), false);
+});
+
+
+test('provider discovery and booking enforce the same provider-specific radius', () => {
+  const provider = { serviceRadiusKm: 5 };
+  assert.equal(isWithinProviderRadius(provider, 5), true);
+  assert.equal(isWithinProviderRadius(provider, 5.01), false);
+  assert.equal(isWithinProviderRadius(provider, 20), false);
+  assert.equal(isWithinProviderRadius({ serviceRadiusKm: 40 }, 20), true);
+  assert.equal(isWithinProviderRadius({}, 20), true);
+  assert.equal(isWithinProviderRadius({}, 20.01), false);
 });
