@@ -1,6 +1,13 @@
 name: Refresh dependency lockfiles
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'frontend/package.json'
+      - 'backend/package.json'
+      - '.github/workflows/refresh-dependency-lockfiles.yml'
   push:
     branches:
       - security/dependency-audit-remediation
