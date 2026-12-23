@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { Bell as BellIcon } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useQuery } from '@tanstack/react-query';
+import api from '@/lib/api';
 
 const navItems = [
   { href: '/provider', label: 'Dashboard', icon: LayoutDashboard },
@@ -14,6 +16,46 @@ const navItems = [
   { href: '/provider/earnings', label: 'Earnings', icon: Wallet },
   { href: '/provider/settings', label: 'Settings', icon: Settings },
 ];
+
+function ProviderJourneyTracker() {
+  const { data: providerProfile } = useQuery({
+    queryKey: ['provider-profile'],
+    queryFn: async () => (await api.get('/providers/me')).data.data,
+    staleTime: 30000,
+  });
+  const { data: bookings } = useQuery({
+    queryKey: ['provider-bookings'],
+    queryFn: async () => (await api.get('/bookings/provider')).data.data,
+    refetchInterval: 15000,
+  });
+  const hasActiveJourney = (bookings || []).some((booking: { status: string }) => booking.status === 'on_the_way');
+
+  useEffect(() => {
+    if (!providerProfile?.isOnline || !hasActiveJourney || !navigator.geolocation) return;
+    let active = true;
+    const publishLocation = () => {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          if (!active) return;
+          api.patch('/providers/location', {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          }).catch(() => undefined);
+        },
+        () => undefined,
+        { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 }
+      );
+    };
+    publishLocation();
+    const intervalId = window.setInterval(publishLocation, 120000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [providerProfile?.isOnline, hasActiveJourney]);
+
+  return null;
+}
 
 export default function ProviderLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -29,6 +71,7 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 lg:flex-row">
+      <ProviderJourneyTracker />
       <DashboardSidebar items={navItems} dark mobileNav title="FIXING PROBLEMS, DELIVERING TRUST" profile={{ name: displayName, role: 'Service Provider', avatar: user?.avatar }} />
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:px-7 lg:py-4">
