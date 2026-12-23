@@ -37,11 +37,10 @@ const warrantySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-warrantySchema.pre('save', function generateWarrantyId(next) {
+warrantySchema.pre('save', function generateWarrantyId() {
   if (!this.warrantyId) {
     this.warrantyId = `WAR-${Date.now().toString().slice(-8)}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   }
-  next();
 });
 
 warrantySchema.index({ user: 1, status: 1 });

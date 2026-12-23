@@ -107,11 +107,10 @@ const bookingSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-bookingSchema.pre('save', function generateBookingId(next) {
+bookingSchema.pre('save', function generateBookingId() {
   if (!this.bookingId) {
     this.bookingId = `BK${Date.now().toString().slice(-6)}`;
   }
-  next();
 });
 
 // Prevent double booking for same provider + timeSlot + scheduledAt date

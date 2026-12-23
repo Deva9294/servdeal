@@ -24,9 +24,8 @@ const supportTicketSchema = new mongoose.Schema({
   }],
 }, { timestamps: true });
 
-supportTicketSchema.pre('save', function (next) {
+supportTicketSchema.pre('save', function () {
   if (!this.ticketId) this.ticketId = `TK${new mongoose.Types.ObjectId().toString().slice(-8).toUpperCase()}`;
-  next();
 });
 supportTicketSchema.index({ user: 1, createdAt: -1 });
 supportTicketSchema.index({ status: 1, priority: -1, createdAt: 1 });
