@@ -21,6 +21,8 @@ router.get('/users', ctrl.getUsers);
 router.patch('/users/:id', ctrl.updateUser);
 router.get('/providers', ctrl.getProviders);
 router.get('/providers/pending', ctrl.getPendingVerifications);
+router.get('/shop-locations/pending', ctrl.getPendingShopLocationReviews);
+router.patch('/providers/:id/shop-location/review', ctrl.reviewShopLocation);
 router.patch('/providers/:id/verify', ctrl.verifyProvider);
 router.get('/bookings', booking.getAllBookings);
 router.get('/analytics/retention', ctrl.getCustomerRetentionAnalytics);
