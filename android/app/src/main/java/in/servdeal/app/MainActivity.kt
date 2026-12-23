@@ -64,7 +64,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                 userRole = currentUser.role ?: "customer"
                 userName = currentUser.name ?: "ServDeal User"
                 message = ""
-                loadBookings()
+                if (userRole == "provider") loadProviderBookings() else loadBookings()
             } catch (_: Exception) {
                 sessionStore.clear()
                 token = null
