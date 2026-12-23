@@ -35,32 +35,6 @@ export default function ProviderDashboard() {
 
   const hasActiveJourney = (bookings || []).some((booking: { status: string }) => booking.status === 'on_the_way');
 
-  // Moving GPS is collected only during an accepted, active journey. The
-  // permanent admin-approved shop pin remains the discovery location.
-  useEffect(() => {
-    if (!providerProfile?.isOnline || !hasActiveJourney || !navigator.geolocation) return;
-    let active = true;
-    const publishLocation = () => {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          if (!active) return;
-          api.patch('/providers/location', {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude,
-          }).catch(() => undefined);
-        },
-        () => undefined,
-        { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 }
-      );
-    };
-    publishLocation();
-    const intervalId = window.setInterval(publishLocation, 120000);
-    return () => {
-      active = false;
-      window.clearInterval(intervalId);
-    };
-  }, [providerProfile?.isOnline, hasActiveJourney]);
-
   const { data: wallet } = useQuery({
     queryKey: ['wallet'],
     queryFn: async () => {
