@@ -67,7 +67,7 @@ export const upsertProfile = catchAsync(async (req, res) => {
     profile = await ProviderProfile.findOneAndUpdate(
       { user: userId },
       { $set: updateData },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
   } else {
     // New profile defaults to incomplete unless requesting verification
@@ -216,7 +216,7 @@ export const updateSchedule = catchAsync(async (req, res) => {
   const profile = await ProviderProfile.findOneAndUpdate(
     { user: req.user._id },
     { $set: { schedule } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!profile) throw new AppError('Provider profile not found', 404);
   res.json({ success: true, schedule: profile.schedule });
@@ -233,13 +233,13 @@ export const uploadImage = catchAsync(async (req, res) => {
   const profile = await ProviderProfile.findOneAndUpdate(
     { user: req.user._id },
     { $set: { [type]: result.secure_url } },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
   );
 
   await Provider.findOneAndUpdate(
     { user: req.user._id },
     { $set: { [type]: result.secure_url } },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   res.json({ success: true, message: 'Image uploaded', url: result.secure_url });
@@ -256,7 +256,7 @@ export const uploadDocument = catchAsync(async (req, res) => {
   const profile = await ProviderProfile.findOneAndUpdate(
     { user: req.user._id },
     { $setOnInsert: { user: req.user._id } },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
   );
 
   let selectedSkill = null;
@@ -306,7 +306,7 @@ export const updateBankDetails = catchAsync(async (req, res) => {
   const profile = await ProviderProfile.findOneAndUpdate(
     { user: req.user._id },
     { $set: { bankDetails: { ...req.body, verified: false }, bankStatus: 'submitted' } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!profile) throw new AppError('Provider profile not found', 404);
   res.json({ success: true, message: 'Bank details updated', bankDetails: profile.bankDetails });
@@ -373,7 +373,7 @@ export const verifyProvider = catchAsync(async (req, res) => {
         }),
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!profile) throw new AppError('Provider not found', 404);
@@ -485,7 +485,7 @@ export const adminToggleProvider = catchAsync(async (req, res) => {
   const profile = await ProviderProfile.findByIdAndUpdate(
     req.params.id,
     { $set: { isAvailable: Boolean(isAvailable) } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!profile) throw new AppError('Provider not found', 404);
   await Provider.findOneAndUpdate(
