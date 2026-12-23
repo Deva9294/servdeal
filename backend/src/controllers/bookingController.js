@@ -268,7 +268,7 @@ export const getBooking = catchAsync(async (req, res) => {
 
 export const getBookingTracking = catchAsync(async (req, res) => {
   const booking = await Booking.findById(req.params.id)
-    .populate({ path: 'provider', select: 'fullName shopName currentLocation profilePicture phone' });
+    .populate({ path: 'provider', select: 'fullName shopName profilePicture phone' });
   if (!booking) throw new AppError('Booking not found', 404);
 
   const isCustomer = String(booking.customer) === String(req.user._id);
