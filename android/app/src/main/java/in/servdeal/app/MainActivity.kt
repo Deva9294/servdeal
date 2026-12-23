@@ -44,6 +44,8 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
     var services by mutableStateOf<List<ServiceItem>>(emptyList()); private set
     var bookings by mutableStateOf<List<BookingItem>>(emptyList()); private set
     var token by mutableStateOf<String?>(null); private set
+    var userRole by mutableStateOf("customer"); private set
+    var providerBookings by mutableStateOf<List<BookingItem>>(emptyList()); private set
     var userName by mutableStateOf("Guest"); private set
     var loading by mutableStateOf(false); private set
     var message by mutableStateOf("")
@@ -59,9 +61,10 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                 val response = Api.client.me("Bearer $saved")
                 val currentUser = response.user ?: throw IllegalStateException("Session response did not contain a user")
                 token = saved
+                userRole = currentUser.role ?: "customer"
                 userName = currentUser.name ?: "ServDeal User"
                 message = ""
-                loadBookings()
+                if (userRole == "provider") loadProviderBookings() else loadBookings()
             } catch (_: Exception) {
                 sessionStore.clear()
                 token = null
@@ -70,12 +73,27 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     fun loadServices() { viewModelScope.launch { loading=true; try { services=Api.client.services().data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Unable to connect to ServDeal"; } finally { loading=false } } }
-    fun login(email:String,password:String) { viewModelScope.launch { loading=true; try { val r=Api.client.login(mapOf("email" to email,"password" to password)); val accessToken = r.token ?: throw IllegalStateException(r.message ?: "Login response did not contain an access token"); sessionStore.saveAccessToken(accessToken); token=accessToken; userName=r.user?.name ?: "ServDeal User"; loadBookings(); message="Login successful" } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
+    fun login(email:String,password:String) { viewModelScope.launch { loading=true; try { val r=Api.client.login(mapOf("email" to email,"password" to password)); val accessToken = r.token ?: throw IllegalStateException(r.message ?: "Login response did not contain an access token"); sessionStore.saveAccessToken(accessToken); token=accessToken; userRole=r.user?.role ?: "customer"; userName=r.user?.name ?: "ServDeal User"; if(userRole=="provider") loadProviderBookings() else loadBookings(); message="Login successful" } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
     fun loadBookings() { viewModelScope.launch { try { bookings=Api.client.myBookings("Bearer ${token ?: ""}").data ?: emptyList() } catch(e:Exception){ message=e.message ?: "Could not load bookings" } } }
+    fun loadProviderBookings() { viewModelScope.launch { try { providerBookings=Api.client.providerBookings("Bearer ${token ?: ""}").data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Could not load provider bookings" } } }
+    fun providerAction(id:String, action:String, otp:String="") { viewModelScope.launch {
+        val auth = "Bearer ${token ?: ""}"
+        try {
+            when(action) {
+                "accept" -> Api.client.acceptBooking(auth,id)
+                "reject" -> Api.client.rejectBooking(auth,id)
+                "start" -> Api.client.startBooking(auth,id)
+                "arrived" -> Api.client.markArrived(auth,id)
+                "work" -> Api.client.startWork(auth,id,mapOf("otp" to otp))
+            }
+            message = "Booking updated successfully"
+            loadProviderBookings()
+        } catch(e:Exception) { message = e.message ?: "Booking action failed" }
+    } }
     fun logout(){
         val currentToken = token
         sessionStore.clear()
-        token=null; userName="Guest"; bookings=emptyList()
+        token=null; userRole="customer"; userName="Guest"; bookings=emptyList(); providerBookings=emptyList()
         if (currentToken != null) viewModelScope.launch {
             try { Api.client.logout("Bearer $currentToken") } catch (_: Exception) { /* local session remains cleared */ }
         }
@@ -101,6 +119,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
             }
             when {
                 selected!=null -> ServiceDetail(selected!!, onBack={selected=null}, onLogin={showLogin=true}, loggedIn=vm.token!=null)
+                vm.token!=null && vm.userRole=="provider" -> ProviderDashboard(vm)
                 tab==0 || tab==1 -> HomeContent(vm, onSelect={selected=it})
                 tab==2 -> BookingContent(vm, onLogin={showLogin=true})
                 else -> AccountContent(vm,onLogin={showLogin=true})
@@ -108,6 +127,51 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     if(showLogin) LoginDialog(onDismiss={showLogin=false},onLogin={e,p->vm.login(e,p);showLogin=false},loading=vm.loading)
+}
+
+
+@Composable private fun ProviderDashboard(vm:ServViewModel) {
+    var otpByBooking by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Provider dashboard",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Navy)
+                Text("Paid booking requests and active jobs",fontSize=12.sp,color=Color.Gray)
+            }
+            TextButton(onClick={vm.loadProviderBookings()}) { Text("Refresh",color=Orange) }
+        }
+        if(vm.message.isNotBlank()) Text(vm.message,color=Orange,fontSize=12.sp)
+        if(vm.providerBookings.isEmpty()) {
+            EmptyState("No paid bookings are assigned to your provider account.",onRetry={vm.loadProviderBookings()})
+        } else LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            items(vm.providerBookings) { booking ->
+                val id = booking._id ?: ""
+                Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)) {
+                    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Text(booking.service?.name ?: booking.category ?: "Service booking",fontWeight=FontWeight.Bold,color=Navy,fontSize=17.sp)
+                        Text("Booking: ${booking.bookingId ?: id}",fontSize=11.sp,color=Color.Gray)
+                        Text("Customer: ${booking.customer?.name ?: "Customer"}",fontSize=13.sp,color=Navy)
+                        Text("Status: ${booking.status ?: "unknown"}",fontWeight=FontWeight.Bold,color=Orange)
+                        Text("Amount: ₹${booking.estimatedAmount ?: 0.0}",fontSize=13.sp,color=Navy)
+                        when(booking.status) {
+                            "pending" -> Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Button(onClick={vm.providerAction(id,"accept")},colors=ButtonDefaults.buttonColors(containerColor=Orange),modifier=Modifier.weight(1f)){Text("Accept")}
+                                OutlinedButton(onClick={vm.providerAction(id,"reject")},modifier=Modifier.weight(1f)){Text("Decline")}
+                            }
+                            "upcoming" -> Button(onClick={vm.providerAction(id,"start")},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Start journey")}
+                            "on_the_way" -> Button(onClick={vm.providerAction(id,"arrived")},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Mark arrived")}
+                            "arrived" -> {
+                                OutlinedTextField(value=otpByBooking[id] ?: "",onValueChange={otpByBooking=otpByBooking+(id to it.filter(Char::isDigit).take(6))},label={Text("Customer start OTP")},singleLine=true)
+                                Button(onClick={vm.providerAction(id,"work",otpByBooking[id] ?: "")},enabled=(otpByBooking[id]?.length ?: 0)==6,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Verify OTP & start work")}
+                            }
+                            "in_progress" -> Text("Work is active. Completion requires customer completion OTP and at least one work-proof photo.",color=Color.Gray,fontSize=12.sp)
+                            else -> Text("No further provider action is available for this status.",color=Color.Gray,fontSize=12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable private fun HomeContent(vm:ServViewModel,onSelect:(ServiceItem)->Unit) {
