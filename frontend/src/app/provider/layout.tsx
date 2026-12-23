@@ -47,7 +47,7 @@ function ProviderJourneyTracker() {
       );
     };
     publishLocation();
-    const intervalId = window.setInterval(publishLocation, 120000);
+    const intervalId = window.setInterval(publishLocation, 45000);
     return () => {
       active = false;
       window.clearInterval(intervalId);
