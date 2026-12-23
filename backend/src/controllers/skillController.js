@@ -1,4 +1,8 @@
 import Skill from '../models/Skill.js';
+import Service from '../models/Service.js';
+import { getCatalogueDefinition } from '../scripts/sync-services.js';
+
+const masterServiceSlugs = getCatalogueDefinition().services.map((service) => service.slug);
 import { catchAsync } from '../utils/catchAsync.js';
 
 export const createSkill = catchAsync(async (req, res) => {
@@ -8,7 +12,16 @@ export const createSkill = catchAsync(async (req, res) => {
 
 export const listSkills = catchAsync(async (req, res) => {
   const query = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
-  const allSkills = await Skill.find({ isActive: true }).sort({ name: 1 }).limit(100).lean();
+  const activeServices = await Service.find({ isActive: true, slug: { $in: masterServiceSlugs } }).select('_id slug').lean();
+  const activeServiceIds = activeServices.map((service) => service._id);
+  const activeServiceSlugs = activeServices.map((service) => service.slug);
+  const allSkills = await Skill.find({
+    isActive: true,
+    $or: [
+      { service: { $in: activeServiceIds } },
+      { slug: { $in: activeServiceSlugs } },
+    ],
+  }).sort({ name: 1 }).limit(100).lean();
   const skills = query
     ? allSkills.filter((skill) => skill.name.toLowerCase().includes(query))
     : allSkills;
