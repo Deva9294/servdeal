@@ -87,7 +87,8 @@ function LoginForm() {
       }
 
       toast.success(`Welcome back, ${data.user.name}!`);
-      router.replace(resolveRoleDestination(userRole));\n      router.refresh();
+      router.replace(resolveRoleDestination(userRole));
+      router.refresh();
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: { message?: string } }; message?: string };
       const msg = axiosErr?.response?.data?.message;
