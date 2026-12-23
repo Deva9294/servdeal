@@ -55,6 +55,7 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Mongoose 9 save middleware uses promises; callback-style next is not passed.
 userSchema.pre('save', async function hashPassword() {
   if (!this.isModified('password') || !this.password) return;
   this.password = await bcrypt.hash(this.password, 12);
