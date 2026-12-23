@@ -328,7 +328,7 @@ export const acceptBooking = catchAsync(async (req, res) => {
   const booking = await Booking.findOneAndUpdate(
     { _id: req.params.id, provider: provider._id, status: 'pending', paymentStatus: 'paid' },
     { $set: { status: 'upcoming' }, $push: { timeline: { status: 'upcoming', note: 'Provider accepted the booking' } } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!booking) throw new AppError('Booking is no longer available or its advance payment is not confirmed.', 409);
   const [providerLng, providerLat] = provider.currentLocation?.coordinates || [];
@@ -387,7 +387,7 @@ export const rejectBooking = catchAsync(async (req, res) => {
       $set: { status: 'cancelled', paymentStatus: 'refunded', advancePaymentStatus: 'refunded' },
       $push: { timeline: { status: 'cancelled', note: 'Provider declined the booking; confirmed payment returned to wallet' } },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!booking) throw new AppError('Refund was safely recorded, but the booking status changed. Please refresh the booking.', 409);
 
