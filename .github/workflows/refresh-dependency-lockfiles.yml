@@ -7,6 +7,7 @@ on:
     paths:
       - 'frontend/package.json'
       - 'backend/package.json'
+      - '.github/workflows/refresh-dependency-lockfiles.yml'
 
 permissions:
   contents: write
@@ -15,6 +16,7 @@ jobs:
   refresh-lockfiles:
     if: github.event.pull_request.head.ref == 'security/dependency-audit-remediation' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout remediation branch
         uses: actions/checkout@v4
@@ -31,15 +33,15 @@ jobs:
       - name: Refresh frontend lockfile
         working-directory: frontend
         run: |
-          npm install --package-lock-only --ignore-scripts --no-audit
-          npm audit fix --package-lock-only --ignore-scripts || true
+          npm install --ignore-scripts --no-audit
+          npm audit fix --ignore-scripts || true
           npm audit --json > dependency-audit.json || true
 
       - name: Refresh backend lockfile
         working-directory: backend
         run: |
-          npm install --package-lock-only --ignore-scripts --no-audit
-          npm audit fix --package-lock-only --ignore-scripts || true
+          npm install --ignore-scripts --no-audit
+          npm audit fix --ignore-scripts || true
           npm audit --json > dependency-audit.json || true
 
       - name: Commit generated lockfiles
