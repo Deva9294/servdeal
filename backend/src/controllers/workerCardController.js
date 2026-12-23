@@ -56,7 +56,7 @@ export const updateCard = catchAsync(async (req, res) => {
   const updates = {};
   allowed.forEach((k) => { if (req.body[k] !== undefined) updates[k] = req.body[k]; });
 
-  const card = await WorkerCard.findOneAndUpdate({ worker: worker._id }, updates, { new: true });
+  const card = await WorkerCard.findOneAndUpdate({ worker: worker._id }, updates, { returnDocument: 'after' });
   if (!card) throw new AppError('Worker card not found', 404);
 
   res.json({ success: true, card });
@@ -66,7 +66,7 @@ export const verifyCard = catchAsync(async (req, res) => {
   const card = await WorkerCard.findByIdAndUpdate(
     req.params.id,
     { verified: true, verifiedBy: req.user._id, verificationDate: new Date() },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!card) throw new AppError('Card not found', 404);
   res.json({ success: true, card });
@@ -77,7 +77,7 @@ export const deactivateCard = catchAsync(async (req, res) => {
   const card = await WorkerCard.findOneAndUpdate(
     { worker: worker?._id },
     { isActive: false },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!card) throw new AppError('Card not found', 404);
   res.json({ success: true, card });
