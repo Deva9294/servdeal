@@ -17,6 +17,38 @@ const pushPaymentTimeline = (booking, note) => {
   if (!exists) booking.timeline.push({ status: 'paid', note });
 };
 
+const applyBookingPaymentFailure = async (payment) => {
+  if (payment.metadata?.purpose !== 'booking') return null;
+  const paymentStage = payment.metadata?.paymentStage || 'advance';
+  const patch = getBookingPaymentFailurePatch(paymentStage);
+  if (!patch) return null;
+
+  const booking = await Booking.findById(payment.metadata?.bookingId);
+  if (!booking) return null;
+  if (paymentStage === 'advance' && (booking.advancePaymentStatus === 'paid' || booking.paymentStatus === 'paid')) return booking;
+  if (paymentStage === 'final' && booking.finalPaymentStatus === 'paid') return booking;
+
+  if (paymentStage === 'advance' && Number(booking.walletPaidAmount || 0) > 0) {
+    await refundWalletForBooking({
+      userId: payment.user,
+      bookingId: booking._id,
+      amount: booking.walletPaidAmount,
+      reason: `Wallet refund for failed booking ${booking.bookingId}`,
+    });
+  }
+
+  Object.assign(booking, patch);
+  const note = paymentStage === 'final'
+    ? 'Final PayU payment failed.'
+    : 'Advance PayU payment failed; wallet contribution refunded where applicable.';
+  booking.timeline ||= [];
+  if (!booking.timeline.some((entry) => entry.note === note)) {
+    booking.timeline.push({ status: booking.status, note });
+  }
+  await booking.save();
+  return booking;
+};
+
 export const createOrder = catchAsync(async (req, res) => {
   const { bookingId, purpose = 'booking' } = req.body;
 
@@ -132,30 +164,25 @@ export const verifyPayment = catchAsync(async (req, res) => {
   }
 
   if (status !== 'success') {
-    if (payment.status !== 'paid') {
-      payment.status = 'failed';
-      payment.gatewayPaymentId = String(mihpayid || '');
-      await payment.save();
-    }
-    if (payment.metadata?.purpose === 'booking' && payment.metadata?.paymentStage === 'advance') {
-      const failedBooking = await Booking.findById(payment.metadata?.bookingId);
-      if (failedBooking && Number(failedBooking.walletPaidAmount || 0) > 0) {
-        await refundWalletForBooking({
-          userId: payment.user, bookingId: failedBooking._id,
-          amount: failedBooking.walletPaidAmount,
-          reason: `Wallet refund for failed booking ${failedBooking.bookingId}`,
-        });
-        failedBooking.paymentStatus = 'failed';
-        failedBooking.advancePaymentStatus = 'failed';
-        await failedBooking.save();
+    const failedPayment = await Payment.findOneAndUpdate(
+      { _id: payment._id, status: { $in: ['created', 'failed'] } },
+      { $set: { status: 'failed', gatewayPaymentId: String(mihpayid || '') } },
+      { returnDocument: 'after' }
+    );
+    if (!failedPayment) {
+      const latest = await Payment.findById(payment._id);
+      if (latest?.status === 'paid') {
+        return res.json({ success: true, data: { payment: latest }, ignoredFailureCallback: true });
       }
+      return res.json({ success: false, status: latest?.status || status, payment: latest });
     }
-    return res.json({ success: false, status, payment });
+    await applyBookingPaymentFailure(failedPayment);
+    return res.json({ success: false, status, payment: failedPayment });
   }
 
   if (payment.status !== 'paid') {
     const claimed = await Payment.findOneAndUpdate(
-      { _id: payment._id, status: 'created' },
+      { _id: payment._id, status: { $in: ['created', 'failed'] } },
       { $set: { status: 'paid', gatewayPaymentId: String(mihpayid || '') } },
       { returnDocument: 'after' }
     );
@@ -232,27 +259,37 @@ export const payuCallback = catchAsync(async (req, res) => {
   }
 
   if (status !== 'success') {
-    payment.status = 'failed';
-    payment.gatewayPaymentId = String(mihpayid || '');
-    await payment.save();
-    if (payment.metadata?.purpose === 'booking' && payment.metadata?.paymentStage === 'advance') {
-      const failedBooking = await Booking.findById(payment.metadata?.bookingId);
-      if (failedBooking && Number(failedBooking.walletPaidAmount || 0) > 0) {
-        await refundWalletForBooking({
-          userId: payment.user, bookingId: failedBooking._id,
-          amount: failedBooking.walletPaidAmount,
-          reason: `Wallet refund for failed booking ${failedBooking.bookingId}`,
-        });
-        failedBooking.paymentStatus = 'failed';
-        failedBooking.advancePaymentStatus = 'failed';
-        await failedBooking.save();
+    const failedPayment = await Payment.findOneAndUpdate(
+      { _id: payment._id, status: { $in: ['created', 'failed'] } },
+      { $set: { status: 'failed', gatewayPaymentId: String(mihpayid || '') } },
+      { returnDocument: 'after' }
+    );
+    if (!failedPayment) {
+      const latest = await Payment.findById(payment._id);
+      if (latest?.status === 'paid') {
+        if (payment.metadata?.purpose === 'wallet') {
+          await creditWallet({
+            userId: payment.user, paymentId: payment._id, amount: Number(payment.amount),
+            gateway: 'payu', gatewayOrderId: payment.gatewayOrderId,
+            gatewayPaymentId: String(mihpayid || latest.gatewayPaymentId || ''),
+            description: 'Wallet top-up via PayU', processedBy: 'payu_callback_failure_race',
+            ip: req.ip, userAgent: req.get('user-agent'),
+          });
+          return res.redirect(`${clientUrl}/dashboard/wallet?payment=success`);
+        }
+        const paidBooking = await Booking.findById(payment.metadata?.bookingId);
+        return paidBooking
+          ? res.redirect(`${clientUrl}/dashboard/bookings/${paidBooking._id}?payment=success`)
+          : res.redirect(`${clientUrl}/dashboard?payment=failed`);
       }
+      return res.redirect(`${clientUrl}/dashboard?payment=failed`);
     }
+    await applyBookingPaymentFailure(failedPayment);
     return res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
 
   const claimedPayment = await Payment.findOneAndUpdate(
-    { _id: payment._id, status: { $ne: 'paid' } },
+    { _id: payment._id, status: { $in: ['created', 'failed'] } },
     { $set: { status: 'paid', gatewayPaymentId: String(mihpayid || '') } },
     { returnDocument: 'after' }
   );
