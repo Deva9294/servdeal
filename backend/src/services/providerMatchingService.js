@@ -90,6 +90,11 @@ export const isWithinProviderRadius = (provider, distance) => {
   return Number.isFinite(distanceKmValue) && distanceKmValue >= 0 && distanceKmValue <= radiusKm;
 };
 
+// Live GPS is permitted only for a verified, online provider with an active journey.
+export const canShareLiveLocation = (provider, activeJourneyCount) => (
+  isProviderDiscoverable(provider) && Number(activeJourneyCount) > 0
+);
+
 const getScheduleDayRange = (scheduledAt) => {
   const start = new Date(scheduledAt);
   start.setHours(0, 0, 0, 0);
