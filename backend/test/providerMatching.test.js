@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateProviderScore } from '../src/services/rankingService.js';
-import { buildProviderPriceQuote, distanceKm, isProviderDiscoverable, isWithinProviderRadius } from '../src/services/providerMatchingService.js';
+import { buildProviderPriceQuote, distanceKm, isProviderDiscoverable, isWithinProviderRadius, canShareLiveLocation } from '../src/services/providerMatchingService.js';
 
 const providerAt = (lng, lat) => ({
   _id: 'provider-test',
@@ -85,4 +85,18 @@ test('provider discovery and booking enforce the same provider-specific radius',
   assert.equal(isWithinProviderRadius({ serviceRadiusKm: 40 }, 20), true);
   assert.equal(isWithinProviderRadius({}, 20), true);
   assert.equal(isWithinProviderRadius({}, 20.01), false);
+});
+
+
+test('live GPS is shared only for an approved online provider with an active journey', () => {
+  const provider = {
+    ...providerAt(77.4, 23.2),
+    verificationStatus: 'verified',
+    shopLocationVerificationStatus: 'verified',
+    shopLocationVerifiedAt: new Date('2026-12-01T00:00:00.000Z'),
+  };
+  assert.equal(canShareLiveLocation(provider, 1), true);
+  assert.equal(canShareLiveLocation(provider, 0), false);
+  assert.equal(canShareLiveLocation({ ...provider, isOnline: false }, 1), false);
+  assert.equal(canShareLiveLocation({ ...provider, shopLocationVerificationStatus: 'pending' }, 1), false);
 });

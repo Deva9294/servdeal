@@ -441,6 +441,11 @@ export const markArrived = catchAsync(async (req, res) => {
   booking.etaMinutes = 0;
   pushTimeline(booking, 'arrived', 'Provider has arrived at the service location');
   await booking.save();
+  const anotherJourney = await Booking.exists({ provider: provider._id, _id: { $ne: booking._id }, status: 'on_the_way' });
+  if (!anotherJourney) {
+    provider.liveLocation = undefined;
+    await provider.save();
+  }
   const io = req.app.get('io');
   const payload = { bookingId: booking._id, status: 'arrived' };
   io?.to(`user:${booking.customer}`).emit('booking:arrived', payload);
