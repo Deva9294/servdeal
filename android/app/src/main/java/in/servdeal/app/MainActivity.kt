@@ -1,6 +1,7 @@
 package com.servdeal.app
 
 import android.os.Bundle
+import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -20,7 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
@@ -38,18 +39,47 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-class ServViewModel : ViewModel() {
+class ServViewModel(application: Application) : AndroidViewModel(application) {
+    private val sessionStore = SessionStore(application)
     var services by mutableStateOf<List<ServiceItem>>(emptyList()); private set
     var bookings by mutableStateOf<List<BookingItem>>(emptyList()); private set
     var token by mutableStateOf<String?>(null); private set
     var userName by mutableStateOf("Guest"); private set
     var loading by mutableStateOf(false); private set
     var message by mutableStateOf("")
-    init { loadServices() }
+    init {
+        restoreSession()
+        loadServices()
+    }
+    private fun restoreSession() {
+        val saved = sessionStore.readAccessToken() ?: return
+        viewModelScope.launch {
+            loading = true
+            try {
+                val response = Api.client.me("Bearer $saved")
+                val currentUser = response.user ?: throw IllegalStateException("Session response did not contain a user")
+                token = saved
+                userName = currentUser.name ?: "ServDeal User"
+                message = ""
+                loadBookings()
+            } catch (_: Exception) {
+                sessionStore.clear()
+                token = null
+                userName = "Guest"
+            } finally { loading = false }
+        }
+    }
     fun loadServices() { viewModelScope.launch { loading=true; try { services=Api.client.services().data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Unable to connect to ServDeal"; } finally { loading=false } } }
-    fun login(email:String,password:String) { viewModelScope.launch { loading=true; try { val r=Api.client.login(mapOf("email" to email,"password" to password)); token=r.token; userName=r.user?.name ?: "ServDeal User"; loadBookings(); message="Login successful" } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
+    fun login(email:String,password:String) { viewModelScope.launch { loading=true; try { val r=Api.client.login(mapOf("email" to email,"password" to password)); val accessToken = r.token ?: throw IllegalStateException(r.message ?: "Login response did not contain an access token"); sessionStore.saveAccessToken(accessToken); token=accessToken; userName=r.user?.name ?: "ServDeal User"; loadBookings(); message="Login successful" } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
     fun loadBookings() { viewModelScope.launch { try { bookings=Api.client.myBookings("Bearer ${token ?: ""}").data ?: emptyList() } catch(e:Exception){ message=e.message ?: "Could not load bookings" } } }
-    fun logout(){ token=null; userName="Guest"; bookings=emptyList() }
+    fun logout(){
+        val currentToken = token
+        sessionStore.clear()
+        token=null; userName="Guest"; bookings=emptyList()
+        if (currentToken != null) viewModelScope.launch {
+            try { Api.client.logout("Bearer $currentToken") } catch (_: Exception) { /* local session remains cleared */ }
+        }
+    }
 }
 
 @Composable fun ServDealApp(vm: ServViewModel = viewModel()) {
