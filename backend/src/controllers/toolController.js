@@ -42,7 +42,7 @@ export const updateTool = catchAsync(async (req, res) => {
   const tool = await Tool.findOneAndUpdate(
     { _id: req.params.id, owner: req.user._id },
     req.body,
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!tool) throw new AppError('Tool not found', 404);
   res.json({ success: true, tool });

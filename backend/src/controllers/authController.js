@@ -105,7 +105,7 @@ export const sendOtp = catchAsync(async (req, res) => {
     await PendingPhoneOTP.findOneAndUpdate(
       { phone: normalizedPhone },
       { $set: { otpHash: hashPendingPhoneOTP(normalizedPhone, otp), expiresAt, attempts: 0 } },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
   }
 

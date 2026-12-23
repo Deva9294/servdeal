@@ -28,7 +28,7 @@ export const verifyOTP = async (user, otp) => {
   const verifiedUser = await User.findOneAndUpdate(
     { _id: user._id, otp: { $in: [hashedOtp, otp] }, otpExpires: { $gt: new Date() } },
     { $unset: { otp: 1, otpExpires: 1 }, $set: { isVerified: true } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!verifiedUser) return false;
 
@@ -44,7 +44,7 @@ export const generateBookingStartOTP = async (bookingId) => {
   await BookingOTP.findOneAndUpdate(
     { booking: bookingId },
     { booking: bookingId, startOTP: hashAccountOTP(bookingId, otp), startOTPExpires: expires, startOTPVerified: false },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
   return otp;
 };
@@ -55,7 +55,7 @@ export const verifyBookingStartOTP = async (bookingId, otp) => {
   const verified = await BookingOTP.findOneAndUpdate(
     { booking: bookingId, startOTP: { $in: [hashAccountOTP(bookingId, code), code] }, startOTPExpires: { $gt: new Date() }, startOTPVerified: false },
     { $set: { startOTPVerified: true, startOTPVerifiedAt: new Date() }, $unset: { startOTP: 1, startOTPExpires: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   return Boolean(verified);
 };
@@ -66,7 +66,7 @@ export const generateBookingCompleteOTP = async (bookingId) => {
   await BookingOTP.findOneAndUpdate(
     { booking: bookingId },
     { completeOTP: hashAccountOTP(bookingId, otp), completeOTPExpires: expires, completeOTPVerified: false },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
   return otp;
 };
@@ -77,7 +77,7 @@ export const verifyBookingCompleteOTP = async (bookingId, otp) => {
   const verified = await BookingOTP.findOneAndUpdate(
     { booking: bookingId, completeOTP: { $in: [hashAccountOTP(bookingId, code), code] }, completeOTPExpires: { $gt: new Date() }, completeOTPVerified: false },
     { $set: { completeOTPVerified: true, completeOTPVerifiedAt: new Date() }, $unset: { completeOTP: 1, completeOTPExpires: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   return Boolean(verified);
 };

@@ -47,7 +47,7 @@ export const updateEntry = catchAsync(async (req, res) => {
   const entry = await WorkHistory.findOneAndUpdate(
     { _id: req.params.id, worker: worker?._id },
     req.body,
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!entry) throw new AppError('Entry not found', 404);
   res.json({ success: true, entry });

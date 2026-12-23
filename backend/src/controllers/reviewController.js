@@ -59,7 +59,7 @@ export const reportReview = catchAsync(async (req, res) => {
       $push: { reports: { user: req.user._id, reason, details: String(details).trim().slice(0, 500) } },
       $inc: { reportedCount: 1 },
     },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
   if (!updated) {
     const stillVisible = await Review.exists({ _id: req.params.id, isVisible: { $ne: false } });
