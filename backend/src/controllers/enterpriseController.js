@@ -247,7 +247,7 @@ export const subscribeToPlan = catchAsync(async (req, res) => {
     const provider = await Provider.findOneAndUpdate(
       { user: req.user._id },
       { subscriptionStatus: 'active', subscriptionExpiresAt: endDate },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (provider) {
       provider.isFeatured = plan.benefits?.featuredProfile || false;
@@ -382,7 +382,7 @@ export const updateTrustReport = catchAsync(async (req, res) => {
   const report = await TrustReport.findByIdAndUpdate(
     req.params.id,
     { status: req.body.status, reviewedBy: req.user._id, reviewedAt: new Date(), actionTaken: req.body.actionTaken },
-    { new: true }
+    { returnDocument: 'after' }
   );
   res.json({ success: true, data: report });
 });
