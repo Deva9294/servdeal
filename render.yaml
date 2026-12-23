@@ -45,7 +45,7 @@ services:
     runtime: node
     rootDir: frontend
     buildCommand: npm install && npm run build
-    startCommand: npx next start -p $PORT
+    startCommand: npm start
     healthCheckPath: /
     envVars:
       - key: NODE_ENV
@@ -56,4 +56,3 @@ services:
         value: https://servdeal-backend.onrender.com/api/v1
       - key: NEXT_PUBLIC_SOCKET_URL
         value: https://servdeal-backend.onrender.com
-
