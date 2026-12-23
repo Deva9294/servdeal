@@ -253,12 +253,18 @@ export default function ProviderRegisterPage() {
             <div className="space-y-2">
               <p className="text-sm font-medium text-slate-700">Shop Location (GPS)</p>
               <div className="flex gap-2">
-                <Input placeholder="Latitude" value={form.shopLocation.lat || ''} onChange={(e) => update('shopLocation', { ...form.shopLocation, lat: parseFloat(e.target.value) || 0 })} />
-                <Input placeholder="Longitude" value={form.shopLocation.lng || ''} onChange={(e) => update('shopLocation', { ...form.shopLocation, lng: parseFloat(e.target.value) || 0 })} />
+                <Input placeholder="Latitude" value={form.shopLocation.lat || ''} readOnly />
+                <Input placeholder="Longitude" value={form.shopLocation.lng || ''} readOnly />
               </div>
               <Button type="button" variant="outline" size="sm" onClick={captureLocation} disabled={locating} className="w-full">
                 {locating ? '📍 Getting Location...' : '📍 Capture Current Location'}
               </Button>
+              <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                This GPS is saved as your permanent shop pin. You cannot edit it after registration. The shop pin becomes active only after admin approval. Moving GPS is shared with a customer only while you are travelling to an accepted booking.
+              </p>
+              {form.shopLocation.lat !== 0 && form.shopLocation.lng !== 0 && (
+                <p className="text-xs text-slate-500">Captured coordinates: {form.shopLocation.lat.toFixed(6)}, {form.shopLocation.lng.toFixed(6)} · Approval pending after submission</p>
+              )}
             </div>
             <div className="space-y-2">
               <p className="text-sm font-medium text-slate-700">Shop Photo</p>
