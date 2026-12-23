@@ -78,7 +78,7 @@ function getPackages(basePrice: number): Package[] {
 
 const faqsByCategory: Record<string, { q: string; a: string }[]> = {
   default: [
-    { q: 'How soon can a professional arrive?', a: 'Most areas in Patna get same-day slots if you book before 4 PM. Emergency visits may incur a small surcharge.' },
+    { q: 'How soon can a professional arrive?', a: 'Availability depends on your area and nearby verified providers. Check the available time slots before confirming your booking. Emergency visits may incur a surcharge.' },
     { q: 'Are prices final?', a: 'Package prices cover standard labour. Extra materials or complex issues are quoted on-site before work begins — you approve first.' },
     { q: 'What if I am not satisfied?', a: 'Contact support within 48 hours. We arrange a free re-visit or refund per our satisfaction guarantee policy.' },
   ],
