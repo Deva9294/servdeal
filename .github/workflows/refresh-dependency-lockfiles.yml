@@ -7,8 +7,9 @@ on:
     paths:
       - 'frontend/package.json'
       - 'backend/package.json'
-  permissions:
-    contents: write
+
+permissions:
+  contents: write
 
 jobs:
   refresh-lockfiles:
