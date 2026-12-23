@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateProviderScore } from '../src/services/rankingService.js';
-import { buildProviderPriceQuote, distanceKm } from '../src/services/providerMatchingService.js';
+import { buildProviderPriceQuote, distanceKm, isProviderDiscoverable } from '../src/services/providerMatchingService.js';
 
 const providerAt = (lng, lat) => ({
   _id: 'provider-test',
@@ -60,4 +60,16 @@ test('provider quote falls back to catalogue service fee and provider default la
   assert.equal(quote.labourCharge, 75);
   assert.equal(quote.travelCharge, 0);
   assert.equal(quote.estimatedTotal, 374);
+});
+
+test('provider presence remains discoverable after logout while explicit Online status is retained', () => {
+  const provider = {
+    ...providerAt(77.4, 23.2),
+    verificationStatus: 'verified',
+    locationUpdatedAt: new Date('2020-01-01T00:00:00.000Z'),
+  };
+
+  assert.equal(isProviderDiscoverable(provider), true);
+  assert.equal(isProviderDiscoverable({ ...provider, isOnline: false }), false);
+  assert.equal(isProviderDiscoverable({ ...provider, verificationStatus: 'pending_verification' }), false);
 });

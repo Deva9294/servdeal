@@ -72,10 +72,14 @@ const hasValidGps = (provider) => {
     && !(coordinates[0] === 0 && coordinates[1] === 0);
 };
 
-const isLocationFresh = (provider, maxAgeMs = 10 * 60 * 1000) => {
-  const updatedAt = provider.locationUpdatedAt ? new Date(provider.locationUpdatedAt).getTime() : 0;
-  return updatedAt > 0 && Date.now() - updatedAt >= 0 && Date.now() - updatedAt <= maxAgeMs;
-};
+// Online is an explicit provider-controlled state. Do not expire it on logout or
+// merely because the browser stopped sending GPS heartbeats; retain the last
+// provider-published service location until the provider switches Offline.
+export const isProviderDiscoverable = (provider) => (
+  provider?.verificationStatus === 'verified'
+  && provider?.isOnline === true
+  && hasValidGps(provider)
+);
 
 const getScheduleDayRange = (scheduledAt) => {
   const start = new Date(scheduledAt);
@@ -108,8 +112,8 @@ export const getEligibleProvider = async ({
   if (!providerOffersService(provider, service)) {
     throw new AppError('This provider does not offer the selected active service.', 409);
   }
-  if (!hasValidGps(provider) || !isLocationFresh(provider)) {
-    throw new AppError('Provider GPS location is not current. Please refresh nearby providers.', 409);
+  if (!hasValidGps(provider)) {
+    throw new AppError('Provider service location is unavailable. Please refresh nearby providers.', 409);
   }
 
   const [lng, lat] = provider.currentLocation.coordinates;
@@ -166,7 +170,7 @@ export const findEligibleProviders = async ({ service, customerLat, customerLng,
     .filter((provider) => !busy.has(String(provider._id))
       && !scheduleConflicts.has(String(provider._id))
       && (!service || providerOffersService(provider, service))
-      && hasValidGps(provider) && isLocationFresh(provider))
+      && isProviderDiscoverable(provider))
     .map((provider) => {
       const [lng, lat] = provider.currentLocation.coordinates;
       const exactDistance = distanceKm({ lat: customerLat, lng: customerLng }, { lat, lng });
