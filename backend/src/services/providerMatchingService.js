@@ -83,6 +83,13 @@ export const isProviderDiscoverable = (provider) => (
   && hasValidGps(provider)
 );
 
+// Discovery and booking must enforce the exact same provider-specific radius.
+export const isWithinProviderRadius = (provider, distance) => {
+  const distanceKmValue = Number(distance);
+  const radiusKm = Math.min(PLATFORM_RADIUS_KM, Math.max(1, Number(provider?.serviceRadiusKm) || PLATFORM_RADIUS_KM));
+  return Number.isFinite(distanceKmValue) && distanceKmValue >= 0 && distanceKmValue <= radiusKm;
+};
+
 const getScheduleDayRange = (scheduledAt) => {
   const start = new Date(scheduledAt);
   start.setHours(0, 0, 0, 0);
@@ -121,8 +128,7 @@ export const getEligibleProvider = async ({
 
   const [lng, lat] = provider.currentLocation.coordinates;
   const km = distanceKm({ lat: customerLat, lng: customerLng }, { lat, lng });
-  const providerRadiusKm = Math.min(PLATFORM_RADIUS_KM, Math.max(1, Number(provider.serviceRadiusKm) || PLATFORM_RADIUS_KM));
-  if (km > providerRadiusKm) {
+  if (!isWithinProviderRadius(provider, km)) {
     throw new AppError('Provider is outside the allowed service radius. Please refresh nearby providers.', 409);
   }
 
@@ -170,10 +176,13 @@ export const findEligibleProviders = async ({ service, customerLat, customerLng,
   const busy = new Set(busyProviderIds.map(String));
 
   return candidates
-    .filter((provider) => !busy.has(String(provider._id))
-      && !scheduleConflicts.has(String(provider._id))
-      && (!service || providerOffersService(provider, service))
-      && isProviderDiscoverable(provider))
+    .filter((provider) => {
+      if (busy.has(String(provider._id)) || scheduleConflicts.has(String(provider._id))
+        || (service && !providerOffersService(provider, service)) || !isProviderDiscoverable(provider)) return false;
+      const [lng, lat] = provider.currentLocation.coordinates;
+      const exactDistance = distanceKm({ lat: customerLat, lng: customerLng }, { lat, lng });
+      return isWithinProviderRadius(provider, exactDistance);
+    })
     .map((provider) => {
       const [lng, lat] = provider.currentLocation.coordinates;
       const exactDistance = distanceKm({ lat: customerLat, lng: customerLng }, { lat, lng });
