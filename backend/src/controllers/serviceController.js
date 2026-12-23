@@ -5,19 +5,24 @@ import Skill from '../models/Skill.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import { smartSearch } from '../services/aiService.js';
+import { getCatalogueDefinition } from '../scripts/sync-services.js';
+
+const masterCatalogue = getCatalogueDefinition();
+const masterCategorySlugs = masterCatalogue.categories.map((category) => category.slug);
+const masterServiceSlugs = masterCatalogue.services.map((service) => service.slug);
 
 export const getCategories = catchAsync(async (req, res) => {
-  const categories = await Category.find({ isActive: true }).sort('sortOrder');
+  const categories = await Category.find({ isActive: true, slug: { $in: masterCategorySlugs } }).sort('sortOrder');
   res.json({ success: true, data: categories });
 });
 
 export const getAdminServices = catchAsync(async (req, res) => {
-  const services = await Service.find({}).populate('category').sort('name').lean();
+  const services = await Service.find({ slug: { $in: masterServiceSlugs } }).populate('category').sort('name').lean();
   res.json({ success: true, count: services.length, data: services });
 });
 
 export const getServices = catchAsync(async (req, res) => {
-  const filter = { isActive: true };
+  const filter = { isActive: true, slug: { $in: masterServiceSlugs } };
   if (req.query.category) filter.category = req.query.category;
   let services = await Service.find(filter).populate('category').sort('name');
   if (req.query.q) services = smartSearch(req.query.q, services);
@@ -25,8 +30,8 @@ export const getServices = catchAsync(async (req, res) => {
 });
 
 export const getServicesByCategory = catchAsync(async (req, res) => {
-  const categories = await Category.find({ isActive: true }).sort('sortOrder').lean();
-  const services = await Service.find({ isActive: true }).populate('category').lean();
+  const categories = await Category.find({ isActive: true, slug: { $in: masterCategorySlugs } }).sort('sortOrder').lean();
+  const services = await Service.find({ isActive: true, slug: { $in: masterServiceSlugs } }).populate('category').lean();
 
   const grouped = categories.map((cat) => ({
     ...cat,
@@ -45,6 +50,7 @@ export const getServicesByCategory = catchAsync(async (req, res) => {
 });
 
 export const getServiceBySlug = catchAsync(async (req, res) => {
+  if (!masterServiceSlugs.includes(req.params.slug)) throw new AppError('Service not found', 404);
   const service = await Service.findOne({ slug: req.params.slug, isActive: true })
     .populate('category')
     .populate('relatedServices');
@@ -69,6 +75,8 @@ export const updateService = catchAsync(async (req, res) => {
     throw new AppError('Base price must be between ₹0 and ₹1,00,00,000.', 400);
   }
   if (Object.keys(update).length === 0) throw new AppError('No valid service fields were provided.', 400);
+  const existing = await Service.findById(req.params.id).select('slug');
+  if (!existing || !masterServiceSlugs.includes(existing.slug)) throw new AppError('Service not found.', 404);
   const service = await Service.findByIdAndUpdate(req.params.id, { $set: update }, { returnDocument: 'after', runValidators: true });
   if (!service) throw new AppError('Service not found.', 404);
   if (update.isActive !== undefined) {
