@@ -46,6 +46,16 @@ const providerSchema = new mongoose.Schema(
       type: { type: String, enum: ['Point'], default: 'Point' },
       coordinates: { type: [Number], required: true, default: [0, 0] }, // [lng, lat]
     },
+    shopLocationVerificationStatus: { type: String, enum: ['pending', 'verified', 'rejected'], default: 'pending' },
+    shopLocationVerifiedAt: Date,
+    shopLocationChangeRequest: {
+      coordinates: { type: [Number] },
+      requestedAt: Date,
+      status: { type: String, enum: ['pending', 'approved', 'rejected'] },
+      reason: String,
+    },
+    // Moving GPS is separate from the permanent shop pin.
+    liveLocation: { lat: Number, lng: Number, updatedAt: Date },
     locationUpdatedAt: { type: Date, default: Date.now },
 
     // Availability
