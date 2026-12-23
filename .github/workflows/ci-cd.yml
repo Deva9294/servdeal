@@ -21,7 +21,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
 
       - name: Install backend dependencies
         run: npm ci --prefix backend
@@ -45,7 +44,11 @@ jobs:
 
   security-scan:
     runs-on: ubuntu-22.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [backend, frontend]
 
     steps:
       - uses: actions/checkout@v4
@@ -54,11 +57,28 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
 
-      - name: npm audit
-        run: npm audit --audit-level=moderate
-        continue-on-error: true
+      - name: Install locked dependencies
+        working-directory: ${{ matrix.app }}
+        run: npm ci
+
+      - name: Generate dependency audit report
+        working-directory: ${{ matrix.app }}
+        run: |
+          mkdir -p ../dependency-audit-reports
+          npm audit --json > ../dependency-audit-reports/${{ matrix.app }}-audit.json || true
+
+      - name: Upload dependency audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit-${{ matrix.app }}
+          path: dependency-audit-reports/${{ matrix.app }}-audit.json
+          if-no-files-found: error
+
+      - name: Fail on high or critical vulnerabilities
+        working-directory: ${{ matrix.app }}
+        run: npm audit --audit-level=high
 
   deploy-staging:
     needs: [lint-and-build, security-scan]
