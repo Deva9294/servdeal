@@ -66,6 +66,8 @@ test('provider presence remains discoverable after logout while explicit Online 
   const provider = {
     ...providerAt(77.4, 23.2),
     verificationStatus: 'verified',
+    shopLocationVerificationStatus: 'verified',
+    shopLocationVerifiedAt: new Date('2026-12-01T00:00:00.000Z'),
     locationUpdatedAt: new Date('2020-01-01T00:00:00.000Z'),
   };
 
