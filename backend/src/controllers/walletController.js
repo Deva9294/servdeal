@@ -134,7 +134,7 @@ export const debitWalletForBooking = async ({ userId, bookingId, amount }) => {
       const updated = await Wallet.findOneAndUpdate(
         { _id: wallet._id, balance: { $gte: debitAmount } },
         { $inc: { balance: -debitAmount } },
-        { new: true, session }
+        { returnDocument: 'after', session }
       );
       if (!updated) throw new AppError('Insufficient wallet balance. Please refresh and try again.', 409);
       const transactionId = generateTxnId();
@@ -187,7 +187,7 @@ export const refundWalletForBooking = async ({ userId, bookingId, amount, reason
         wallet = created[0];
       }
       const updated = await Wallet.findOneAndUpdate(
-        { _id: wallet._id }, { $inc: { balance: refundAmount } }, { new: true, session }
+        { _id: wallet._id }, { $inc: { balance: refundAmount } }, { returnDocument: 'after', session }
       );
       await WalletTransaction.create([{
         user: userId, wallet: updated._id, transactionId, amount: refundAmount,
@@ -407,7 +407,7 @@ export const redeemWalletPromo = catchAsync(async (req, res) => {
         validUntil: new Date('2027-01-31T23:59:59.999Z'),
       },
     },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
   );
 
   if (!promo.isWalletTopup || Number(promo.walletAmount) !== 500) {
@@ -429,7 +429,7 @@ export const redeemWalletPromo = catchAsync(async (req, res) => {
           usedBy: { $ne: req.user._id },
         },
         { $inc: { usedCount: 1 }, $addToSet: { usedBy: req.user._id } },
-        { new: true, session }
+        { returnDocument: 'after', session }
       );
       if (!claimedPromo) {
         const alreadyUsed = await Coupon.exists({ _id: promo._id, usedBy: req.user._id }).session(session);
@@ -440,7 +440,7 @@ export const redeemWalletPromo = catchAsync(async (req, res) => {
       const wallet = await Wallet.findOneAndUpdate(
         { user: req.user._id },
         { $inc: { balance: amount } },
-        { new: true, upsert: true, setDefaultsOnInsert: true, session }
+        { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true, session }
       );
 
       const transactionId = generateTxnId();
