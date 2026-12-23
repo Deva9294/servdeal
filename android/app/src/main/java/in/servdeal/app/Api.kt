@@ -20,8 +20,9 @@ data class ServiceItem(val _id: String? = null, val name: String? = null, val sl
 data class BookingItem(val _id: String? = null, val bookingId: String? = null, val status: String? = null, val category: String? = null, val service: ServiceItem? = null, val scheduledAt: String? = null, val timeSlot: String? = null, val estimatedAmount: Double? = null)
 
 interface ServDealApi {
-    @POST("auth/login") suspend fun login(@Body body: Map<String, String>): ApiResponse<Any>
+    @POST("auth/login") suspend fun login(@Body body: Map<String, String>): ApiResponse<UserDto>
     @GET("auth/me") suspend fun me(@Header("Authorization") token: String): ApiResponse<UserDto>
+    @POST("auth/logout") suspend fun logout(@Header("Authorization") token: String): ApiResponse<Any>
     @GET("services") suspend fun services(): ApiResponse<List<ServiceItem>>
     @GET("services/categories") suspend fun categories(): ApiResponse<List<Map<String, Any>>>
     @GET("bookings/my") suspend fun myBookings(@Header("Authorization") token: String): ApiResponse<List<BookingItem>>
