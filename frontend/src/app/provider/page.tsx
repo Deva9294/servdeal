@@ -25,10 +25,20 @@ export default function ProviderDashboard() {
     },
   });
 
-  // Refresh a real GPS fix while online; this keeps discovery and tracking
-  // accurate even when a stationary phone does not emit watchPosition events.
+  const { data: bookings, isLoading } = useQuery({
+    queryKey: ['provider-bookings'],
+    queryFn: async () => {
+      const res = await api.get('/bookings/provider');
+      return res.data.data;
+    },
+  });
+
+  const hasActiveJourney = (bookings || []).some((booking: { status: string }) => booking.status === 'on_the_way');
+
+  // Moving GPS is collected only during an accepted, active journey. The
+  // permanent admin-approved shop pin remains the discovery location.
   useEffect(() => {
-    if (!providerProfile?.isOnline || !navigator.geolocation) return;
+    if (!providerProfile?.isOnline || !hasActiveJourney || !navigator.geolocation) return;
     let active = true;
     const publishLocation = () => {
       navigator.geolocation.getCurrentPosition(
@@ -49,15 +59,7 @@ export default function ProviderDashboard() {
       active = false;
       window.clearInterval(intervalId);
     };
-  }, [providerProfile?.isOnline]);
-
-  const { data: bookings, isLoading } = useQuery({
-    queryKey: ['provider-bookings'],
-    queryFn: async () => {
-      const res = await api.get('/bookings/provider');
-      return res.data.data;
-    },
-  });
+  }, [providerProfile?.isOnline, hasActiveJourney]);
 
   const { data: wallet } = useQuery({
     queryKey: ['wallet'],
@@ -70,22 +72,6 @@ export default function ProviderDashboard() {
   const toggleAvailability = async () => {
     setAvailabilityLoading(true);
     try {
-      // Refresh GPS immediately before going online; the backend intentionally
-      // rejects stale coordinates so customers see a provider's current service area.
-      if (!providerProfile?.isOnline) {
-        if (!navigator.geolocation) throw new Error('Location access is not supported on this device.');
-        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-          navigator.geolocation.getCurrentPosition(resolve, reject, {
-            enableHighAccuracy: true,
-            timeout: 15000,
-            maximumAge: 0,
-          });
-        });
-        await api.patch('/providers/location', {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        });
-      }
       const res = await api.patch('/providers/online');
       toast.success(res.data?.data?.isOnline ? 'You are now online and visible to nearby customers' : 'You are now offline');
       qc.invalidateQueries({ queryKey: ['provider-profile'] });
@@ -156,25 +142,37 @@ export default function ProviderDashboard() {
         ))}
       </div>
 
-      {/* Location Card */}
+      {/* Permanent shop pin and private journey GPS */}
       <Card className="flex items-center gap-4 bg-brand-navy p-5 text-white">
         <div className="rounded-full bg-brand-orange p-3">
           <Car className="h-6 w-6 text-white" />
         </div>
         <div className="flex-1">
-          <p className="font-semibold">My Live Location</p>
+          <p className="font-semibold">Registered Shop Location</p>
           {providerProfile?.currentLocation?.coordinates ? (
             <p className="text-sm text-white/70">
               Lat: {providerProfile.currentLocation.coordinates[1].toFixed(5)}, Lng: {providerProfile.currentLocation.coordinates[0].toFixed(5)}
             </p>
           ) : (
-            <p className="text-sm text-white/70">Location not set — update to show on customer map</p>
+            <p className="text-sm text-white/70">Shop GPS pin is not set.</p>
           )}
+          <p className="mt-1 text-xs text-white/70">
+            {providerProfile?.shopLocationVerificationStatus === 'verified'
+              ? 'Admin verified permanent pin — it does not move.'
+              : 'Shop GPS is waiting for admin approval.'}
+          </p>
+          <p className="mt-1 text-xs text-white/70">
+            {hasActiveJourney
+              ? 'Live GPS sharing is active for your accepted journey.'
+              : 'Live GPS is shared only while travelling to an accepted booking.'}
+          </p>
         </div>
-        <Button variant="outline" size="sm" className="border-white/30 text-white hover:bg-white/20" onClick={updateLocation} disabled={locLoading}>
-          <MapPin className="h-4 w-4 mr-1" />
-          {locLoading ? 'Updating...' : 'Update'}
-        </Button>
+        {hasActiveJourney && (
+          <Button variant="outline" size="sm" className="border-white/30 text-white hover:bg-white/20" onClick={updateLocation} disabled={locLoading}>
+            <MapPin className="h-4 w-4 mr-1" />
+            {locLoading ? 'Updating...' : 'Refresh GPS'}
+          </Button>
+        )}
       </Card>
 
       <Card className="flex flex-wrap items-center gap-4 p-5">
@@ -182,10 +180,12 @@ export default function ProviderDashboard() {
           <p className="font-semibold text-brand-navy">Booking Availability</p>
           <p className="text-sm text-slate-500">Current status: {providerProfile?.isOnline ? 'Online — customers can find you' : 'Offline — hidden from new customer searches'}</p>
         </div>
-        <Button onClick={toggleAvailability} disabled={availabilityLoading || providerProfile?.verificationStatus !== 'verified'}>
+        <Button onClick={toggleAvailability} disabled={availabilityLoading || !providerProfile || providerProfile.verificationStatus !== 'verified' || providerProfile.shopLocationVerificationStatus !== 'verified' || !providerProfile.shopLocationVerifiedAt || (providerProfile.isOnline && hasActiveJourney)}>
           {availabilityLoading ? 'Updating...' : providerProfile?.isOnline ? 'Go Offline' : 'Go Online'}
         </Button>
         {providerProfile?.verificationStatus !== 'verified' && <p className="w-full text-xs text-amber-700">Online mode unlocks after admin verifies your provider profile.</p>}
+        {providerProfile?.verificationStatus === 'verified' && providerProfile?.shopLocationVerificationStatus !== 'verified' && <p className="w-full text-xs text-amber-700">Your permanent shop GPS pin must be approved by admin before going online.</p>}
+        {providerProfile?.isOnline && hasActiveJourney && <p className="w-full text-xs text-amber-700">Finish your active journey before switching Offline.</p>}
       </Card>
 
       {/* Earnings + Upcoming Bookings */}
