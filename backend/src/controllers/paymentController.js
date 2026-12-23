@@ -10,6 +10,7 @@ import {
   verifyPayuResponseHash,
   isPayuConfigured,
 } from '../services/paymentService.js';
+import { getBookingPaymentFailurePatch, PAYU_RETRYABLE_STATUSES } from '../services/paymentStateService.js';
 
 // Create PayU order for a completed booking (post-service payment)
 const pushPaymentTimeline = (booking, note) => {
@@ -157,7 +158,7 @@ export const verifyPayment = catchAsync(async (req, res) => {
   if (!valid) throw new AppError('Payment verification failed — invalid signature', 400);
 
   const { txnid, mihpayid, status, amount } = req.body;
-  const payment = await Payment.findOne({ gatewayOrderId: String(txnid) });
+  let payment = await Payment.findOne({ gatewayOrderId: String(txnid) });
   if (!payment) throw new AppError('Payment record not found', 404);
   if (Number(amount).toFixed(2) !== Number(payment.amount).toFixed(2)) {
     throw new AppError('Payment amount does not match the order.', 400);
@@ -165,7 +166,7 @@ export const verifyPayment = catchAsync(async (req, res) => {
 
   if (status !== 'success') {
     const failedPayment = await Payment.findOneAndUpdate(
-      { _id: payment._id, status: { $in: ['created', 'failed'] } },
+      { _id: payment._id, status: { $in: PAYU_RETRYABLE_STATUSES } },
       { $set: { status: 'failed', gatewayPaymentId: String(mihpayid || '') } },
       { returnDocument: 'after' }
     );
@@ -182,13 +183,16 @@ export const verifyPayment = catchAsync(async (req, res) => {
 
   if (payment.status !== 'paid') {
     const claimed = await Payment.findOneAndUpdate(
-      { _id: payment._id, status: { $in: ['created', 'failed'] } },
+      { _id: payment._id, status: { $in: PAYU_RETRYABLE_STATUSES } },
       { $set: { status: 'paid', gatewayPaymentId: String(mihpayid || '') } },
       { returnDocument: 'after' }
     );
     if (!claimed) {
       const latest = await Payment.findById(payment._id);
       if (latest?.status !== 'paid') throw new AppError('Payment could not be confirmed.', 409);
+      payment = latest;
+    } else {
+      payment = claimed;
     }
   }
 
@@ -260,7 +264,7 @@ export const payuCallback = catchAsync(async (req, res) => {
 
   if (status !== 'success') {
     const failedPayment = await Payment.findOneAndUpdate(
-      { _id: payment._id, status: { $in: ['created', 'failed'] } },
+      { _id: payment._id, status: { $in: PAYU_RETRYABLE_STATUSES } },
       { $set: { status: 'failed', gatewayPaymentId: String(mihpayid || '') } },
       { returnDocument: 'after' }
     );
@@ -289,7 +293,7 @@ export const payuCallback = catchAsync(async (req, res) => {
   }
 
   const claimedPayment = await Payment.findOneAndUpdate(
-    { _id: payment._id, status: { $in: ['created', 'failed'] } },
+    { _id: payment._id, status: { $in: PAYU_RETRYABLE_STATUSES } },
     { $set: { status: 'paid', gatewayPaymentId: String(mihpayid || '') } },
     { returnDocument: 'after' }
   );
