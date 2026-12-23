@@ -19,7 +19,7 @@ export const updateMe = catchAsync(async (req, res) => {
     }
   }
 
-  const user = await User.findByIdAndUpdate(req.user._id, updates, { new: true }).select('-password -otp -otpExpires -refreshToken');
+  const user = await User.findByIdAndUpdate(req.user._id, updates, { returnDocument: 'after' }).select('-password -otp -otpExpires -refreshToken');
 
   // Sync location to provider document if user is a provider
   if (updates.location && user.role === 'provider') {
@@ -70,7 +70,7 @@ export const uploadAvatar = catchAsync(async (req, res) => {
   const user = await User.findByIdAndUpdate(
     req.user._id,
     { avatar: result.secure_url },
-    { new: true }
+    { returnDocument: 'after' }
   ).select('-password -otp -otpExpires -refreshToken');
   res.json({ success: true, message: 'Avatar uploaded', avatar: result.secure_url, user });
 });
