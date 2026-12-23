@@ -4,7 +4,7 @@ import User from '../models/User.js';
 import ProviderProfile from '../models/ProviderProfile.js';
 import Service from '../models/Service.js';
 import Booking from '../models/Booking.js';
-import { findEligibleProviders } from '../services/providerMatchingService.js';
+import { findEligibleProviders, isProviderDiscoverable, canShareLiveLocation } from '../services/providerMatchingService.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -278,10 +278,13 @@ export const toggleOnline = catchAsync(async (req, res) => {
   }
   if (!provider.isOnline) {
     const [lng, lat] = provider.currentLocation?.coordinates || [];
-    const locationFresh = provider.locationUpdatedAt && Date.now() - new Date(provider.locationUpdatedAt).getTime() <= 10 * 60 * 1000;
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0) || !locationFresh) {
-      throw new AppError('Capture your current GPS location before going online.', 400);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+      throw new AppError('Your admin-approved shop GPS pin is invalid. Request a shop location review before going online.', 400);
     }
+  } else {
+    const activeJourney = await Booking.exists({ provider: provider._id, status: 'on_the_way' });
+    if (activeJourney) throw new AppError('You cannot go offline while travelling to an active booking.', 409);
+    provider.liveLocation = undefined;
   }
   provider.isOnline = !provider.isOnline;
   if (provider.isOnline) provider.lastOnlineAt = new Date();
@@ -334,20 +337,22 @@ export const updateLocation = catchAsync(async (req, res) => {
 
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider profile not found', 404);
-  if (provider.verificationStatus !== 'verified' || provider.shopLocationVerificationStatus !== 'verified'
-    || !provider.shopLocationVerifiedAt || provider.isOnline !== true) {
-    throw new AppError('Only an approved online provider can publish live GPS.', 403);
+  // The permanent shop pin remains unchanged. Moving GPS is accepted only
+  // while the provider is online and travelling to an accepted booking.
+  const activeBookings = await Booking.find({
+    provider: provider._id,
+    status: 'on_the_way',
+  }).select('_id address');
+  if (!isProviderDiscoverable(provider)) {
+    throw new AppError('Only an admin-approved online provider can publish live GPS.', 403);
+  }
+  if (!canShareLiveLocation(provider, activeBookings.length)) {
+    throw new AppError('Live GPS is shared only while travelling to an accepted booking.', 409);
   }
 
   const updatedAt = new Date();
   provider.liveLocation = { lat: latitude, lng: longitude, updatedAt };
   await provider.save();
-
-  // Moving GPS is shared only with customers whose booking is actively on the way.
-  const activeBookings = await Booking.find({
-    provider: provider._id,
-    status: 'on_the_way',
-  }).select('_id address');
   const toRad = (value) => (value * Math.PI) / 180;
   const distanceKm = (a, b) => {
     const dLat = toRad(b.lat - a.lat);
