@@ -53,6 +53,7 @@ export const getAdminSettlements = catchAsync(async (req, res) => {
 });
 
 export const approveSettlement = catchAsync(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid settlement ID.', 400);
   const settlement = await ProviderSettlement.findOneAndUpdate(
     { _id: req.params.id, status: 'pending_approval' },
     { $set: { status: 'approved', approvedBy: req.user._id, approvedAt: new Date() } },
@@ -63,6 +64,7 @@ export const approveSettlement = catchAsync(async (req, res) => {
 });
 
 export const markSettlementPaid = catchAsync(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid settlement ID.', 400);
   const payoutReference = String(req.body?.payoutReference || '').trim();
   if (payoutReference.length < 4 || payoutReference.length > 120) {
     throw new AppError('A valid manual bank/UPI payout reference (4–120 characters) is required.', 400);
