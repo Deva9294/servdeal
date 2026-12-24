@@ -1,6 +1,7 @@
 package com.servdeal.app
 
 import android.os.Bundle
+import android.net.Uri
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +34,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 
 private val Orange = Color(0xFFFF7A00)
 private val Navy = Color(0xFF10264A)
@@ -142,6 +147,34 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
             loadProviderBookings()
         } catch(e:Exception) { message = e.message ?: "Booking action failed" }
     } }
+    fun publishProviderLocation(id:String, lat:Double, lng:Double) { viewModelScope.launch {
+        try { Api.client.updateBookingLocation("Bearer ${token ?: ""}", id, mapOf("lat" to lat, "lng" to lng)) }
+        catch(e:Exception) { message = e.message ?: "Live location update failed." }
+    } }
+    fun uploadWorkPhoto(id:String, uri:Uri) { viewModelScope.launch {
+        loading = true
+        try {
+            val resolver = getApplication<Application>().contentResolver
+            val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IllegalStateException("Could not read selected photo.")
+            if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) throw IllegalArgumentException("Choose a photo smaller than 8 MB.")
+            val mime = resolver.getType(uri) ?: "image/jpeg"
+            if (mime !in listOf("image/jpeg", "image/png", "image/webp")) throw IllegalArgumentException("Only JPG, PNG or WEBP photos are supported.")
+            val part = MultipartBody.Part.createFormData("photo", "work-proof-${System.currentTimeMillis()}", bytes.toRequestBody(mime.toMediaTypeOrNull()))
+            Api.client.uploadWorkPhoto("Bearer ${token ?: ""}", id, part)
+            message = "Work proof photo uploaded."
+            loadProviderBookings()
+        } catch(e:Exception) { message = e.message ?: "Work photo upload failed." }
+        finally { loading = false }
+    } }
+    fun completeProviderJob(id:String, otp:String) { viewModelScope.launch {
+        loading = true
+        try {
+            Api.client.completeBooking("Bearer ${token ?: ""}", id, mapOf("otp" to otp))
+            message = "Job completed successfully."
+            loadProviderBookings()
+        } catch(e:Exception) { message = e.message ?: "Job completion failed. Check photo and customer OTP." }
+        finally { loading = false }
+    } }
     fun logout(){
         val currentToken = token
         sessionStore.clear()
@@ -183,6 +216,26 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
 
 
 @Composable private fun ProviderDashboard(vm:ServViewModel) {
+    val context = LocalContext.current
+    val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
+    var photoBookingId by remember { mutableStateOf("") }
+    var completionOtpByBooking by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
+    val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && photoBookingId.isNotBlank()) vm.uploadWorkPhoto(photoBookingId, uri)
+    }
+    val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true || permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true) vm.message = "Location permission granted."
+        else vm.message = "Allow location permission to share live journey location."
+    }
+    LaunchedEffect(vm.providerBookings, vm.token) {
+        while (true) {
+            val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (hasPermission) vm.providerBookings.filter { it.status == "on_the_way" && !it._id.isNullOrBlank() }.forEach { booking ->
+                try { fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token).addOnSuccessListener { location -> if (location != null) vm.publishProviderLocation(booking._id!!, location.latitude, location.longitude) } } catch (_: SecurityException) { }
+            }
+            delay(15_000)
+        }
+    }
     var otpByBooking by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
@@ -191,6 +244,12 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                 Text("Paid booking requests and active jobs",fontSize=12.sp,color=Color.Gray)
             }
             TextButton(onClick={vm.loadProviderBookings()}) { Text("Refresh",color=Orange) }
+        }
+        if (vm.providerBookings.any { it.status == "on_the_way" }) {
+            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (!fine && !coarse) OutlinedButton(onClick={locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))},modifier=Modifier.fillMaxWidth()) { Text("Enable live journey GPS") }
+            else Text("Live GPS updates every 15 seconds while this screen is open and a journey is active.",fontSize=11.sp,color=Color.Gray)
         }
         if(vm.message.isNotBlank()) Text(vm.message,color=Orange,fontSize=12.sp)
         if(vm.providerBookings.isEmpty()) {
@@ -216,7 +275,12 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                                 OutlinedTextField(value=otpByBooking[id] ?: "",onValueChange={otpByBooking=otpByBooking+(id to it.filter(Char::isDigit).take(6))},label={Text("Customer start OTP")},singleLine=true)
                                 Button(onClick={vm.providerAction(id,"work",otpByBooking[id] ?: "")},enabled=(otpByBooking[id]?.length ?: 0)==6,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Verify OTP & start work")}
                             }
-                            "in_progress" -> Text("Work is active. Completion requires customer completion OTP and at least one work-proof photo.",color=Color.Gray,fontSize=12.sp)
+                            "in_progress" -> {
+                                Text("Upload at least one work completion photo, then enter the OTP sent to the customer.",color=Color.Gray,fontSize=12.sp)
+                                OutlinedButton(onClick={photoBookingId=id;photoPicker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Upload work photo")}
+                                OutlinedTextField(value=completionOtpByBooking[id] ?: "",onValueChange={completionOtpByBooking=completionOtpByBooking+(id to it.filter(Char::isDigit).take(6))},label={Text("Customer completion OTP")},singleLine=true)
+                                Button(onClick={vm.completeProviderJob(id,completionOtpByBooking[id] ?: "")},enabled=(completionOtpByBooking[id]?.length ?: 0)==6&&!vm.loading,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Verify OTP & complete job")}
+                            }
                             else -> Text("No further provider action is available for this status.",color=Color.Gray,fontSize=12.sp)
                         }
                     }
