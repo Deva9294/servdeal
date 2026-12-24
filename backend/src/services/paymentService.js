@@ -138,6 +138,8 @@ export const buildPayuPayload = ({
 // deliberately not reused for the native SDK.
 const CHECKOUT_PRO_HASH_NAMES = new Set([
   'payment',
+  'vas_for_mobile_sdk',
+  'payment_related_details_for_mobile_sdk',
   'getBinInfo',
   'get_eligible_payment',
   'get_eligible_payment_options',
