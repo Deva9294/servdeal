@@ -10,10 +10,10 @@ import Link from 'next/link';
 type Settlement = {
   _id: string;
   status: 'pending_approval' | 'approved' | 'paid' | 'rejected';
-  netCollectedAmount?: number;
-  platformCommissionAmount?: number;
-  commissionGstAmount?: number;
-  providerPayableAmount?: number;
+  netCollected?: number;
+  platformCommission?: number;
+  gstOnCommission?: number;
+  providerPayable?: number;
 };
 
 export default function AdminEarningsPage() {
@@ -26,11 +26,11 @@ export default function AdminEarningsPage() {
     queryFn: async () => (await api.get('/admin/settlements', { params: { limit: 100, status: 'all' } })).data.data as Settlement[],
   });
 
-  const commission = settlements.reduce((sum, row) => sum + (row.platformCommissionAmount || 0), 0);
-  const commissionGst = settlements.reduce((sum, row) => sum + (row.commissionGstAmount || 0), 0);
-  const payable = settlements.filter((row) => row.status !== 'rejected').reduce((sum, row) => sum + (row.providerPayableAmount || 0), 0);
-  const paid = settlements.filter((row) => row.status === 'paid').reduce((sum, row) => sum + (row.providerPayableAmount || 0), 0);
-  const pending = settlements.filter((row) => row.status === 'pending_approval' || row.status === 'approved').reduce((sum, row) => sum + (row.providerPayableAmount || 0), 0);
+  const commission = settlements.reduce((sum, row) => sum + (row.platformCommission || 0), 0);
+  const commissionGst = settlements.reduce((sum, row) => sum + (row.gstOnCommission || 0), 0);
+  const payable = settlements.filter((row) => row.status !== 'rejected').reduce((sum, row) => sum + (row.providerPayable || 0), 0);
+  const paid = settlements.filter((row) => row.status === 'paid').reduce((sum, row) => sum + (row.providerPayable || 0), 0);
+  const pending = settlements.filter((row) => row.status === 'pending_approval' || row.status === 'approved').reduce((sum, row) => sum + (row.providerPayable || 0), 0);
 
   return (
     <div className="space-y-6">
