@@ -513,3 +513,39 @@ export const getPublicProviderProfile = catchAsync(async (req, res) => {
     },
   });
 });
+
+
+// Provider may request a shop-pin change, but the approved pin stays active
+// until an admin reviews and approves the new coordinates.
+export const requestShopLocationChange = catchAsync(async (req, res) => {
+  const latitude = Number(req.body?.lat);
+  const longitude = Number(req.body?.lng);
+  if (req.body?.lat == null || req.body?.lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude)
+    || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180
+    || (latitude === 0 && longitude === 0)) {
+    throw new AppError('A valid GPS location is required.', 400);
+  }
+
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider profile not found.', 404);
+  if (provider.shopLocationVerificationStatus !== 'verified' || !provider.shopLocationVerifiedAt) {
+    throw new AppError('Your initial shop GPS pin must be approved before requesting a change.', 409);
+  }
+  if (provider.shopLocationChangeRequest?.status === 'pending') {
+    throw new AppError('A shop location change request is already awaiting admin review.', 409);
+  }
+
+  provider.shopLocationChangeRequest = {
+    coordinates: [longitude, latitude],
+    requestedAt: new Date(),
+    status: 'pending',
+    reason: 'Provider requested a shop location change from the provider dashboard.',
+  };
+  await provider.save();
+
+  res.status(202).json({
+    success: true,
+    message: 'Shop location change submitted. Your current approved pin remains active until admin approval.',
+    data: { status: 'pending', coordinates: [longitude, latitude] },
+  });
+});
