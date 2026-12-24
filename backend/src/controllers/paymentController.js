@@ -329,11 +329,32 @@ export const reconcileBookingPayment = catchAsync(async (req, res) => {
   }).sort({ createdAt: -1 });
 
   if (!payment && suppliedPayuTransactionId) {
-    payment = await Payment.findOne({
+    // Legacy callback records can contain mihpayid without a booking reference.
+    // Search by the supplied PayU transaction ID, then bind only an unambiguous
+    // record belonging to this customer and matching this booking's payment amount.
+    const candidates = await Payment.find({
       gateway: 'payu',
       gatewayPaymentId: suppliedPayuTransactionId,
-      $or: [{ booking: booking._id }, { 'metadata.bookingId': String(booking._id) }],
-    }).sort({ createdAt: -1 });
+    }).sort({ createdAt: -1 }).limit(10);
+
+    const expectedAmounts = [
+      booking.onlinePaidAmount,
+      booking.advanceAmount,
+      booking.estimatedAmount,
+    ].map(Number).filter((value) => Number.isFinite(value) && value > 0);
+
+    const matchingCandidates = candidates.filter((candidate) => {
+      const sameCustomer = String(candidate.user) === String(booking.customer);
+      const unlinkedOrSameBooking = (!candidate.booking || String(candidate.booking) === String(booking._id))
+        && (!candidate.metadata?.bookingId || String(candidate.metadata.bookingId) === String(booking._id));
+      const matchingAmount = expectedAmounts.some((value) => value.toFixed(2) === Number(candidate.amount).toFixed(2));
+      return sameCustomer && unlinkedOrSameBooking && matchingAmount;
+    });
+
+    if (matchingCandidates.length > 1) {
+      throw new AppError('More than one PayU record matches this transaction ID and booking. Manual payment audit is required.', 409);
+    }
+    payment = matchingCandidates[0] || null;
   }
 
   if (!payment) {
