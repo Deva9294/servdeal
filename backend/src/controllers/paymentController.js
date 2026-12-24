@@ -9,8 +9,36 @@ import {
   buildPayuPayload,
   verifyPayuResponseHash,
   isPayuConfigured,
+  generatePayuCheckoutProHash,
 } from '../services/paymentService.js';
 import { getBookingPaymentFailurePatch, PAYU_RETRYABLE_STATUSES } from '../services/paymentStateService.js';
+
+// Generate a native CheckoutPro SDK hash for the authenticated user's pending payment.
+export const generateCheckoutProHash = catchAsync(async (req, res) => {
+  const { paymentId, hashName, hashString, postSalt = '', hashType = 'V1' } = req.body || {};
+  if (!paymentId || !hashName || !hashString) {
+    throw new AppError('paymentId, hashName and hashString are required.', 400);
+  }
+  const payment = await Payment.findOne({
+    _id: paymentId,
+    user: req.user._id,
+    gateway: 'payu',
+    status: 'created',
+  });
+  if (!payment) throw new AppError('Pending PayU payment not found for this account.', 404);
+  if (Date.now() - new Date(payment.createdAt).getTime() > 30 * 60 * 1000) {
+    throw new AppError('This PayU payment session has expired. Create a new payment order.', 409);
+  }
+
+  let hash;
+  try {
+    hash = generatePayuCheckoutProHash({ hashName, hashString, payment, postSalt, hashType });
+  } catch (error) {
+    throw new AppError(error.message || 'Unable to generate PayU CheckoutPro hash.', 400);
+  }
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, hashName, hash });
+});
 
 // Create PayU order for a completed booking (post-service payment)
 const pushPaymentTimeline = (booking, note) => {
