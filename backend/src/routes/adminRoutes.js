@@ -4,6 +4,7 @@ import * as ctrl from '../controllers/adminController.js';
 import * as booking from '../controllers/bookingController.js';
 import * as wallet from '../controllers/walletController.js';
 import * as payout from '../controllers/providerPayoutController.js';
+import * as payments from '../controllers/paymentController.js';
 import { protect, restrictTo } from '../middleware/auth.js';
 
 const router = Router();
@@ -35,5 +36,6 @@ router.get('/wallet/stats', wallet.getWalletStats);
 router.get('/wallet/transactions', wallet.getAllWalletTransactions);
 router.get('/wallet/payment-logs', wallet.getPaymentLogs);
 router.get('/wallet/failed-payments', wallet.getFailedPayments);
+router.post('/payments/reconcile-booking/:bookingId', payments.reconcileBookingPayment);
 
 export default router;
