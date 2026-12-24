@@ -18,10 +18,14 @@ const app = express();
 // for rate limits and audit logs without trusting arbitrary forwarded chains.
 app.set('trust proxy', process.env.NODE_ENV === 'production' ? 1 : false);
 
-const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000')
-  .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
+const allowedOrigins = [...new Set([
+  ...(process.env.CLIENT_URL || 'http://localhost:3000').split(',').map((o) => o.trim()).filter(Boolean),
+  // Production frontend domains: the Render hostname is used during rollout
+  // and the custom domain is used once DNS is configured.
+  'https://servdeal-frontend.onrender.com',
+  'https://servdeal.in',
+  'https://www.servdeal.in',
+])];
 
 const corsOptions = {
   origin(origin, callback) {
