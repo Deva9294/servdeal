@@ -78,10 +78,7 @@ export const creditProviderEarningForBooking = async (bookingId) => {
         type: 'credit', status: 'success', description: `Net service earning for booking ${booking.bookingId}`,
         metadata: {
           source: 'provider_service_earning', bookingId: String(booking._id),
-          grossCollected: amounts.collected, refundedAmount: refunded, netCollected: netBase,
-          commissionRate, platformCommission: netCommission, gstRateOnCommission: gstRate,
-          gstOnCommission: netGst, totalPlatformDeduction: money(netCommission + netGst),
-          providerPayable: payable, currency: 'INR',
+          ...calculation, providerPayable: payable, currency: 'INR',
         }, processedAt: new Date(),
       }], { session });
       await Notification.create([{
