@@ -42,6 +42,14 @@ test('refund reduces net collected base before commission and GST', () => {
   assert.equal(result.providerPayable, 272.42);
 });
 
+test('actual collected advance is not counted again as final payment', () => {
+  const fullyAdvanced = { ...base, advanceAmount: 0, walletPaidAmount: 299, onlinePaidAmount: 0 };
+  const result = calculateProviderSettlement(fullyAdvanced);
+  assert.equal(result.eligible, true);
+  assert.equal(result.grossCollected, 299);
+  assert.equal(result.providerPayable, 291.94);
+});
+
 test('legacy paid advance flag is accepted when split collection fields are absent', () => {
   const legacy = { ...base, walletPaidAmount: 0, onlinePaidAmount: 0, advancePaymentStatus: 'paid' };
   const result = calculateProviderSettlement(legacy);
