@@ -3,6 +3,7 @@
 import { LayoutDashboard, User, Calendar, Wallet, Settings, LogOut, Wrench, Clock, Bell, Receipt } from 'lucide-react';
 import { DashboardSidebar } from '@/components/layout/DashboardSidebar';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useEffect } from 'react';
 import { Bell as BellIcon } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -84,7 +85,7 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
             <p className="truncate text-xs text-slate-500 lg:text-sm">Welcome back, {displayName}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <button aria-label="Notifications" className="rounded-xl p-2 hover:bg-slate-100"><BellIcon className="h-5 w-5" /></button>
+            <Link href="/provider/notifications" aria-label="Notifications" className="rounded-xl p-2 hover:bg-slate-100"><BellIcon className="h-5 w-5" /></Link>
             <button onClick={logout} className="rounded-xl p-2 hover:bg-slate-100" title="Logout" aria-label="Logout"><LogOut className="h-5 w-5 text-slate-600" /></button>
           </div>
         </header>
