@@ -644,6 +644,15 @@ export const confirmCashPayment = catchAsync(async (req, res) => {
 });
 
 export const getAllBookings = catchAsync(async (req, res) => {
+  const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 25));
+  const search = String(req.query.search || '').trim().slice(0, 100);
+  const status = String(req.query.status || '').trim();
+  const filter = {};
+
+  if (status && status !== 'all') filter.status = status;
+  if (search) {
+    const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\export const getAllBookings = catchAsync(async (req, res) => {
   const bookings = await Booking.find()
     .populate('service', 'name')
     .populate('customer', 'name')
@@ -651,4 +660,33 @@ export const getAllBookings = catchAsync(async (req, res) => {
     .sort('-createdAt')
     .limit(100);
   res.json({ success: true, data: bookings });
+});');
+    const regex = new RegExp(escaped, 'i');
+    const [customers, services] = await Promise.all([
+      User.find({ name: regex }).select('_id').limit(500).lean(),
+      Service.find({ name: regex }).select('_id').limit(500).lean(),
+    ]);
+    filter.$or = [
+      { bookingId: regex },
+      { 'address.city': regex },
+      { customer: { $in: customers.map((user) => user._id) } },
+      { service: { $in: services.map((service) => service._id) } },
+    ];
+  }
+
+  const [bookings, total] = await Promise.all([
+    Booking.find(filter)
+      .populate('service', 'name')
+      .populate('customer', 'name')
+      .populate({ path: 'provider', select: 'fullName shopName' })
+      .sort('-createdAt')
+      .skip((page - 1) * limit)
+      .limit(limit),
+    Booking.countDocuments(filter),
+  ]);
+  res.json({
+    success: true,
+    data: bookings,
+    pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+  });
 });
