@@ -322,8 +322,17 @@ export const acceptBooking = catchAsync(async (req, res) => {
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider not found', 404);
 
-  if (provider.verificationStatus !== 'verified' || !provider.isOnline) {
-    throw new AppError('Your verified provider account must be online to accept a booking.', 403);
+  const providerCoordinates = provider.currentLocation?.coordinates;
+  const hasValidServiceLocation = Array.isArray(providerCoordinates)
+    && providerCoordinates.length === 2
+    && providerCoordinates.every(Number.isFinite)
+    && !(providerCoordinates[0] === 0 && providerCoordinates[1] === 0);
+  if (provider.verificationStatus !== 'verified'
+    || provider.shopLocationVerificationStatus !== 'verified'
+    || !provider.shopLocationVerifiedAt
+    || !provider.isOnline
+    || !hasValidServiceLocation) {
+    throw new AppError('Your KYC and shop location must be admin-approved, your service location must be available, and your account must be online to accept a booking.', 403);
   }
   const booking = await Booking.findOneAndUpdate(
     { _id: req.params.id, provider: provider._id, status: 'pending', paymentStatus: 'paid' },
