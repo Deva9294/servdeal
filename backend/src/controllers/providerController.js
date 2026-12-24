@@ -267,6 +267,63 @@ export const updateProvider = catchAsync(async (req, res) => {
   res.json({ success: true, data: provider });
 });
 
+
+export const updateShopLocation = catchAsync(async (req, res) => {
+  const latitude = Number(req.body.lat);
+  const longitude = Number(req.body.lng);
+  if (req.body.lat == null || req.body.lng == null
+    || !Number.isFinite(latitude) || !Number.isFinite(longitude)
+    || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180
+    || (latitude === 0 && longitude === 0)) {
+    throw new AppError('Choose a valid shop GPS pin. Coordinates 0,0 are not allowed.', 400);
+  }
+
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (!provider) throw new AppError('Provider profile not found.', 404);
+
+  const existing = provider.currentLocation?.coordinates || [];
+  const hasApprovedPin = provider.shopLocationVerificationStatus === 'verified'
+    && Boolean(provider.shopLocationVerifiedAt)
+    && existing.length === 2
+    && Number.isFinite(Number(existing[0]))
+    && Number.isFinite(Number(existing[1]))
+    && !(Number(existing[0]) === 0 && Number(existing[1]) === 0);
+
+  if (hasApprovedPin) {
+    provider.shopLocationChangeRequest = {
+      coordinates: [longitude, latitude],
+      requestedAt: new Date(),
+      status: 'pending',
+      reason: 'Provider submitted a shop location change for admin review.',
+    };
+  } else {
+    provider.currentLocation = { type: 'Point', coordinates: [longitude, latitude] };
+    provider.locationUpdatedAt = new Date();
+    provider.shopLocationVerificationStatus = 'pending';
+    provider.shopLocationVerifiedAt = undefined;
+    provider.shopLocationChangeRequest = {
+      coordinates: [longitude, latitude],
+      requestedAt: new Date(),
+      status: 'pending',
+      reason: 'Provider submitted initial shop GPS pin for admin review.',
+    };
+  }
+
+  provider.isOnline = false;
+  await provider.save();
+  res.json({
+    success: true,
+    message: 'Shop GPS submitted. Admin approval is required before you can go online.',
+    data: {
+      shopLocationVerificationStatus: provider.shopLocationVerificationStatus,
+      shopLocationVerifiedAt: provider.shopLocationVerifiedAt,
+      currentLocation: provider.currentLocation,
+      shopLocationChangeRequest: provider.shopLocationChangeRequest,
+      isOnline: provider.isOnline,
+    },
+  });
+});
+
 export const toggleOnline = catchAsync(async (req, res) => {
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider profile not found', 404);

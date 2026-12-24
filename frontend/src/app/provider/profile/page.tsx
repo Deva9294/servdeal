@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Star, CheckCircle, FileText, ShieldCheck, ShieldX, Clock, Send, Upload, Camera, X } from 'lucide-react';
+import { Star, CheckCircle, FileText, ShieldCheck, ShieldX, Clock, Send, Upload, Camera, X, MapPin, LocateFixed } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -24,6 +24,10 @@ interface ProviderProfile {
   shopLicenseDoc?: { url: string; isPrivate?: boolean };
   skills: Array<{ _id: string; name: string; certificates?: Array<{ url: string; isPrivate?: boolean }> }>;
   serviceSlugs?: string[];
+  currentLocation?: { coordinates?: number[] };
+  shopLocationVerificationStatus?: 'pending' | 'verified' | 'rejected';
+  shopLocationVerifiedAt?: string;
+  shopLocationChangeRequest?: { coordinates?: number[]; status?: string; reason?: string };
 }
 
 export default function ProviderProfilePage() {
@@ -42,6 +46,10 @@ export default function ProviderProfilePage() {
   const [avatar, setAvatar] = useState<string>(user?.avatar || '');
   const [shopPhotos, setShopPhotos] = useState<string[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [shopLat, setShopLat] = useState('');
+  const [shopLng, setShopLng] = useState('');
+  const [savingShopLocation, setSavingShopLocation] = useState(false);
+  const [gpsLoading, setGpsLoading] = useState(false);
 
   const fetchProfile = useCallback(async () => {
     try {
@@ -54,6 +62,13 @@ export default function ProviderProfilePage() {
           : (data.profile.skills || []).map((skill: { name: string }) => skill.name.toLowerCase().replace(/\s+/g, '-'))
       );
       setShopPhotos(data.profile.shopPhoto ? [data.profile.shopPhoto] : []);
+      const requestedPin = data.profile.shopLocationChangeRequest?.status === 'pending'
+        ? data.profile.shopLocationChangeRequest.coordinates
+        : data.profile.currentLocation?.coordinates;
+      if (Array.isArray(requestedPin) && requestedPin.length === 2) {
+        setShopLng(String(requestedPin[0]));
+        setShopLat(String(requestedPin[1]));
+      }
     } catch {
       toast.error('Failed to load profile');
     } finally {
@@ -68,6 +83,51 @@ export default function ProviderProfilePage() {
       .catch(() => toast.error('Service catalogue could not be loaded'))
       .finally(() => setServicesLoading(false));
   }, [fetchProfile]);
+
+
+  const captureShopGps = () => {
+    if (!navigator.geolocation) {
+      toast.error('GPS is not supported by this device/browser');
+      return;
+    }
+    setGpsLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setShopLat(position.coords.latitude.toFixed(6));
+        setShopLng(position.coords.longitude.toFixed(6));
+        setGpsLoading(false);
+        toast.success('Current GPS captured. Confirm the pin is at your permanent shop.');
+      },
+      (error) => {
+        setGpsLoading(false);
+        toast.error(error.code === error.PERMISSION_DENIED
+          ? 'Allow location permission in your browser settings and try again.'
+          : 'Could not get GPS. Move outdoors or enter coordinates manually.');
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
+  };
+
+  const saveShopGps = async () => {
+    const lat = Number(shopLat);
+    const lng = Number(shopLng);
+    if (!shopLat.trim() || !shopLng.trim() || !Number.isFinite(lat) || !Number.isFinite(lng)
+      || lat < -90 || lat > 90 || lng < -180 || lng > 180 || (lat === 0 && lng === 0)) {
+      toast.error('Enter a valid shop latitude and longitude.');
+      return;
+    }
+    setSavingShopLocation(true);
+    try {
+      await api.patch('/providers/shop-location', { lat, lng });
+      toast.success('Shop GPS submitted. Admin approval is pending; online mode stays disabled.');
+      await fetchProfile();
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(msg || 'Could not submit shop GPS');
+    } finally {
+      setSavingShopLocation(false);
+    }
+  };
 
   const handleDocUpload = async (docType: string, file: File, skillSlug?: string) => {
     if (file.size > 5 * 1024 * 1024) {
@@ -254,6 +314,41 @@ export default function ProviderProfilePage() {
             />
           </label>
         </div>
+      </Card>
+
+
+      <Card className="space-y-4 p-6">
+        <div>
+          <h3 className="flex items-center gap-2 font-semibold"><MapPin className="h-5 w-5 text-brand-orange" /> Permanent Shop Location</h3>
+          <p className="mt-1 text-sm text-slate-500">Set the exact GPS pin of your shop/workplace. This is your fixed business location, not your moving live location. Admin approval is required before customers can discover you.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={'rounded-full px-3 py-1 text-xs font-semibold ' + (profile?.shopLocationVerificationStatus === 'verified' ? 'bg-green-100 text-green-700' : profile?.shopLocationVerificationStatus === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700')}>
+            Shop GPS: {profile?.shopLocationVerificationStatus || 'not submitted'}
+          </span>
+          {profile?.shopLocationChangeRequest?.status === 'pending' && <span className="text-xs text-amber-700">Location request awaiting admin review</span>}
+        </div>
+        {profile?.shopLocationChangeRequest?.reason && profile?.shopLocationChangeRequest?.status === 'rejected' && (
+          <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">Admin feedback: {profile.shopLocationChangeRequest.reason}</p>
+        )}
+        <Button type="button" variant="outline" className="gap-2" onClick={captureShopGps} disabled={gpsLoading}>
+          <LocateFixed className="h-4 w-4" /> {gpsLoading ? 'Getting GPS…' : 'Use my current GPS'}
+        </Button>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="text-sm font-medium">Latitude
+            <input type="number" step="any" min="-90" max="90" value={shopLat} onChange={(e) => setShopLat(e.target.value)} placeholder="Latitude" className="mt-1 w-full rounded-lg border p-3" />
+          </label>
+          <label className="text-sm font-medium">Longitude
+            <input type="number" step="any" min="-180" max="180" value={shopLng} onChange={(e) => setShopLng(e.target.value)} placeholder="Longitude" className="mt-1 w-full rounded-lg border p-3" />
+          </label>
+        </div>
+        {shopLat && shopLng && Number.isFinite(Number(shopLat)) && Number.isFinite(Number(shopLng)) && (
+          <a className="text-sm text-brand-orange underline" href={'https://www.google.com/maps?q=' + shopLat + ',' + shopLng} target="_blank" rel="noreferrer">Check selected pin in Google Maps</a>
+        )}
+        <Button onClick={saveShopGps} disabled={savingShopLocation || gpsLoading}>
+          {savingShopLocation ? 'Submitting…' : 'Submit Shop GPS for Admin Approval'}
+        </Button>
+        <p className="text-xs text-slate-500">Tip: Stand at your shop entrance before using GPS. If the pin is inaccurate, adjust coordinates or capture again. Do not use a customer address or temporary travel location.</p>
       </Card>
 
       <Card className="space-y-4 p-6">
