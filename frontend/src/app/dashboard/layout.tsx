@@ -67,10 +67,10 @@ export default function CustomerDashboardLayout({ children }: { children: React.
   const displayName = user?.name || 'User';
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="sd-dashboard-shell flex min-h-screen bg-[#f4f6fb]">
       <DashboardSidebar items={navItems} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur sm:px-5 lg:px-6 lg:py-4">
+        <header className="sd-dashboard-topbar sticky top-0 z-20 flex items-center justify-between gap-2 px-3 py-3 sm:px-5 lg:px-6 lg:py-4">
           <button onClick={fetchCity} className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-medium sm:px-3 sm:text-sm" title="Refresh location">
             {locating ? <Navigation className="h-4 w-4 shrink-0 animate-spin text-brand-orange" /> : <LocIcon className="h-4 w-4 shrink-0 text-brand-orange" />}
             <span className="max-w-[110px] truncate sm:max-w-[180px]">{liveCity}</span>
@@ -84,7 +84,7 @@ export default function CustomerDashboardLayout({ children }: { children: React.
             <button onClick={logout} className="rounded-xl p-2 hover:bg-slate-100" title="Logout" aria-label="Logout"><LogOut className="h-5 w-5 text-slate-600" /></button>
           </div>
         </header>
-        <main className="min-w-0 flex-1 overflow-x-hidden p-3 pb-24 sm:p-5 lg:p-6 lg:pb-6">{children}</main>
+        <main className="sd-dashboard-content min-w-0 flex-1 overflow-x-hidden p-3 pb-24 sm:p-5 lg:p-6 lg:pb-6">{children}</main>
       </div>
       <MobileNav />
     </div>
