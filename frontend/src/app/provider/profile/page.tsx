@@ -53,6 +53,7 @@ export default function ProviderProfilePage() {
   const [gpsLoading, setGpsLoading] = useState(false);
   const [providerOnline, setProviderOnline] = useState(false);
   const [shopGpsVerified, setShopGpsVerified] = useState(false);
+  const [providerKycVerified, setProviderKycVerified] = useState(false);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [travelRatePerKm, setTravelRatePerKm] = useState('0');
   const [servicePrices, setServicePrices] = useState<Record<string, { serviceFee: string; labourCharge: string }>>({});
@@ -66,6 +67,7 @@ export default function ProviderProfilePage() {
         const providerRes = await api.get('/providers/me');
         const provider = providerRes.data.data;
         setProviderOnline(Boolean(provider.isOnline));
+        setProviderKycVerified(provider.verificationStatus === 'verified');
         setShopGpsVerified(provider.shopLocationVerificationStatus === 'verified' && Boolean(provider.shopLocationVerifiedAt));
         setTravelRatePerKm(String(provider.travelRatePerKm ?? 0));
         const prices: Record<string, { serviceFee: string; labourCharge: string }> = {};
@@ -293,8 +295,8 @@ export default function ProviderProfilePage() {
       <h1 className="text-2xl font-bold text-brand-navy">My Profile</h1>
 
       <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div><p className="font-semibold">Customer visibility</p><p className="text-sm text-slate-500">Turn Online on after KYC and permanent shop GPS approval.</p><p className={'mt-1 text-sm font-semibold ' + (providerOnline ? 'text-green-600' : 'text-slate-500')}>{providerOnline ? '● Online — visible to nearby customers' : '○ Offline — hidden from nearby customers'}</p></div>
-        <Button onClick={toggleProviderAvailability} disabled={availabilityLoading || profile?.overallStatus !== 'approved' || !shopGpsVerified} className={providerOnline ? 'bg-slate-600' : ''}>{availabilityLoading ? 'Updating…' : providerOnline ? 'Go Offline' : 'Go Online'}</Button>
+        <div><p className="font-semibold">Customer visibility</p><p className="text-sm text-slate-500">Turn Online on after Admin approves Provider KYC and permanent shop GPS.</p><p className={'mt-1 text-sm font-semibold ' + (providerOnline ? 'text-green-600' : 'text-slate-500')}>{providerOnline ? '● Online — visible to nearby customers' : !providerKycVerified ? 'KYC approval pending' : !shopGpsVerified ? 'Shop GPS approval pending' : '○ Offline — ready to go Online'}</p></div>
+        <Button onClick={toggleProviderAvailability} disabled={availabilityLoading || !providerKycVerified || !shopGpsVerified} className={providerOnline ? 'bg-slate-600' : ''}>{availabilityLoading ? 'Updating…' : providerOnline ? 'Go Offline' : 'Go Online'}</Button>
       </Card>
 
       <Card className="flex items-center gap-6 p-6">
