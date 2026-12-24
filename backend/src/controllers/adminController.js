@@ -79,7 +79,7 @@ export const getUsers = catchAsync(async (req, res) => {
     filter.role = role;
   }
   if (search) {
-    const escaped = search.replace(/[|\\{}()[\]^$+*?.-]/g, '\\    const escaped = search.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');');
+    const escaped = [...search].map((char) => '.^$*+?()[]{}|\\'.includes(char) ? `\\${char}` : char).join('');
     const matcher = new RegExp(escaped, 'i');
     filter.$or = [{ name: matcher }, { email: matcher }, { phone: matcher }, { city: matcher }];
   }
