@@ -204,12 +204,18 @@ export const deleteMyFailedBooking = catchAsync(async (req, res) => {
     throw new AppError('Payment is pending or successful. Please wait for payment verification or use the cancellation/refund process.', 409);
   }
 
-  if (Number(booking.walletPaidAmount || 0) > 0 && booking.paymentStatus !== 'failed') {
-    throw new AppError('Wallet amount must be refunded before this booking can be removed.', 409);
+  const walletPaidAmount = Number(booking.walletPaidAmount || 0);
+  const isUnpaidPending = booking.status === 'pending'
+    && booking.paymentStatus === 'pending'
+    && walletPaidAmount === 0;
+  const isConfirmedFailed = booking.paymentStatus === 'failed';
+
+  if (walletPaidAmount > 0 && !isConfirmedFailed) {
+    throw new AppError('Wallet amount must be fully refunded before this booking can be removed.', 409);
   }
 
-  if (booking.paymentStatus !== 'failed') {
-    throw new AppError('Only a booking with a confirmed failed payment can be removed. Please wait for payment verification.', 409);
+  if (!isUnpaidPending && !isConfirmedFailed) {
+    throw new AppError('Only unpaid pending bookings or confirmed failed bookings can be removed. Please wait for payment verification.', 409);
   }
 
   booking.deletedAt = new Date();
