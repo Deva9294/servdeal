@@ -343,8 +343,14 @@ export const getCityAnalytics = catchAsync(async (req, res) => {
           $ifNull: [
             { $cond: [{ $ne: [{ $trim: { input: { $ifNull: ['$address.city', ''] } } }, ''] }, { $trim: { input: '$address.city' } }, null] },
             { $ifNull: [
-              { $arrayElemAt: ['$customerDoc.city', 0] },
-              { $ifNull: [{ $arrayElemAt: ['$providerDoc.shopAddress.city', 0] }, { $arrayElemAt: ['$providerDoc.city', 0] }] },
+              { $cond: [
+                { $ne: [{ $trim: { input: { $ifNull: [{ $arrayElemAt: ['$customerDoc.city', 0] }, ''] } } }, ''] },
+                { $trim: { input: { $arrayElemAt: ['$customerDoc.city', 0] } } },
+                { $ifNull: [
+                  { $cond: [{ $ne: [{ $trim: { input: { $ifNull: [{ $arrayElemAt: ['$providerDoc.shopAddress.city', 0] }, ''] } } }, ''] }, { $arrayElemAt: ['$providerDoc.shopAddress.city', 0] }, null] },
+                  { $arrayElemAt: ['$providerDoc.city', 0] },
+                ] },
+              ] },
             ] },
           ],
         },
@@ -363,14 +369,30 @@ export const getCityAnalytics = catchAsync(async (req, res) => {
     ]),
     User.aggregate([
       { $match: { role: 'customer', isBlocked: false } },
-      { $addFields: { cityValue: { $ifNull: ['$city', { $ifNull: [{ $arrayElemAt: ['$addresses.city', 0] }, 'Unknown'] }] } } },
+      { $addFields: { cityValue: {
+        $cond: [
+          { $ne: [{ $trim: { input: { $ifNull: ['$city', ''] } } }, ''] },
+          { $trim: { input: '$city' } },
+          { $ifNull: [{ $arrayElemAt: ['$addresses.city', 0] }, 'Unknown'] },
+        ],
+      } } },
       { $addFields: { cityKey: { $toLower: { $trim: { input: { $ifNull: ['$cityValue', 'Unknown'] } } } } } },
       { $group: { _id: '$cityKey', customers: { $sum: 1 }, city: { $first: '$cityValue' } } },
       { $sort: { customers: -1 } }, { $limit: 100 },
     ]),
     Provider.aggregate([
       { $lookup: { from: 'users', localField: 'user', foreignField: '_id', as: 'userDoc' } },
-      { $addFields: { cityValue: { $ifNull: ['$shopAddress.city', { $ifNull: ['$city', { $arrayElemAt: ['$userDoc.city', 0] }] }] } } },
+      { $addFields: { cityValue: {
+        $cond: [
+          { $ne: [{ $trim: { input: { $ifNull: ['$shopAddress.city', ''] } } }, ''] },
+          { $trim: { input: '$shopAddress.city' } },
+          { $cond: [
+            { $ne: [{ $trim: { input: { $ifNull: ['$city', ''] } } }, ''] },
+            { $trim: { input: '$city' } },
+            { $ifNull: [{ $arrayElemAt: ['$userDoc.city', 0] }, 'Unknown'] },
+          ] },
+        ],
+      } } },
       { $addFields: { cityKey: { $toLower: { $trim: { input: { $ifNull: ['$cityValue', 'Unknown'] } } } } } },
       { $group: {
         _id: '$cityKey',
