@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Provider from '../models/Provider.js';
 import Booking from '../models/Booking.js';
@@ -448,7 +449,7 @@ export const createAdminCity = catchAsync(async (req, res) => {
   const name = String(req.body?.name || '').trim().slice(0, 100);
   const state = String(req.body?.state || '').trim().slice(0, 100);
   if (!name || !state) throw new AppError('City name and state are required.', 400);
-  const slug = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const slug = `${name}-${state}`.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   if (!slug) throw new AppError('City name must contain English letters or numbers to create its slug.', 400);
   const existing = await City.findOne({ slug });
   if (existing) throw new AppError('This city is already registered.', 409);
@@ -462,7 +463,8 @@ export const updateAdminCity = catchAsync(async (req, res) => {
     const name = String(req.body.name).trim().slice(0, 100);
     if (!name) throw new AppError('City name cannot be empty.', 400);
     update.name = name;
-    update.slug = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const nextState = String(req.body?.state ?? '').trim();
+    if (nextState) update.slug = `${name}-${nextState}`.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   }
   if (req.body?.state !== undefined) {
     const state = String(req.body.state).trim().slice(0, 100);
@@ -473,7 +475,13 @@ export const updateAdminCity = catchAsync(async (req, res) => {
     if (typeof req.body.isActive !== 'boolean') throw new AppError('isActive must be true or false.', 400);
     update.isActive = req.body.isActive;
   }
+  if (req.body?.state !== undefined && req.body?.name === undefined) {
+    const existing = await City.findById(req.params.id).select('name');
+    if (!existing) throw new AppError('City not found.', 404);
+    update.slug = `${existing.name}-${update.state}`.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  }
   if (!Object.keys(update).length) throw new AppError('No valid city fields supplied.', 400);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid city ID.', 400);
   try {
     const city = await City.findByIdAndUpdate(req.params.id, { $set: update }, { new: true, runValidators: true });
     if (!city) throw new AppError('City not found.', 404);
