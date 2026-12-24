@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Provider from '../models/Provider.js';
+import ProviderProfile from '../models/ProviderProfile.js';
 import Booking from '../models/Booking.js';
 import Payment from '../models/Payment.js';
 import City from '../models/City.js';
@@ -147,7 +148,23 @@ export const verifyProvider = catchAsync(async (req, res) => {
   provider.verificationStatus = status;
   provider.rejectionReason = status === 'rejected' ? reason : '';
   if (status === 'verified') provider.verifiedAt = new Date();
+  else provider.isOnline = false;
   await provider.save();
+
+  // Keep the provider's legacy profile dashboard in sync with the canonical
+  // Provider verification record used by discovery and booking.
+  await ProviderProfile.findOneAndUpdate(
+    { user: provider.user },
+    {
+      $set: {
+        overallStatus: status === 'verified' ? 'approved' : 'rejected',
+        kycStatus: status === 'verified' ? 'verified' : 'rejected',
+        rejectionReason: status === 'rejected' ? reason : '',
+        ...(status === 'rejected' ? { isAvailable: false } : {}),
+      },
+    },
+    { runValidators: true }
+  );
 
   res.json({
     success: true,
