@@ -182,6 +182,8 @@ export default function ProviderProfilePage() {
       }
       await api.post('/providers/profile', { bio, serviceSlugs: selectedServiceSlugs });
       const selected = allServices.filter((service) => selectedServiceSlugs.includes(service.slug));
+      const missingPrice = selected.find((service) => !Number.isFinite(Number(servicePrices[service._id]?.serviceFee)) || Number(servicePrices[service._id]?.serviceFee) <= 0);
+      if (missingPrice) { toast.error(`Enter a service price above ₹0 for ${missingPrice.name}.`); return; }
       const servicePricing = selected.map((service) => ({
         serviceId: service._id,
         serviceFee: Number(servicePrices[service._id]?.serviceFee || 0),
