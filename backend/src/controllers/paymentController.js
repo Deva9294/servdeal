@@ -316,16 +316,35 @@ export const reconcileBookingPayment = catchAsync(async (req, res) => {
   });
   if (!booking) throw new AppError('Booking not found', 404);
 
-  const payment = await Payment.findOne({
+  // Prefer the payment linked to this booking. Older PayU integrations sometimes
+  // persisted the PayU mihpayid but omitted the Booking reference/metadata link.
+  // In that case, let an admin supply the PayU transaction ID and locate the
+  // existing payment by gatewayPaymentId; never create or fabricate a payment.
+  const suppliedPayuTransactionId = String(
+    req.body?.payuTransactionId || req.body?.mihpayid || req.query?.payuTransactionId || ''
+  ).trim();
+  let payment = await Payment.findOne({
     gateway: 'payu',
     $or: [{ booking: booking._id }, { 'metadata.bookingId': String(booking._id) }],
   }).sort({ createdAt: -1 });
+
+  if (!payment && suppliedPayuTransactionId) {
+    payment = await Payment.findOne({
+      gateway: 'payu',
+      gatewayPaymentId: suppliedPayuTransactionId,
+      $or: [{ booking: booking._id }, { 'metadata.bookingId': String(booking._id) }],
+    }).sort({ createdAt: -1 });
+  }
+
   if (!payment) {
     return res.status(404).json({
       success: false,
       code: 'PAYMENT_RECORD_NOT_FOUND',
-      message: 'No PayU payment record is linked to this booking. Do not mark it paid manually; locate the merchant transaction ID in PayU.',
+      message: suppliedPayuTransactionId
+        ? 'No stored PayU payment matches this booking and supplied PayU transaction ID. No booking or payment state was changed.'
+        : 'No PayU payment record is linked to this booking. Supply the PayU transaction ID from the PayU dashboard to search legacy payment records.',
       bookingId: booking.bookingId,
+      searchedByPayuTransactionId: Boolean(suppliedPayuTransactionId),
     });
   }
   if (payment.gateway !== 'payu' || !payment.gatewayOrderId) {
