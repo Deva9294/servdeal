@@ -154,12 +154,16 @@ export const getEligibleProvider = async ({
 export const findEligibleProviders = async ({ service, customerLat, customerLng, scheduledAt, timeSlot, limit = 50 }) => {
   const providerFilter = {
     verificationStatus: 'verified',
+    shopLocationVerificationStatus: 'verified',
+    shopLocationVerifiedAt: { $exists: true, $ne: null },
     isOnline: true,
     ...(service ? { $or: [{ services: service._id }, { categories: service.slug }] } : {}),
+    // $nearSphere can conflict with an $or service filter on MongoDB.
+    // $geoWithin keeps the 20 km geofence compatible with service matching;
+    // exact distance and provider-specific radius are checked below.
     currentLocation: {
-      $nearSphere: {
-        $geometry: { type: 'Point', coordinates: [customerLng, customerLat] },
-        $maxDistance: PLATFORM_RADIUS_KM * 1000,
+      $geoWithin: {
+        $centerSphere: [[customerLng, customerLat], PLATFORM_RADIUS_KM / 6378.1],
       },
     },
   };
