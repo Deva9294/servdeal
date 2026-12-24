@@ -139,7 +139,7 @@ export default function CustomerDashboard() {
   });
 
   const lastCompleted = (bookings || []).find((b: { status: string }) => b.status === 'completed');
-  const activeBooking = (bookings || []).find((b: { status: string }) => ['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(b.status));
+  const activeBooking = (bookings || []).find((b: { status: string }) => b.status === 'on_the_way');
   const matchingServices = serviceSearch.trim().length >= 2
     ? activeServices.filter((service: { name: string; slug: string; description?: string; shortDescription?: string }) =>
         service.name.toLowerCase().includes(serviceSearch.trim().toLowerCase())
