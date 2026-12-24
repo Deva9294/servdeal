@@ -13,12 +13,12 @@ import { RefreshCw, CheckCircle, XCircle, IndianRupee } from 'lucide-react';
 type Settlement = {
   _id: string;
   status: 'pending_approval' | 'approved' | 'paid' | 'rejected';
-  grossCollectedAmount: number;
+  grossCollected: number;
   refundedAmount: number;
-  netCollectedAmount: number;
-  platformCommissionAmount: number;
-  commissionGstAmount: number;
-  providerPayableAmount: number;
+  netCollected: number;
+  platformCommission: number;
+  gstOnCommission: number;
+  providerPayable: number;
   payoutReference?: string;
   provider?: { fullName?: string; shopName?: string; user?: { name?: string } };
   booking?: { bookingId?: string };
@@ -73,9 +73,9 @@ export default function AdminSettlementsPage() {
             <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500"><tr><th className="p-3">Booking / Provider</th><th className="p-3 text-right">Net collected</th><th className="p-3 text-right">Commission + GST</th><th className="p-3 text-right">Provider payable</th><th className="p-3">Status</th><th className="p-3">Action</th></tr></thead>
             <tbody>{data.map((row) => <tr key={row._id} className="border-t border-slate-100 align-top">
               <td className="p-3"><p className="font-semibold">{row.booking?.bookingId || row._id.slice(-8)}</p><p className="text-xs text-slate-500">{row.provider?.shopName || row.provider?.fullName || row.provider?.user?.name || 'Provider'}</p></td>
-              <td className="p-3 text-right">{formatCurrency(row.netCollectedAmount || 0)}<p className="text-xs text-slate-400">Refunded: {formatCurrency(row.refundedAmount || 0)}</p></td>
-              <td className="p-3 text-right">{formatCurrency((row.platformCommissionAmount || 0) + (row.commissionGstAmount || 0))}</td>
-              <td className="p-3 text-right font-semibold">{formatCurrency(row.providerPayableAmount || 0)}</td>
+              <td className="p-3 text-right">{formatCurrency(row.netCollected || 0)}<p className="text-xs text-slate-400">Refunded: {formatCurrency(row.refundedAmount || 0)}</p></td>
+              <td className="p-3 text-right">{formatCurrency((row.platformCommission || 0) + (row.gstOnCommission || 0))}</td>
+              <td className="p-3 text-right font-semibold">{formatCurrency(row.providerPayable || 0)}</td>
               <td className="p-3"><Badge status={row.status}>{row.status.replaceAll('_',' ')}</Badge>{row.payoutReference ? <p className="mt-1 text-xs text-slate-500">Ref: {row.payoutReference}</p> : null}</td>
               <td className="p-3"><div className="flex flex-wrap gap-2">
                 {row.status === 'pending_approval' ? <><button disabled={busy===row._id} onClick={() => act(row,'approve')} className="inline-flex items-center gap-1 rounded-md bg-green-600 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50"><CheckCircle className="h-3 w-3"/> Approve</button><button disabled={busy===row._id} onClick={() => act(row,'reject')} className="inline-flex items-center gap-1 rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50"><XCircle className="h-3 w-3"/> Reject</button></> : null}
