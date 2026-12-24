@@ -93,6 +93,9 @@ export default function ProviderDashboard() {
 
   return (
     <div className="space-y-6">
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0b1f4d] via-[#102b60] to-[#1b427d] p-6 text-white shadow-xl shadow-blue-950/10 sm:p-8">
+        <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center"><div><p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-orange-200">Professional workspace</p><h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">Welcome to your business hub</h2><p className="mt-2 max-w-xl text-sm text-white/65">Manage your availability, respond to bookings and keep your service profile up to date.</p></div><Link href="/provider/services" className="inline-flex w-fit items-center rounded-full bg-brand-orange px-5 py-3 text-xs font-bold text-white hover:bg-orange-600">Manage services →</Link></div>
+      </section>
       {/* Stat Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
