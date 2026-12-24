@@ -246,6 +246,12 @@ export const verifyPayment = catchAsync(async (req, res) => {
     throw new AppError('Payment amount does not match the order.', 400);
   }
 
+  // UPI QR/collect payments can report pending while the payer's UPI app or bank
+  // is still processing. Keep the payment retryable and let the success page poll.
+  if (['pending', 'initiated', 'in_progress'].includes(String(status || '').toLowerCase())) {
+    return res.status(202).json({ success: true, pending: true, status, payment });
+  }
+
   if (status !== 'success') {
     const failedPayment = await Payment.findOneAndUpdate(
       { _id: payment._id, status: { $in: PAYU_RETRYABLE_STATUSES } },
@@ -398,7 +404,7 @@ export const reconcileBookingPayment = catchAsync(async (req, res) => {
 export const payuCallback = catchAsync(async (req, res) => {
   const payload = req.method === 'GET' ? req.query : req.body;
   const valid = verifyPayuResponseHash(payload);
-  const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
+  const clientUrl = String(process.env.CLIENT_URL || 'http://localhost:3000').replace(/\\/+$/, '');
   const { status, txnid, mihpayid } = payload;
 
   if (!valid) {
@@ -415,6 +421,18 @@ export const payuCallback = catchAsync(async (req, res) => {
     return res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
 
+  // Pending UPI QR/collect results are not failures. Do not refund the wallet or
+  // mark the booking failed while the bank/UPI app is still processing.
+  if (['pending', 'initiated', 'in_progress'].includes(String(status || '').toLowerCase())) {
+    if (payment.metadata?.purpose === 'wallet') {
+      return res.redirect(`${clientUrl}/dashboard/wallet?payment=pending`);
+    }
+    const pendingBookingId = payment.metadata?.bookingId || payment.booking;
+    return pendingBookingId
+      ? res.redirect(`${clientUrl}/dashboard/bookings/success/${pendingBookingId}?payment=pending`)
+      : res.redirect(`${clientUrl}/dashboard?payment=pending`);
+  }
+
   // PayU may retry callbacks. Do not duplicate booking notifications or timeline events.
   if (payment.status === 'paid') {
     if (payment.metadata?.purpose === 'wallet') {
@@ -428,7 +446,14 @@ export const payuCallback = catchAsync(async (req, res) => {
     return res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
 
-  if (status !== 'success') {
+  if (!['success', 'failure', 'failed', 'cancelled'].includes(String(status || '').toLowerCase())) {
+    const pendingBookingId = payment.metadata?.bookingId || payment.booking;
+    return pendingBookingId
+      ? res.redirect(`${clientUrl}/dashboard/bookings/success/${pendingBookingId}?payment=pending`)
+      : res.redirect(`${clientUrl}/dashboard?payment=pending`);
+  }
+
+  if (String(status).toLowerCase() !== 'success') {
     const failedPayment = await Payment.findOneAndUpdate(
       { _id: payment._id, status: { $in: PAYU_RETRYABLE_STATUSES } },
       { $set: { status: 'failed', gatewayPaymentId: String(mihpayid || '') } },
