@@ -307,11 +307,8 @@ export const reconcileBookingPayment = catchAsync(async (req, res) => {
   if (!booking) throw new AppError('Booking not found', 404);
 
   const payment = await Payment.findOne({
+    gateway: 'payu',
     $or: [{ booking: booking._id }, { 'metadata.bookingId': String(booking._id) }],
-    $or: [
-      { 'metadata.purpose': 'booking' },
-      { booking: booking._id },
-    ],
   }).sort({ createdAt: -1 });
   if (!payment) {
     return res.status(404).json({
