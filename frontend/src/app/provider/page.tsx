@@ -31,6 +31,7 @@ export default function ProviderDashboard() {
       const res = await api.get('/bookings/provider');
       return res.data.data;
     },
+    refetchInterval: 5000,
   });
 
   const hasActiveJourney = (bookings || []).some((booking: { status: string }) => booking.status === 'on_the_way');
