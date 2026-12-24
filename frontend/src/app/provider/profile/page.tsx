@@ -9,6 +9,7 @@ import api from '@/lib/api';
 import toast from 'react-hot-toast';
 
 interface ServiceOption { _id: string; name: string; slug: string; }
+interface ProviderServicePrice { service: string | { _id: string }; serviceFee: number; labourCharge: number; }
 
 interface ProviderProfile {
   overallStatus: string;
@@ -50,11 +51,28 @@ export default function ProviderProfilePage() {
   const [shopLng, setShopLng] = useState('');
   const [savingShopLocation, setSavingShopLocation] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
+  const [providerOnline, setProviderOnline] = useState(false);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [travelRatePerKm, setTravelRatePerKm] = useState('0');
+  const [servicePrices, setServicePrices] = useState<Record<string, { serviceFee: string; labourCharge: string }>>({});
+  const [serviceSearch, setServiceSearch] = useState('');
 
   const fetchProfile = useCallback(async () => {
     try {
       const { data } = await api.get('/providers/profile/me');
       setProfile(data.profile);
+      try {
+        const providerRes = await api.get('/providers/me');
+        const provider = providerRes.data.data;
+        setProviderOnline(Boolean(provider.isOnline));
+        setTravelRatePerKm(String(provider.travelRatePerKm ?? 0));
+        const prices: Record<string, { serviceFee: string; labourCharge: string }> = {};
+        (provider.servicePricing || []).forEach((item: ProviderServicePrice) => {
+          const id = typeof item.service === 'object' ? item.service._id : item.service;
+          prices[String(id)] = { serviceFee: String(item.serviceFee ?? 0), labourCharge: String(item.labourCharge ?? 0) };
+        });
+        setServicePrices(prices);
+      } catch { /* Provider record may be created after profile approval; keep safe defaults. */ }
       setBio(data.profile.bio || '');
       setSelectedServiceSlugs(
         Array.isArray(data.profile.serviceSlugs) && data.profile.serviceSlugs.length
@@ -160,11 +178,15 @@ export default function ProviderProfilePage() {
         toast.error('Select at least one service you provide');
         return;
       }
-      await api.post('/providers/profile', {
-        bio,
-        serviceSlugs: selectedServiceSlugs,
-      });
-      toast.success('Profile saved');
+      await api.post('/providers/profile', { bio, serviceSlugs: selectedServiceSlugs });
+      const selected = allServices.filter((service) => selectedServiceSlugs.includes(service.slug));
+      const servicePricing = selected.map((service) => ({
+        serviceId: service._id,
+        serviceFee: Number(servicePrices[service._id]?.serviceFee || 0),
+        labourCharge: Number(servicePrices[service._id]?.labourCharge || 0),
+      }));
+      await api.patch('/providers/me', { services: selectedServiceSlugs, servicePricing, travelRatePerKm: Number(travelRatePerKm || 0) });
+      toast.success('Profile, services and pricing saved');
       await fetchProfile();
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
@@ -172,6 +194,18 @@ export default function ProviderProfilePage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const toggleProviderAvailability = async () => {
+    setAvailabilityLoading(true);
+    try {
+      const { data } = await api.patch('/providers/online');
+      setProviderOnline(Boolean(data.data?.isOnline));
+      toast.success(data.data?.isOnline ? 'You are now Online and visible to nearby customers.' : 'You are now Offline.');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(msg || 'Could not update online status. Check Admin verification and shop GPS approval.');
+    } finally { setAvailabilityLoading(false); }
   };
 
   const handleAvatarUpload = async (file: File) => {
@@ -253,6 +287,11 @@ export default function ProviderProfilePage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6 p-4">
       <h1 className="text-2xl font-bold text-brand-navy">My Profile</h1>
+
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div><p className="font-semibold">Customer visibility</p><p className="text-sm text-slate-500">Turn Online on after KYC and permanent shop GPS approval.</p><p className={'mt-1 text-sm font-semibold ' + (providerOnline ? 'text-green-600' : 'text-slate-500')}>{providerOnline ? '● Online — visible to nearby customers' : '○ Offline — hidden from nearby customers'}</p></div>
+        <Button onClick={toggleProviderAvailability} disabled={availabilityLoading || profile?.overallStatus !== 'approved' || profile?.shopLocationVerificationStatus !== 'verified'} className={providerOnline ? 'bg-slate-600' : ''}>{availabilityLoading ? 'Updating…' : providerOnline ? 'Go Offline' : 'Go Online'}</Button>
+      </Card>
 
       <Card className="flex items-center gap-6 p-6">
         <div className="relative">
@@ -400,9 +439,10 @@ export default function ProviderProfilePage() {
         <div className="mt-5 rounded-xl border p-4">
           <h4 className="font-semibold">Services I Provide</h4>
           <p className="mt-1 text-xs text-slate-500">Customers will find you only for the exact services selected here. Select every service you actively offer.</p>
+          <input value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} placeholder="Search all active services…" className="mt-3 w-full rounded-lg border p-2 text-sm" />
           {servicesLoading ? <p className="mt-3 text-sm text-slate-500">Loading active services…</p> : (
-            <div className="mt-3 grid max-h-72 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
-              {allServices.map((service) => (
+            <div className="mt-3 grid max-h-96 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
+              {allServices.filter((service) => service.name.toLowerCase().includes(serviceSearch.toLowerCase())).map((service) => (
                 <label key={service.slug} className="flex cursor-pointer items-center gap-2 rounded-lg border p-2 text-sm">
                   <input
                     type="checkbox"
@@ -418,7 +458,19 @@ export default function ProviderProfilePage() {
               ))}
             </div>
           )}
-          <p className="mt-2 text-xs text-slate-500">{selectedServiceSlugs.length} services selected</p>
+          <p className="mt-2 text-xs text-slate-500">Showing {allServices.filter((service) => service.name.toLowerCase().includes(serviceSearch.toLowerCase())).length} of {allServices.length} active services · {selectedServiceSlugs.length} selected</p>
+          <div className="mt-4 space-y-3 rounded-lg bg-slate-50 p-3">
+            <h5 className="font-semibold text-sm">Set your price for each selected service</h5>
+            {allServices.filter((service) => selectedServiceSlugs.includes(service.slug)).map((service) => (
+              <div key={service._id} className="grid grid-cols-1 gap-2 rounded-lg border bg-white p-3 sm:grid-cols-[1fr_1fr_1fr] sm:items-center">
+                <span className="text-sm font-medium">{service.name}</span>
+                <label className="text-xs text-slate-500">Service price (₹)<input type="number" min="0" max="100000" value={servicePrices[service._id]?.serviceFee ?? ''} onChange={(e) => setServicePrices((current) => ({ ...current, [service._id]: { serviceFee: e.target.value, labourCharge: current[service._id]?.labourCharge ?? '0' } }))} placeholder="e.g. 299" className="mt-1 w-full rounded border p-2 text-sm text-slate-900" /></label>
+                <label className="text-xs text-slate-500">Labour charge (₹)<input type="number" min="0" max="100000" value={servicePrices[service._id]?.labourCharge ?? '0'} onChange={(e) => setServicePrices((current) => ({ ...current, [service._id]: { serviceFee: current[service._id]?.serviceFee ?? '0', labourCharge: e.target.value } }))} className="mt-1 w-full rounded border p-2 text-sm text-slate-900" /></label>
+              </div>
+            ))}
+            <label className="block text-sm font-medium">Travel charge per km (₹)<input type="number" min="0" max="1000" value={travelRatePerKm} onChange={(e) => setTravelRatePerKm(e.target.value)} className="mt-1 w-full rounded-lg border p-2" /></label>
+            <p className="text-xs text-slate-500">Customer estimate = service price + labour charge + (distance × travel charge/km).</p>
+          </div>
           <Button className="mt-3" size="sm" onClick={saveProfile} disabled={saving || servicesLoading || selectedServiceSlugs.length === 0}>
             {saving ? 'Saving…' : 'Save Services'}
           </Button>
