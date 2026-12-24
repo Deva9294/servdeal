@@ -34,6 +34,15 @@ export default function ProviderDashboard() {
   });
 
   const hasActiveJourney = (bookings || []).some((booking: { status: string }) => booking.status === 'on_the_way');
+  const availabilityBlockReason = !providerProfile
+    ? 'Provider profile is still loading or could not be found.'
+    : providerProfile.verificationStatus !== 'verified'
+      ? 'Admin approval pending: your provider KYC/profile must be verified before you can go online.'
+      : providerProfile.shopLocationVerificationStatus !== 'verified' || !providerProfile.shopLocationVerifiedAt
+        ? 'Admin approval pending: your registered shop GPS pin must be verified before you can go online.'
+        : providerProfile.isOnline && hasActiveJourney
+          ? 'You cannot go offline while travelling to an active booking.'
+          : '';
 
   const { data: wallet } = useQuery({
     queryKey: ['wallet'],
@@ -159,10 +168,9 @@ export default function ProviderDashboard() {
         <Button onClick={toggleAvailability} disabled={availabilityLoading || !providerProfile || providerProfile.verificationStatus !== 'verified' || providerProfile.shopLocationVerificationStatus !== 'verified' || !providerProfile.shopLocationVerifiedAt || (providerProfile.isOnline && hasActiveJourney)}>
           {availabilityLoading ? 'Updating...' : providerProfile?.isOnline ? 'Go Offline' : 'Go Online'}
         </Button>
-        {providerProfile?.verificationStatus !== 'verified' && <p className="w-full text-xs text-amber-700">Online mode unlocks after admin verifies your provider profile.</p>}
-        {providerProfile?.verificationStatus === 'verified' && providerProfile?.shopLocationVerificationStatus !== 'verified' && <p className="w-full text-xs text-amber-700">Your permanent shop GPS pin must be approved by admin before going online.</p>}
-        {providerProfile?.isOnline && hasActiveJourney && <p className="w-full text-xs text-amber-700">Finish your active journey before switching Offline.</p>}
+        {availabilityBlockReason && <p className="w-full text-xs text-amber-700">{availabilityBlockReason}</p>}
         {!providerProfile?.isOnline && hasActiveJourney && <p className="w-full text-xs text-amber-700">Your active journey is in progress. Go Online to resume customer GPS tracking.</p>}
+        {providerProfile?.verificationStatus === 'verified' && providerProfile?.shopLocationVerificationStatus === 'verified' && providerProfile?.shopLocationVerifiedAt && !providerProfile?.isOnline && <p className="w-full text-xs text-slate-500">You are offline. Switch Online to appear in customer searches within your approved service radius.</p>}
       </Card>
 
       {/* Earnings + Upcoming Bookings */}
