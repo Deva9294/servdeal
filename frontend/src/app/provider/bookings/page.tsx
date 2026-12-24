@@ -42,7 +42,7 @@ export default function ProviderBookingsPage() {
   const { data: bookings, isLoading } = useQuery({
     queryKey: ['provider-bookings'],
     queryFn: async () => {
-      const res = await api.get('/bookings/provider');
+      const res = await api.get('/bookings/provider', { params: { _refresh: Date.now() }, headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' } });
       return res.data.data as Booking[];
     },
     refetchInterval: 5000,
