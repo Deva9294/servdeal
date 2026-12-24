@@ -35,3 +35,38 @@ test('refund collection breakdown never counts more than booking total', () => {
   });
   assert.deepEqual(result, { advancePaid: 299, finalPaid: 0, totalPaid: 299 });
 });
+
+
+import { getRefundedPaymentStageUpdates } from '../src/controllers/refundController.js';
+
+test('refund stage flags advance as refunded only after the full advance is returned', () => {
+  const booking = {
+    finalAmount: 299,
+    walletPaidAmount: 200,
+    onlinePaidAmount: 0,
+    finalPaymentStatus: 'paid',
+  };
+  assert.deepEqual(getRefundedPaymentStageUpdates(booking, 199), {});
+  assert.deepEqual(getRefundedPaymentStageUpdates(booking, 200), {
+    advancePaymentStatus: 'refunded',
+    paymentStatus: 'refunded',
+  });
+});
+
+test('refund stage flags mark final payment refunded only after all collected funds are returned', () => {
+  const booking = {
+    finalAmount: 299,
+    walletPaidAmount: 200,
+    onlinePaidAmount: 0,
+    finalPaymentStatus: 'paid',
+  };
+  assert.deepEqual(getRefundedPaymentStageUpdates(booking, 298), {
+    advancePaymentStatus: 'refunded',
+    paymentStatus: 'refunded',
+  });
+  assert.deepEqual(getRefundedPaymentStageUpdates(booking, 299), {
+    advancePaymentStatus: 'refunded',
+    paymentStatus: 'refunded',
+    finalPaymentStatus: 'refunded',
+  });
+});
