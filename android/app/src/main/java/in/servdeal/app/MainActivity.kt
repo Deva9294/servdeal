@@ -348,6 +348,8 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
     } }
     fun logout(){
         val currentToken = token
+        val appContext = getApplication<Application>()
+        appContext.stopService(Intent(appContext, ProviderLocationService::class.java))
         sessionStore.clear()
         token=null; userRole="customer"; userName="Guest"; bookings=emptyList(); providerBookings=emptyList()
         if (currentToken != null) viewModelScope.launch {
@@ -357,10 +359,6 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
 }
 
 @Composable fun ServDealApp(vm: ServViewModel = viewModel()) {
-    val appContext = LocalContext.current
-    LaunchedEffect(vm.token) {
-        if (vm.token == null) appContext.stopService(Intent(appContext, ProviderLocationService::class.java))
-    }
     var tab by remember { mutableStateOf(0) }
     var selected by remember { mutableStateOf<ServiceItem?>(null) }
     var showLogin by remember { mutableStateOf(false) }
