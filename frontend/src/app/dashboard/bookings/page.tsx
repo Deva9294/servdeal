@@ -13,12 +13,21 @@ import { SERVICES } from '@/data/services';
 import { formatCurrency } from '@/lib/utils';
 import api from '@/lib/api';
 import { ChevronRight } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 const tabs = ['all', 'upcoming', 'ongoing', 'completed', 'cancelled'] as const;
 
 export default function BookingsPage() {
   const [tab, setTab] = useState<string>('all');
   const queryClient = useQueryClient();
+  const sendStartOtp = useMutation({
+    mutationFn: async (bookingId: string) => api.post(`/bookings/${bookingId}/start-otp`),
+    onSuccess: () => toast.success('Service start OTP आपके registered mobile number पर भेज दिया गया है।'),
+    onError: (error: unknown) => {
+      const apiError = error as { response?: { data?: { message?: string } } };
+      toast.error(apiError.response?.data?.message || 'OTP भेजा नहीं जा सका। कृपया दोबारा कोशिश करें।');
+    },
+  });
   const deleteBooking = useMutation({
     mutationFn: async (bookingId: string) => api.delete(`/bookings/${bookingId}/my-history`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bookings'] }),
@@ -84,6 +93,16 @@ export default function BookingsPage() {
                 <div className="flex gap-2">
                   {['on_the_way', 'arrived', 'in_progress'].includes(b.status) && (
                     <Link href={`/dashboard/bookings/track?id=${b._id}`}><Button size="sm" variant="secondary">Track</Button></Link>
+                  )}
+                  {b.status === 'arrived' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={sendStartOtp.isPending}
+                      onClick={() => sendStartOtp.mutate(b._id)}
+                    >
+                      {sendStartOtp.isPending ? 'Sending OTP…' : 'Get Start OTP'}
+                    </Button>
                   )}
                   {b.status === 'completed' && <Link href={'/dashboard/bookings/' + b._id}><Button size="sm" variant="outline">Rate Service</Button></Link>}
                   {((b.status === 'pending' && ['pending', 'failed'].includes(b.paymentStatus || 'pending')) || (b.status === 'cancelled' && b.paymentStatus === 'failed')) && (
