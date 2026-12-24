@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { generatePayuCheckoutProHash, verifyPayuResponseHash } from '../src/services/paymentService.js';
+import { buildPayuCheckoutProStaticHashes, generatePayuCheckoutProHash, verifyPayuResponseHash } from '../src/services/paymentService.js';
 
 const previousKey = process.env.PAYU_MERCHANT_KEY;
 const previousSalt = process.env.PAYU_MERCHANT_SALT;
@@ -20,6 +20,24 @@ test('CheckoutPro payment hash is generated server-side and bound to stored orde
   const actual = generatePayuCheckoutProHash({ hashName: 'payment', hashString: input, payment, expectedEmail: 'customer@example.com' });
   const expected = crypto.createHash('sha512').update(input + 'merchant-test-salt').digest('hex');
   assert.equal(actual, expected);
+});
+
+
+test('CheckoutPro accepts the SDK payment hash when first name precedes email', () => {
+  const input = 'merchant-test-key|SDORDER123|299.00|ServDeal booking|Customer Name|customer@example.com|||||';
+  const actual = generatePayuCheckoutProHash({ hashName: 'payment', hashString: input, payment, expectedEmail: 'customer@example.com' });
+  const expected = crypto.createHash('sha512').update(input + 'merchant-test-salt').digest('hex');
+  assert.equal(actual, expected);
+});
+
+test('CheckoutPro static VAS and payment-detail hashes are generated on the server', () => {
+  const actual = buildPayuCheckoutProStaticHashes({ email: 'customer@example.com' });
+  const expectedVas = crypto.createHash('sha512')
+    .update('merchant-test-key|vas_for_mobile_sdk|default|merchant-test-salt').digest('hex');
+  const expectedDetails = crypto.createHash('sha512')
+    .update('merchant-test-key|payment_related_details_for_mobile_sdk|merchant-test-key:customer@example.com|merchant-test-salt').digest('hex');
+  assert.equal(actual.vasForMobileSdkHash, expectedVas);
+  assert.equal(actual.paymentRelatedDetailsHash, expectedDetails);
 });
 
 test('CheckoutPro payment hash rejects a different transaction ID', () => {
