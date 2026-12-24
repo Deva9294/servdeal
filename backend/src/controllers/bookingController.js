@@ -241,6 +241,10 @@ export const deleteMyFailedBooking = catchAsync(async (req, res) => {
 });
 
 export const getMyBookings = catchAsync(async (req, res) => {
+  // Booking history contains payment state and must never be served from a stale 304 cache.
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
   const filter = { customer: req.user._id, deletedAt: null };
   if (req.query.status && req.query.status !== 'all') {
     const statusGroups = { ongoing: ['on_the_way', 'arrived', 'in_progress'], completed: ['completed', 'paid'] };
@@ -318,16 +322,23 @@ export const getProviderBookings = catchAsync(async (req, res) => {
   // booking flags when the provider inbox is opened.
   const paidAdvancePayments = await Payment.find({
     status: 'paid',
-    'metadata.purpose': 'booking',
-    'metadata.bookingId': { $exists: true, $ne: '' },
+    // Older payment rows may have Payment.booking populated but no metadata.bookingId/purpose.
     $or: [
-      { 'metadata.paymentStage': 'advance' },
-      { 'metadata.paymentStage': { $exists: false } },
-      { 'metadata.paymentStage': null },
+      { 'metadata.purpose': 'booking', 'metadata.bookingId': { $exists: true, $ne: '' } },
+      { booking: { $exists: true, $ne: null } },
     ],
-  }).select('metadata.bookingId').lean();
+    $and: [{
+      $or: [
+        { 'metadata.paymentStage': 'advance' },
+        { 'metadata.paymentStage': { $exists: false } },
+        { 'metadata.paymentStage': null },
+      ],
+    }],
+  }).select('booking metadata.bookingId metadata.paymentStage metadata.purpose').lean();
   const paidBookingIds = [...new Set(paidAdvancePayments
-    .map((payment) => String(payment.metadata?.bookingId || ''))
+    .filter((payment) => payment.metadata?.paymentStage !== 'final'
+      && (payment.metadata?.purpose === 'booking' || payment.booking))
+    .map((payment) => String(payment.metadata?.bookingId || payment.booking || ''))
     .filter((id) => mongoose.Types.ObjectId.isValid(id)))];
 
   const filter = {
