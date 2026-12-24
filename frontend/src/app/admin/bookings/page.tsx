@@ -30,7 +30,7 @@ interface BookingResponse {
 }
 
 const PAGE_SIZE = 25;
-const statuses = ['pending', 'upcoming', 'on_the_way', 'arrived', 'in_progress', 'completed', 'paid', 'cancelled'];
+const statuses = ['pending', 'upcoming', 'on_the_way', 'arrived', 'in_progress', 'completed', 'cancelled'];
 
 export default function AdminBookingsPage() {
   const [search, setSearch] = useState('');
