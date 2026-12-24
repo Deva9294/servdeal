@@ -244,7 +244,11 @@ export const verifyPayuResponseHash = (data) => {
   ];
 
   const expected = crypto.createHash('sha512').update(values.join('|')).digest('hex');
-  return expected === String(hash);
+  const supplied = String(hash || '').toLowerCase();
+  if (!/^[a-f0-9]{128}$/.test(supplied)) return false;
+  const expectedBuffer = Buffer.from(expected, 'hex');
+  const suppliedBuffer = Buffer.from(supplied, 'hex');
+  return suppliedBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(expectedBuffer, suppliedBuffer);
 };
 
 export const createRazorpayOrder = async ({ amount, receipt }) => {
