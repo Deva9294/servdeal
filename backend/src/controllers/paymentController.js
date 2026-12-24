@@ -298,7 +298,7 @@ export const payuCallback = catchAsync(async (req, res) => {
     const existingBooking = await Booking.findById(payment.metadata?.bookingId);
     if (existingBooking) {
       await dispatchPaidBookingToProvider(existingBooking, req.app.get('io'));
-      return res.redirect(`${clientUrl}/dashboard/bookings/${existingBooking._id}?payment=success`);
+      return res.redirect(`${clientUrl}/dashboard/bookings/success/${existingBooking._id}`);
     }
     return res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
@@ -324,7 +324,7 @@ export const payuCallback = catchAsync(async (req, res) => {
         }
         const paidBooking = await Booking.findById(payment.metadata?.bookingId);
         return paidBooking
-          ? res.redirect(`${clientUrl}/dashboard/bookings/${paidBooking._id}?payment=success`)
+          ? res.redirect(`${clientUrl}/dashboard/bookings/success/${paidBooking._id}`)
           : res.redirect(`${clientUrl}/dashboard?payment=failed`);
       }
       return res.redirect(`${clientUrl}/dashboard?payment=failed`);
@@ -348,7 +348,7 @@ export const payuCallback = catchAsync(async (req, res) => {
     }
     const existingBooking = await Booking.findById(payment.metadata?.bookingId);
     return latestPayment?.status === 'paid' && existingBooking
-      ? res.redirect(`${clientUrl}/dashboard/bookings/${existingBooking._id}?payment=success`)
+      ? res.redirect(`${clientUrl}/dashboard/bookings/success/${existingBooking._id}`)
       : res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
 
@@ -393,7 +393,7 @@ export const payuCallback = catchAsync(async (req, res) => {
         title: 'Payment Successful',
         message: `Booking ${booking.bookingId} paid`,
       });
-      return res.redirect(`${clientUrl}/dashboard/bookings/${booking._id}?payment=success`);
+      return res.redirect(`${clientUrl}/dashboard/bookings/success/${booking._id}`);
     }
   }
 
