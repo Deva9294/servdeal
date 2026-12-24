@@ -88,7 +88,7 @@ export const getUsers = catchAsync(async (req, res) => {
       .skip((page - 1) * limit).limit(limit).lean(),
     User.countDocuments(filter),
   ]);
-  res.json({ success: true, data: { users, pagination: { page, limit, total, pages: Math.ceil(total / limit) } } });
+  res.json({ success: true, data: users, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
 });
 
 export const updateUser = catchAsync(async (req, res) => {
