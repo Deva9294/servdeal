@@ -1,6 +1,8 @@
 package com.servdeal.app
 
 import android.os.Bundle
+import android.app.Activity
+import android.webkit.WebView
 import android.net.Uri
 import android.Manifest
 import android.content.pm.PackageManager
@@ -35,6 +37,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import com.payu.base.models.PayUPaymentParams
+import com.payu.checkoutpro.PayUCheckoutPro
+import com.payu.checkoutpro.utils.PayUCheckoutProConstants
+import com.payu.ui.model.listeners.PayUCheckoutProListener
+import com.payu.ui.model.listeners.PayUHashGenerationListener
+import com.payu.base.models.ErrorResponse
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -66,6 +76,8 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
     var userName by mutableStateOf("Guest"); private set
     var loading by mutableStateOf(false); private set
     var message by mutableStateOf("")
+    var pendingPayuOrder by mutableStateOf<Map<String, Any>?>(null); private set
+    var pendingPayuPaymentId by mutableStateOf<String?>(null); private set
     init {
         restoreSession()
         loadServices()
@@ -122,7 +134,9 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                 "address" to mapOf("line1" to addressLine, "city" to city, "state" to "Madhya Pradesh", "pincode" to pincode, "lat" to latitude, "lng" to longitude)
             ))
             if (response.requiresPayment) {
-                message = "Booking draft created. Online balance ₹${response.onlinePaidAmount ?: 0.0} must be paid using PayU before provider confirmation. Native PayU handoff is not enabled yet."
+                pendingPayuOrder = response.payu
+                pendingPayuPaymentId = response.paymentId ?: response.payu?.get("udf3")?.toString()
+                message = "Booking draft created. Wallet ₹${response.walletPaidAmount ?: 0.0} • Online due ₹${response.onlinePaidAmount ?: 0.0}. Continue to secure PayU checkout."
                 loadBookings()
             } else {
                 message = "Booking ${response.data?.bookingId ?: ""} created successfully."
@@ -131,6 +145,151 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
         } catch(e:Exception) { message = e.message ?: "Booking could not be created." }
         finally { loading = false }
     } }
+    fun startPendingPayuCheckout(activity: Activity) {
+        val order = pendingPayuOrder ?: run { message = "No pending PayU order is available."; return }
+        val paymentId = pendingPayuPaymentId ?: run { message = "Payment reference is missing. Refresh the booking."; return }
+        val key = order["key"]?.toString().orEmpty()
+        val txnId = order["txnid"]?.toString().orEmpty()
+        val amount = order["amount"]?.toString().orEmpty()
+        val productInfo = order["productinfo"]?.toString().orEmpty()
+        val firstName = order["firstname"]?.toString().orEmpty().ifBlank { userName }
+        val email = order["email"]?.toString().orEmpty()
+        val phone = order["phone"]?.toString().orEmpty()
+        val surl = order["surl"]?.toString().orEmpty()
+        val furl = order["furl"]?.toString().orEmpty()
+        val action = order["action"]?.toString().orEmpty()
+        if (key.isBlank() || txnId.isBlank() || amount.isBlank() || productInfo.isBlank() || email.isBlank() || phone.isBlank() || surl.isBlank() || furl.isBlank()) {
+            message = "PayU order is incomplete. Check your account email and mobile number, then retry."
+            return
+        }
+        if (!txnId.matches(Regex("[A-Za-z0-9]{1,25}"))) {
+            message = "PayU transaction reference is invalid. Create a fresh booking payment."
+            return
+        }
+        val additionalParams = HashMap<String, Any?>()
+        additionalParams[PayUCheckoutProConstants.CP_UDF1] = order["udf1"]?.toString().orEmpty()
+        additionalParams[PayUCheckoutProConstants.CP_UDF2] = order["udf2"]?.toString().orEmpty()
+        additionalParams[PayUCheckoutProConstants.CP_UDF3] = order["udf3"]?.toString().orEmpty()
+        additionalParams[PayUCheckoutProConstants.CP_UDF4] = order["udf4"]?.toString().orEmpty()
+        additionalParams[PayUCheckoutProConstants.CP_UDF5] = order["udf5"]?.toString().orEmpty()
+        val params = PayUPaymentParams.Builder()
+            .setAmount(amount)
+            .setIsProduction(!action.contains("test.payu.in", ignoreCase = true))
+            .setKey(key)
+            .setProductInfo(productInfo)
+            .setPhone(phone)
+            .setTransactionId(txnId)
+            .setFirstName(firstName)
+            .setEmail(email)
+            .setSurl(surl)
+            .setFurl(furl)
+            .setUserCredential("$key:$email")
+            .setAdditionalParams(additionalParams)
+            .build()
+
+        message = "Opening secure PayU checkout…"
+        PayUCheckoutPro.open(activity, params, object : PayUCheckoutProListener {
+            override fun onPaymentSuccess(response: Any) {
+                verifyPayuSdkResponse(response, paymentId)
+            }
+
+            override fun onPaymentFailure(response: Any) {
+                verifyPayuSdkResponse(response, paymentId)
+            }
+
+            override fun onPaymentCancel(isTxnInitiated: Boolean) {
+                message = if (isTxnInitiated) {
+                    "Payment was interrupted after transaction initiation. Do not pay again yet; refresh bookings while the server confirms the gateway result."
+                } else {
+                    "Payment cancelled. Your booking payment remains pending; you can retry checkout."
+                }
+                loadBookings()
+            }
+
+            override fun onError(errorResponse: ErrorResponse) {
+                message = errorResponse.errorMessage?.takeIf { it.isNotBlank() } ?: "PayU checkout could not be opened."
+            }
+
+            override fun setWebViewProperties(webView: WebView?, bank: Any?) {
+                // Keep PayU's secure default WebView configuration.
+            }
+
+            override fun generateHash(valueMap: HashMap<String, String>, hashGenerationListener: PayUHashGenerationListener) {
+                val hashName = valueMap[PayUCheckoutProConstants.CP_HASH_NAME]
+                val hashString = valueMap[PayUCheckoutProConstants.CP_HASH_STRING]
+                val hashType = valueMap[PayUCheckoutProConstants.CP_HASH_TYPE] ?: "V1"
+                val postSalt = valueMap[PayUCheckoutProConstants.CP_POST_SALT] ?: ""
+                if (hashName.isNullOrBlank() || hashString.isNullOrBlank()) {
+                    message = "PayU requested an invalid security hash."
+                    hashGenerationListener.onHashGenerated(HashMap())
+                    return
+                }
+                viewModelScope.launch {
+                    try {
+                        val result = Api.client.generatePayuCheckoutProHash(
+                            "Bearer ${token ?: ""}",
+                            mapOf(
+                                "paymentId" to paymentId,
+                                "hashName" to hashName,
+                                "hashString" to hashString,
+                                "hashType" to hashType,
+                                "postSalt" to postSalt
+                            )
+                        )
+                        val generated = result.hash ?: throw IllegalStateException(result.message ?: "Server did not return the PayU hash.")
+                        val responseMap = HashMap<String, String?>()
+                        responseMap[hashName] = generated
+                        hashGenerationListener.onHashGenerated(responseMap)
+                    } catch (error: Exception) {
+                        message = error.message ?: "Unable to generate secure PayU hash."
+                        hashGenerationListener.onHashGenerated(HashMap())
+                    }
+                }
+            }
+        })
+    }
+
+    private fun verifyPayuSdkResponse(response: Any, paymentId: String) {
+        val responseMap = response as? Map<*, *>
+        val raw = responseMap?.get(PayUCheckoutProConstants.CP_PAYU_RESPONSE)
+        val payload: Map<String, Any> = try {
+            when (raw) {
+                is String -> {
+                    val type = object : TypeToken<Map<String, Any>>() {}.type
+                    val parsed: Map<String, Any> = Gson().fromJson(raw, type)
+                    val nested = parsed["result"] as? Map<*, *>
+                    if (nested != null) nested.entries.associate { it.key.toString() to (it.value ?: "") }
+                    else parsed
+                }
+                is Map<*, *> -> raw.entries.associate { it.key.toString() to (it.value ?: "") }
+                else -> emptyMap()
+            }
+        } catch (_: Exception) {
+            emptyMap()
+        }
+        if (payload.isEmpty()) {
+            message = "PayU did not return a signed payment response. Payment is not marked successful; refresh bookings before retrying."
+            loadBookings()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val verified = Api.client.verifyPayuPayment("Bearer ${token ?: ""}", payload)
+                if (verified.success) {
+                    message = "Payment response verified by ServDeal server."
+                    pendingPayuOrder = null
+                    pendingPayuPaymentId = null
+                } else {
+                    message = "PayU response was not confirmed as paid. Check booking and wallet status before retrying."
+                }
+                loadBookings()
+            } catch (error: Exception) {
+                message = error.message ?: "Server could not verify the PayU response. Payment remains unconfirmed."
+                loadBookings()
+            }
+        }
+    }
+
     fun selectProvider(id:String) { selectedProviderId = id }
     fun loadTracking(id:String) { viewModelScope.launch { if (id.isBlank()) return@launch; try { trackingDetails = Api.client.bookingTracking("Bearer ${token ?: ""}", id).data; trackingBookingId = id; message = "" } catch(e:Exception) { message = e.message ?: "Tracking is not available." } } }
     fun requestCustomerOtp(id:String, completion:Boolean) { viewModelScope.launch { try { val auth = "Bearer ${token ?: ""}"; val response = if (completion) Api.client.requestCompletionOtp(auth,id) else Api.client.requestStartOtp(auth,id); message = response.message ?: if (completion) "Completion OTP sent." else "Start OTP sent." } catch(e:Exception) { message = e.message ?: "Unable to send booking OTP." } } }
@@ -409,9 +568,17 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 Button(onClick={vm.createCustomerBooking(item,vm.selectedProviderId,address,city,pincode,latitude,longitude,scheduledAt,timeSlot,paymentMethod)},enabled=!vm.loading&&vm.selectedProviderId.isNotBlank()&&address.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Create booking")}
             }
+            if (vm.pendingPayuOrder != null && vm.pendingPayuPaymentId != null) {
+                Button(
+                    onClick = { (context as? Activity)?.let { vm.startPendingPayuCheckout(it) } ?: run { vm.message = "Unable to open the payment screen from this activity." } },
+                    enabled = !vm.loading,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Orange)
+                ) { Text("Proceed to secure PayU checkout") }
+            }
             if(vm.loading) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Orange)
             if(vm.message.isNotBlank()) Text(vm.message,color=Orange,fontSize=12.sp)
-            Text("Customer GPS is captured with permission. Native PayU handoff is still pending.",fontSize=11.sp,color=Color.Gray)
+            Text("Customer GPS is captured with permission. Payment is confirmed only after server-side signature verification.",fontSize=11.sp,color=Color.Gray)
         }
     }
 }
