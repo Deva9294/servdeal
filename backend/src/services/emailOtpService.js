@@ -21,25 +21,12 @@ const buildMessage = (otp, purpose) => {
   };
 };
 
-async function sendWithResend({ recipient, from, apiKey, message }) {
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ from, to: [recipient], ...message }),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.message || data.name || `Resend request failed with status ${response.status}`);
-  return { success: true, provider: 'resend', id: data.id };
-}
-
 async function sendWithSmtp({ recipient, message }) {
   const host = process.env.SMTP_HOST || 'smtp.gmail.com';
   const port = Number(process.env.SMTP_PORT || 465);
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
+  const user = String(process.env.SMTP_USER || '').trim();
+  // Google displays App Passwords in groups; SMTP expects the same 16 characters without spaces.
+  const pass = String(process.env.SMTP_PASS || '').replace(/\s+/g, '');
   const from = process.env.SMTP_FROM || user;
   if (!user || !pass) throw new Error('Gmail SMTP is not configured. Set SMTP_USER and SMTP_PASS.');
   const transporter = nodemailer.createTransport({
@@ -64,27 +51,8 @@ export async function sendOtpEmail(email, otp, purpose = 'verification') {
   const code = String(otp || '');
   if (!/^\d{6}$/.test(code)) throw new Error('Invalid OTP payload.');
   const message = buildMessage(code, purpose);
-  const failures = [];
 
-  const apiKey = process.env.RESEND_API_KEY;
-  const resendFrom = process.env.OTP_EMAIL_FROM || process.env.RESEND_FROM_EMAIL;
-  if (apiKey && resendFrom) {
-    try {
-      return await sendWithResend({ recipient, from: resendFrom, apiKey, message });
-    } catch (error) {
-      failures.push(`Resend: ${error?.message || 'delivery failed'}`);
-    }
-  }
-
-  if (process.env.SMTP_USER && process.env.SMTP_PASS) {
-    try {
-      return await sendWithSmtp({ recipient, message });
-    } catch (error) {
-      failures.push(`SMTP: ${error?.message || 'delivery failed'}`);
-    }
-  }
-
-  if (!apiKey || !resendFrom) failures.push('Resend is not configured');
-  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) failures.push('Gmail SMTP is not configured');
-  throw new Error(`Email OTP delivery failed. ${failures.join('; ')}`);
+  // Booking OTPs are deliberately sent through the configured Gmail SMTP account only.
+  // Do not accept Resend's test-sender 2xx response as proof of customer delivery.
+  return sendWithSmtp({ recipient, message });
 }
