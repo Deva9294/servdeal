@@ -176,6 +176,15 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
         } catch(e:Exception) { message = e.message ?: "Job completion failed. Check photo and customer OTP." }
         finally { loading = false }
     } }
+    fun submitBookingReview(id:String, rating:Int, comment:String) { viewModelScope.launch {
+        loading = true
+        try {
+            Api.client.createReview("Bearer ${token ?: ""}", mapOf("booking" to id, "rating" to rating, "comment" to comment.trim()))
+            message = "Thank you. Your verified booking review was submitted."
+            loadBookings()
+        } catch(e:Exception) { message = e.message ?: "Review could not be submitted." }
+        finally { loading = false }
+    } }
     fun logout(){
         val currentToken = token
         sessionStore.clear()
@@ -408,11 +417,16 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
 }
 
 @Composable private fun BookingContent(vm:ServViewModel,onLogin:()->Unit) {
+    var ratingByBooking by remember { mutableStateOf<Map<String,Int>>(emptyMap()) }
+    var reviewByBooking by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     LaunchedEffect(vm.trackingBookingId) {
-        while (vm.trackingBookingId.isNotBlank()) {
+        val id = vm.trackingBookingId
+        var firstFetch = true
+        while (id.isNotBlank()) {
             val currentStatus = vm.trackingDetails?.get("status")?.toString().orEmpty()
-            if (currentStatus !in listOf("upcoming", "on_the_way", "arrived", "in_progress")) break
-            vm.loadTracking(vm.trackingBookingId)
+            if (!firstFetch && currentStatus !in listOf("upcoming", "on_the_way", "arrived", "in_progress")) break
+            vm.loadTracking(id)
+            firstFetch = false
             delay(15_000)
         }
     }
@@ -422,8 +436,28 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
         if(vm.bookings.isEmpty()) EmptyState("No bookings found in your account.",onRetry={vm.loadBookings()})
         else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){
             items(vm.bookings){b->
-                Card(Modifier.fillMaxWidth().clickable{vm.loadTracking(b._id.orEmpty())},colors=CardDefaults.cardColors(containerColor=Color.White)){
-                    Column(Modifier.padding(16.dp)){Text(b.bookingId ?: "ServDeal booking",fontWeight=FontWeight.Bold,color=Navy);Text(b.status ?: "pending",color=Orange);Text(b.category ?: b.service?.name ?: "Home service",color=Color.Gray);Text("Tap to view booking tracking",fontSize=11.sp,color=Color.Gray)}
+                Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color.White)){
+                    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                        Text(b.bookingId ?: "ServDeal booking",fontWeight=FontWeight.Bold,color=Navy)
+                        Text(b.status ?: "pending",color=Orange)
+                        Text(b.category ?: b.service?.name ?: "Home service",color=Color.Gray)
+                        Text("Tap to view booking tracking",Modifier.clickable{vm.loadTracking(b._id.orEmpty())},fontSize=11.sp,color=Color.Gray)
+                        if (b.status=="completed" && b.customerRating==null && !b._id.isNullOrBlank()) {
+                            Divider()
+                            Text("Rate your service",fontWeight=FontWeight.Bold,color=Navy)
+                            Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                                (1..5).forEach { score ->
+                                    Text(if(score <= (ratingByBooking[b._id] ?: 5)) "★" else "☆",
+                                        Modifier.clickable{ratingByBooking=ratingByBooking+(b._id!! to score)},
+                                        color=Orange,fontSize=24.sp)
+                                }
+                            }
+                            OutlinedTextField(value=reviewByBooking[b._id] ?: "",onValueChange={reviewByBooking=reviewByBooking+(b._id!! to it.take(500))},label={Text("Share your experience (optional)")},modifier=Modifier.fillMaxWidth(),maxLines=3)
+                            Button(onClick={vm.submitBookingReview(b._id!!,ratingByBooking[b._id] ?: 5,reviewByBooking[b._id] ?: "")},enabled=!vm.loading,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Submit review")}
+                        } else if (b.customerRating!=null) {
+                            Text("Your rating: ${b.customerRating} ★",color=Orange,fontWeight=FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }
