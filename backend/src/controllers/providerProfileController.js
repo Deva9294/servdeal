@@ -101,6 +101,23 @@ export const upsertProfile = catchAsync(async (req, res) => {
     && coordinates[0] >= -180 && coordinates[0] <= 180
     && coordinates[1] >= -90 && coordinates[1] <= 90;
 
+  const kycDocuments = [];
+  const documentFields = [
+    ['aadhaar', profile.aadhaarDoc],
+    ['pan', profile.panDoc],
+    ['driving_license', profile.drivingLicenseDoc],
+    ['udyam', profile.udyamDoc],
+    ['shop_license', profile.shopLicenseDoc],
+  ];
+  for (const [type, document] of documentFields) {
+    if (document?.url) kycDocuments.push({ type, url: document.url, status: document.verified ? 'approved' : 'pending', uploadedAt: document.uploadedAt || new Date() });
+  }
+  for (const skill of profile.skills || []) {
+    for (const certificate of skill.certificates || []) {
+      if (certificate?.url) kycDocuments.push({ type: 'skill_certificate', url: certificate.url, status: certificate.verified ? 'approved' : 'pending', uploadedAt: certificate.uploadedAt || new Date() });
+    }
+  }
+
   const providerData = {
     user: userId,
     businessName: profile.shopName || profile.bio?.slice(0, 50) || user.name,
@@ -111,6 +128,7 @@ export const upsertProfile = catchAsync(async (req, res) => {
     experienceYears: (profile.skills || []).reduce((sum, s) => sum + (s.experienceYears || 0), 0) / (profile.skills?.length || 1),
     services: serviceIds,
     categories: serviceDocs.map((service) => service.slug),
+    kycDocuments,
     skills: (profile.skills || []).map((s) => s.name),
     city: profile.address?.city || profile.primaryServiceArea || '',
     serviceRadiusKm: Math.min(20, Math.max(1, Number(profile.maxTravelDistanceKm) || 20)),
