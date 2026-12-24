@@ -17,7 +17,7 @@ const payment = {
 
 test('CheckoutPro payment hash is generated server-side and bound to stored order and amount', () => {
   const input = 'merchant-test-key|SD-ORDER-123|299.00|ServDeal booking|customer@example.com|||||';
-  const actual = generatePayuCheckoutProHash({ hashName: 'payment', hashString: input, payment });
+  const actual = generatePayuCheckoutProHash({ hashName: 'payment', hashString: input, payment, expectedEmail: 'customer@example.com' });
   const expected = crypto.createHash('sha512').update(input + 'merchant-test-salt').digest('hex');
   assert.equal(actual, expected);
 });
@@ -35,6 +35,21 @@ test('CheckoutPro payment hash rejects a different amount', () => {
 test('CheckoutPro rejects unknown hash names and mismatched merchant key', () => {
   assert.throws(() => generatePayuCheckoutProHash({ hashName: 'arbitraryHash', hashString: 'merchant-test-key|x', payment }), /Unsupported/);
   assert.throws(() => generatePayuCheckoutProHash({ hashName: 'getBinInfo', hashString: 'wrong-key|command|value', payment }), /merchant key/);
+});
+
+
+test('CheckoutPro payment hash rejects a different customer email', () => {
+  const input = 'merchant-test-key|SD-ORDER-123|299.00|ServDeal booking|attacker@example.com|||||';
+  assert.throws(() => generatePayuCheckoutProHash({ hashName: 'payment', hashString: input, payment, expectedEmail: 'customer@example.com' }), /does not match/);
+});
+
+test('CheckoutPro does not accept client-selected postSalt for disabled split settlements', () => {
+  assert.throws(() => generatePayuCheckoutProHash({
+    hashName: 'getBinInfo',
+    hashString: 'merchant-test-key|command|value',
+    payment,
+    postSalt: 'attacker-controlled',
+  }), /postSalt is not enabled/);
 });
 
 test('CheckoutPro rejects paid payments and unsupported hash versions', () => {
