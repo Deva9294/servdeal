@@ -17,6 +17,7 @@ import { calculateWalletPaymentSplit } from '../services/walletPaymentService.js
 import { generateBookingStartOTP, verifyBookingStartOTP, generateBookingCompleteOTP, verifyBookingCompleteOTP } from '../services/otpService.js';
 import { sendSmsOtp } from '../services/smsService.js';
 import BookingOTP from '../models/BookingOTP.js';
+import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
 
 const distanceKm = (a, b) => {
   const toRad = (v) => (v * Math.PI) / 180;
@@ -607,6 +608,8 @@ export const completeJob = catchAsync(async (req, res) => {
   booking.finalAmount = booking.estimatedAmount;
   pushTimeline(booking, 'completed', 'Service completed successfully');
   await booking.save();
+  // Credits only if the full customer amount has actually been collected.
+  await creditProviderEarningForBooking(booking._id);
 
   provider.completedJobs += 1;
   await provider.save();
@@ -643,6 +646,7 @@ export const confirmCashPayment = catchAsync(async (req, res) => {
   booking.finalPaymentStatus = 'paid';
   pushTimeline(booking, 'paid', `Cash balance of ₹${balance.toFixed(2)} received by provider`);
   await booking.save();
+  await creditProviderEarningForBooking(booking._id);
 
   const io = req.app.get('io');
   const payload = { bookingId: booking._id, finalPaymentStatus: 'paid', amount: balance };
