@@ -123,6 +123,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
             ))
             if (response.requiresPayment) {
                 message = "Booking draft created. Online balance ₹${response.onlinePaidAmount ?: 0.0} must be paid using PayU before provider confirmation. Native PayU handoff is not enabled yet."
+                loadBookings()
             } else {
                 message = "Booking ${response.data?.bookingId ?: ""} created successfully."
                 loadBookings()
