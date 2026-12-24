@@ -16,7 +16,7 @@ type CityAnalytics = {
 };
 
 const today = new Date();
-const isoDate = (date: Date) => date.toISOString().slice(0, 10);
+const isoDate = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 const start = new Date(today);
 start.setDate(start.getDate() - 29);
 
