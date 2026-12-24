@@ -5,6 +5,8 @@
  * This calculates ledger amounts only; it does not transfer funds or determine
  * whether ServDeal is registered/liable to collect GST for a particular supply.
  */
+import { getActualBookingAdvanceCollected } from './walletPaymentService.js';
+
 export const SETTLEMENT_POLICY = Object.freeze({
   commissionRate: 0.02,
   gstRateOnCommission: 0.18,
@@ -30,11 +32,7 @@ export const calculateProviderSettlement = (booking, policy = SETTLEMENT_POLICY)
 
   const total = money(booking.finalAmount ?? booking.estimatedAmount ?? 0);
   const advance = money(booking.advanceAmount || 0);
-  const recordedAdvance = money(Number(booking.walletPaidAmount || 0) + Number(booking.onlinePaidAmount || 0));
-  // Legacy bookings may have a paid advance flag without split wallet/gateway amounts.
-  const advanceCollected = money(Math.min(total, recordedAdvance > 0
-    ? recordedAdvance
-    : (booking.advancePaymentStatus === 'paid' || booking.paymentStatus === 'paid' ? advance : 0)));
+  const advanceCollected = money(getActualBookingAdvanceCollected(booking));
   // Calculate the remaining balance from actual advance collection, not the
   // originally requested advance, to avoid counting the same rupees twice.
   const finalCollected = booking.finalPaymentStatus === 'paid' ? money(Math.max(0, total - advanceCollected)) : 0;
