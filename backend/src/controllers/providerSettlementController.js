@@ -63,6 +63,19 @@ export const approveSettlement = catchAsync(async (req, res) => {
   res.json({ success: true, data: settlement });
 });
 
+export const rejectSettlement = catchAsync(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid settlement ID.', 400);
+  const notes = String(req.body?.notes || 'Settlement rejected').trim();
+  if (!notes || notes.length > 1000) throw new AppError('Rejection notes must be 1–1000 characters.', 400);
+  const settlement = await ProviderSettlement.findOneAndUpdate(
+    { _id: req.params.id, status: 'pending_approval' },
+    { $set: { status: 'rejected', approvedBy: req.user._id, approvedAt: new Date(), notes } },
+    { returnDocument: 'after', runValidators: true }
+  );
+  if (!settlement) throw new AppError('Pending settlement not found or already reviewed.', 409);
+  res.json({ success: true, data: settlement });
+});
+
 export const markSettlementPaid = catchAsync(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid settlement ID.', 400);
   const payoutReference = String(req.body?.payoutReference || '').trim();
