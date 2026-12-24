@@ -1,6 +1,6 @@
 'use client';
 
-import { LayoutDashboard, User, Calendar, Wallet, Settings, LogOut } from 'lucide-react';
+import { LayoutDashboard, User, Calendar, Wallet, Settings, LogOut, Wrench, Clock, Bell, Receipt } from 'lucide-react';
 import { DashboardSidebar } from '@/components/layout/DashboardSidebar';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -12,8 +12,12 @@ import api from '@/lib/api';
 const navItems = [
   { href: '/provider', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/provider/bookings', label: 'Bookings', icon: Calendar },
+  { href: '/provider/services', label: 'Services & Pricing', icon: Wrench },
+  { href: '/provider/availability', label: 'Availability', icon: Clock },
   { href: '/provider/profile', label: 'Profile & KYC', icon: User },
   { href: '/provider/earnings', label: 'Earnings', icon: Wallet },
+  { href: '/provider/settlements', label: 'Settlements', icon: Receipt },
+  { href: '/provider/notifications', label: 'Notifications', icon: Bell },
   { href: '/provider/settings', label: 'Settings', icon: Settings },
 ];
 
