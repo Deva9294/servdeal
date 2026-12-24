@@ -77,6 +77,9 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-6">
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0b1f4d] via-[#102b60] to-[#1b427d] p-6 text-white shadow-xl shadow-blue-950/10 sm:p-8">
+        <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-orange-200">ServDeal operations</p><h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">Business overview</h2><p className="mt-2 text-sm text-white/65">Monitor customers, professionals, bookings and platform activity.</p></div><Link href="/admin/providers" className="inline-flex w-fit items-center rounded-full bg-brand-orange px-4 py-2.5 text-xs font-bold text-white hover:bg-orange-600">Review providers →</Link></div>
+      </section>
       {/* Main Stats */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {statCards.map((s) => (
