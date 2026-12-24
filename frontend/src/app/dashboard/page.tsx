@@ -139,6 +139,7 @@ export default function CustomerDashboard() {
   });
 
   const lastCompleted = (bookings || []).find((b: { status: string }) => b.status === 'completed');
+  const activeBooking = (bookings || []).find((b: { status: string }) => ['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(b.status));
   const matchingServices = serviceSearch.trim().length >= 2
     ? activeServices.filter((service: { name: string; slug: string; description?: string; shortDescription?: string }) =>
         service.name.toLowerCase().includes(serviceSearch.trim().toLowerCase())
@@ -210,12 +211,12 @@ export default function CustomerDashboard() {
         {/* Quick Actions */}
         <div className="grid gap-3 sm:grid-cols-2">
           {quickActions.map((a) => (
-            <Link key={a.label} href={a.href}>
+            <Link key={a.label} href={a.label === 'Track Booking' && activeBooking?._id ? `/dashboard/bookings/track?id=${activeBooking._id}` : a.href}>
               <Card className="flex items-center gap-4 p-4 transition hover:shadow-lg">
                 <a.icon className="h-8 w-8 text-brand-orange" />
                 <div>
                   <p className="font-semibold">{a.label}</p>
-                  <p className="text-xs text-slate-500">{a.desc}</p>
+                  <p className="text-xs text-slate-500">{a.label === 'Track Booking' && !activeBooking ? 'No active booking to track' : a.desc}</p>
                 </div>
               </Card>
             </Link>
