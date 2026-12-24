@@ -7,7 +7,7 @@ import { ServiceIcon } from '@/components/services/ServiceIcon';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import { HelpCircle } from 'lucide-react';
+import { HelpCircle, Star } from 'lucide-react';
 
 type Props = { params: Promise<{ slug: string }> };
 
