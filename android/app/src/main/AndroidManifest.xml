@@ -8,7 +8,7 @@
         android:label="ServDeal"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false"
-        tools:replace="android:theme,android:allowBackup">
+        tools:replace="android:theme,android:allowBackup,android:label">
         <activity android:name="com.servdeal.app.MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
