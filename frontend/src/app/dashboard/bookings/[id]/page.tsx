@@ -34,6 +34,7 @@ export default function BookingDetailPage() {
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
   const [otpRequesting, setOtpRequesting] = useState<'start' | 'completion' | null>(null);
   const [otpNotice, setOtpNotice] = useState('');
+  const [cancelling, setCancelling] = useState(false);
 
   const { data: booking, isLoading } = useQuery({
     queryKey: ['booking', id],
@@ -132,6 +133,27 @@ export default function BookingDetailPage() {
           </Button>
           {otpNotice && <p role="status" className="text-sm text-slate-700">{otpNotice}</p>}
           <p className="text-xs text-slate-500">The code is sent to your registered phone. Never share it before you approve the corresponding action.</p>
+        </Card>
+      )}
+
+      {['pending', 'upcoming'].includes(booking.status) && (
+        <Card className="space-y-3 p-5">
+          <h3 className="font-semibold">Cancel this booking</h3>
+          <p className="text-sm text-slate-600">You can cancel before the provider starts travelling. Any confirmed collected amount will be sent to the admin refund queue for review and wallet refund.</p>
+          <Button variant="outline" disabled={cancelling} onClick={async () => {
+            if (!window.confirm('Cancel this booking? Any eligible collected amount will enter the refund review process.')) return;
+            setCancelling(true);
+            try {
+              await api.post(`/bookings/${id}/cancel`, { reason: 'Customer cancellation before service started' });
+              await queryClient.invalidateQueries({ queryKey: ['booking', id] });
+              await queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
+            } catch (error: unknown) {
+              const e = error as { response?: { data?: { message?: string } }; message?: string };
+              alert(e.response?.data?.message || e.message || 'Booking could not be cancelled.');
+            } finally {
+              setCancelling(false);
+            }
+          }}>{cancelling ? 'Cancelling…' : 'Cancel Booking'}</Button>
         </Card>
       )}
 
