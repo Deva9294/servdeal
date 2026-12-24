@@ -676,9 +676,5 @@ export const getAllBookings = catchAsync(async (req, res) => {
       .limit(limit),
     Booking.countDocuments(filter),
   ]);
-  res.json({
-    success: true,
-    data: bookings,
-    pagination: { page, limit, total, pages: Math.ceil(total / limit) },
-  });
+  res.json({ success: true, data: bookings, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
 });
