@@ -32,6 +32,7 @@ router.patch('/settlements/:id/approve', settlement.approveSettlement);
 router.patch('/settlements/:id/reject', settlement.rejectSettlement);
 router.patch('/settlements/:id/mark-paid', settlement.markSettlementPaid);
 router.get('/analytics/retention', ctrl.getCustomerRetentionAnalytics);
+router.get('/analytics/cities', ctrl.getCityAnalytics);
 router.get('/wallet/stats', wallet.getWalletStats);
 router.get('/wallet/transactions', wallet.getAllWalletTransactions);
 router.get('/wallet/payment-logs', wallet.getPaymentLogs);
