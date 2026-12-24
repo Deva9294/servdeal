@@ -125,15 +125,24 @@ export const upsertProfile = catchAsync(async (req, res) => {
           upiId: profile.bankDetails.upiId,
         }
       : undefined,
-    verificationStatus: profile.overallStatus === 'approved'
-      ? 'verified'
-      : profile.overallStatus === 'rejected'
-        ? 'rejected'
-        : 'pending_verification',
-    // Keep discoverability and provider availability governed by the same approved profile.
-    // Availability is controlled by the provider's explicit online toggle.
-    // Saving profile details must never silently put a provider online.
-    isOnline: profile.overallStatus === 'approved' && Boolean(providerDoc?.isOnline),
+    // Provider KYC is approved on the canonical Provider record by Admin.
+    // A routine ProviderProfile edit must not downgrade that independent approval.
+    verificationStatus: requestVerification
+      ? 'pending_verification'
+      : profile.overallStatus === 'approved'
+        ? 'verified'
+        : profile.overallStatus === 'rejected'
+          ? 'rejected'
+          : profile.overallStatus === 'suspended'
+            ? 'suspended'
+            : (providerDoc?.verificationStatus || 'pending_verification'),
+    // Preserve the explicit Online/Offline choice on ordinary profile edits.
+    // A provider is kept online only while canonical KYC and shop GPS remain approved.
+    isOnline: (requestVerification ? false : Boolean(providerDoc?.isOnline))
+      && (profile.overallStatus !== 'rejected' && profile.overallStatus !== 'suspended')
+      && (requestVerification ? false : (providerDoc?.verificationStatus === 'verified' || profile.overallStatus === 'approved'))
+      && providerDoc?.shopLocationVerificationStatus === 'verified'
+      && Boolean(providerDoc?.shopLocationVerifiedAt),
   };
 
   // Editing documents or a bio must not make an old GPS fix appear fresh.
