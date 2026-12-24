@@ -32,7 +32,7 @@ export const generateCheckoutProHash = catchAsync(async (req, res) => {
 
   let hash;
   try {
-    hash = generatePayuCheckoutProHash({ hashName, hashString, payment, postSalt, hashType });
+    hash = generatePayuCheckoutProHash({ hashName, hashString, payment, expectedEmail: req.user.email, postSalt, hashType });
   } catch (error) {
     throw new AppError(error.message || 'Unable to generate PayU CheckoutPro hash.', 400);
   }
