@@ -46,6 +46,19 @@ export default function ProviderEarningsPage() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    api.get('/providers/me/payouts')
+      .then(({ data }) => {
+        if (active) setPayouts(data.data?.payouts || []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setPayoutLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     api.get('/providers/me').then(({ data }) => {
       const bank = data.data?.bankDetails || {};
       setBankForm({ accountName: bank.accountName || '', accountNumber: '', ifsc: bank.ifsc || '', upiId: bank.upiId || '' });
