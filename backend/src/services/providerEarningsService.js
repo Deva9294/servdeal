@@ -47,6 +47,21 @@ export const getBookingCollectedAmount = (booking) => {
  */
 export const creditProviderEarningForBooking = async (bookingId) => {
   if (!mongoose.isValidObjectId(bookingId)) return { credited: false, reason: 'invalid_booking' };
+
+  // PayU calls this helper immediately after an advance is confirmed too. Most
+  // bookings are still pending at that point, so do not open a Mongo transaction
+  // until the booking is actually eligible for provider earnings. This also
+  // keeps successful customer payment verification independent of replica-set
+  // transaction support for bookings that cannot earn yet.
+  const eligibility = await Booking.findById(bookingId)
+    .select('_id provider status otpVerifiedComplete')
+    .lean();
+  if (!eligibility || !eligibility.provider
+    || !['completed', 'paid'].includes(eligibility.status)
+    || eligibility.otpVerifiedComplete !== true) {
+    return { credited: false, reason: 'not_eligible' };
+  }
+
   const session = await mongoose.startSession();
   let outcome = { credited: false, reason: 'not_eligible' };
   try {
