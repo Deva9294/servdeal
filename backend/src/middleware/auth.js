@@ -21,7 +21,7 @@ export const protect = catchAsync(async (req, res, next) => {
   }
   
   const user = await User.findById(decoded.id);
-  if (!user) return next(new AppError('User no longer exists', 401));
+  if (!user || user.deletedAt) return next(new AppError('User no longer exists', 401));
   if (user.isBlocked) return next(new AppError('Account blocked', 403));
 
   req.user = user;
@@ -54,7 +54,7 @@ export const optionalAuth = async (req, res, next) => {
   try {
     const decoded = verifyToken(token);
     const user = await User.findById(decoded.id);
-    if (user && !user.isBlocked) req.user = user;
+    if (user && !user.isBlocked && !user.deletedAt) req.user = user;
   } catch {
     // Public route remains accessible when an optional token is missing or expired.
   }
