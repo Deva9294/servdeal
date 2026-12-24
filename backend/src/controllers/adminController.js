@@ -458,36 +458,25 @@ export const createAdminCity = catchAsync(async (req, res) => {
 });
 
 export const updateAdminCity = catchAsync(async (req, res) => {
-  const update = {};
-  if (req.body?.name !== undefined) {
-    const name = String(req.body.name).trim().slice(0, 100);
-    if (!name) throw new AppError('City name cannot be empty.', 400);
-    update.name = name;
-    const nextState = String(req.body?.state ?? '').trim();
-    if (nextState) update.slug = `${name}-${nextState}`.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  }
-  if (req.body?.state !== undefined) {
-    const state = String(req.body.state).trim().slice(0, 100);
-    if (!state) throw new AppError('State cannot be empty.', 400);
-    update.state = state;
-  }
-  if (req.body?.isActive !== undefined) {
-    if (typeof req.body.isActive !== 'boolean') throw new AppError('isActive must be true or false.', 400);
-    update.isActive = req.body.isActive;
-  }
-  if (req.body?.state !== undefined && req.body?.name === undefined) {
-    const existing = await City.findById(req.params.id).select('name');
-    if (!existing) throw new AppError('City not found.', 404);
-    update.slug = `${existing.name}-${update.state}`.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  }
-  if (!Object.keys(update).length) throw new AppError('No valid city fields supplied.', 400);
   if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid city ID.', 400);
+  const existing = await City.findById(req.params.id);
+  if (!existing) throw new AppError('City not found.', 404);
+  const name = req.body?.name === undefined ? existing.name : String(req.body.name).trim().slice(0, 100);
+  const state = req.body?.state === undefined ? existing.state : String(req.body.state).trim().slice(0, 100);
+  if (!name || !state) throw new AppError('City name and state cannot be empty.', 400);
+  if (req.body?.isActive !== undefined && typeof req.body.isActive !== 'boolean') {
+    throw new AppError('isActive must be true or false.', 400);
+  }
+  const slug = `${name}-${state}`.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   try {
-    const city = await City.findByIdAndUpdate(req.params.id, { $set: update }, { new: true, runValidators: true });
-    if (!city) throw new AppError('City not found.', 404);
-    res.json({ success: true, data: city });
+    existing.name = name;
+    existing.state = state;
+    existing.slug = slug;
+    if (req.body?.isActive !== undefined) existing.isActive = req.body.isActive;
+    await existing.save();
+    res.json({ success: true, data: existing });
   } catch (error) {
-    if (error?.code === 11000) throw new AppError('A city with this name already exists.', 409);
+    if (error?.code === 11000) throw new AppError('A city with this name and state already exists.', 409);
     throw error;
   }
 });
