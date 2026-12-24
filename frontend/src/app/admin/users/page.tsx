@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -16,6 +16,7 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('all');
   const [page, setPage] = useState(1);
+  useEffect(() => { const query = new URLSearchParams(window.location.search).get('search'); if (query) setSearch(query); }, []);
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ['admin-users', search, role, page],
