@@ -97,7 +97,7 @@ export default function BookingDetailPage() {
       <div className="flex flex-wrap items-center gap-4">
         <Badge status={booking.status}>{booking.status}</Badge>
         <span className="text-xl font-bold">{formatCurrency(booking.finalAmount ?? booking.estimatedAmount ?? 0)}</span>
-        {['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && hasCustomerLocation && (
+        {booking.status === 'on_the_way' && hasCustomerLocation && (
           <Link href={`/dashboard/bookings/track?id=${booking._id}`}>
             <Button size="sm">Live Track</Button>
           </Link>
@@ -160,7 +160,7 @@ export default function BookingDetailPage() {
         <p className="font-medium">{booking.address?.line1}, {booking.address?.city}</p>
       </Card>
 
-      {['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && booking.address?.lat != null && booking.address?.lng != null && (
+      {booking.status === 'on_the_way' && booking.address?.lat != null && booking.address?.lng != null && (
         <Card className="space-y-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">Provider live tracking</h3>
@@ -171,6 +171,9 @@ export default function BookingDetailPage() {
           <TrackingMap center={customerCenter} providerPosition={tracking?.locationFresh ? providerPos : undefined} etaMinutes={tracking?.locationFresh ? tracking?.etaMinutes : undefined} status={booking.status} height="450px" />
           {!tracking?.locationFresh && <p className="text-xs text-slate-500">Provider GPS is not updating right now. The map will refresh when the provider&apos;s phone shares a new location. ETA is hidden until a fresh GPS update arrives.</p>}
         </Card>
+      )}
+      {['arrived', 'in_progress'].includes(booking.status) && (
+        <Card className="p-4"><p className="text-sm font-medium text-green-700">Provider has arrived. Live GPS sharing is paused for privacy while the service is underway; booking status updates continue.</p></Card>
       )}
       {booking.status === 'completed' && finalBalanceDue > 0 && booking.finalPaymentStatus !== 'paid' && (
         <Card className="space-y-3 p-5">
