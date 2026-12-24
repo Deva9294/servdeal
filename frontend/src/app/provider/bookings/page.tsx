@@ -21,6 +21,7 @@ interface Booking {
   scheduledAt: string;
   estimatedAmount: number;
   paymentStatus?: string;
+  advancePaymentStatus?: string;
   paymentMethod?: string;
   finalPaymentStatus?: string;
   advanceAmount?: number;
@@ -186,9 +187,29 @@ export default function ProviderBookingsPage() {
     },
   });
 
+  const bookingList = bookings || [];
+  const paidBookings = bookingList.filter((b) => b.paymentStatus === 'paid' || b.advancePaymentStatus === 'paid').length;
+  const newRequests = bookingList.filter((b) => b.status === 'pending').length;
+  const activeJobs = bookingList.filter((b) => ['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(b.status)).length;
+
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-brand-navy">Bookings</h1>
+      <div className="overflow-hidden rounded-2xl bg-gradient-to-r from-[#0b1f4d] to-[#173b78] p-5 text-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-orange-300">ServDeal Partner</p>
+            <h1 className="mt-1 text-2xl font-bold">Booking Command Center</h1>
+            <p className="mt-1 text-sm text-blue-100">New requests, paid advances and active jobs — updated automatically.</p>
+          </div>
+          <span className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold">Auto refresh · 5 sec</span>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="rounded-xl border border-orange-100 bg-orange-50 p-4"><p className="text-xs font-medium text-orange-700">New requests</p><p className="mt-1 text-2xl font-bold text-brand-navy">{newRequests}</p></div>
+        <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4"><p className="text-xs font-medium text-emerald-700">Paid bookings</p><p className="mt-1 text-2xl font-bold text-brand-navy">{paidBookings}</p></div>
+        <div className="rounded-xl border border-blue-100 bg-blue-50 p-4"><p className="text-xs font-medium text-blue-700">Active jobs</p><p className="mt-1 text-2xl font-bold text-brand-navy">{activeJobs}</p></div>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="text-xs font-medium text-slate-600">All bookings</p><p className="mt-1 text-2xl font-bold text-brand-navy">{bookingList.length}</p></div>
+      </div>
       {isLoading && <p className="text-sm text-slate-500">Loading...</p>}
       {!isLoading && !bookings?.length && <p className="text-sm text-slate-500">No bookings yet.</p>}
       <div className="space-y-3">
@@ -202,7 +223,14 @@ export default function ProviderBookingsPage() {
               <p className="text-xs text-slate-400">{new Date(b.scheduledAt).toLocaleString('en-IN')}</p>
               <p className="text-xs text-slate-400">{b.address?.line1}, {b.address?.city}</p>
             </div>
-            <Badge status={b.status}>{b.status}</Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge status={b.status}>{b.status.replace(/_/g, ' ')}</Badge>
+              {(b.paymentStatus === 'paid' || b.advancePaymentStatus === 'paid') ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700"><span aria-hidden="true">✓</span> Customer payment received</span>
+              ) : (
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">Payment not confirmed</span>
+              )}
+            </div>
             {b.address?.lat != null && b.address?.lng != null && ['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(b.status) && (
               <div className="w-full"><TrackingMap center={[b.address.lat, b.address.lng]} providerPosition={b.providerLocation?.lat != null && b.providerLocation?.lng != null ? [b.providerLocation.lat, b.providerLocation.lng] : undefined} etaMinutes={b.etaMinutes} status={b.status} height="260px" /></div>
             )}
