@@ -10,6 +10,7 @@ import {
   verifyPayuResponseHash,
   isPayuConfigured,
   generatePayuCheckoutProHash,
+  verifyPayuTransaction,
 } from '../services/paymentService.js';
 import { getBookingPaymentFailurePatch, PAYU_RETRYABLE_STATUSES } from '../services/paymentStateService.js';
 
@@ -219,6 +220,94 @@ export const getPaymentStatus = catchAsync(async (req, res) => {
       updatedAt: payment.updatedAt,
       bookingId: payment.metadata?.bookingId || null,
     },
+  });
+});
+
+export const reconcilePayuPayment = catchAsync(async (req, res) => {
+  const payment = await Payment.findOne({
+    _id: req.params.paymentId,
+    user: req.user._id,
+    gateway: 'payu',
+  });
+  if (!payment) throw new AppError('PayU payment not found for this account.', 404);
+  if (payment.status === 'paid') {
+    return res.json({ success: true, data: { paymentId: payment._id, status: 'paid', amount: payment.amount } });
+  }
+
+  const verification = await verifyPayuTransaction(String(payment.gatewayOrderId));
+  if (!verification.found) {
+    return res.json({
+      success: true,
+      data: { paymentId: payment._id, status: payment.status, message: verification.message },
+    });
+  }
+
+  const details = verification.details;
+  const verifiedAmount = Number(details.amt ?? details.amount ?? details.transaction_amount);
+  if (!Number.isFinite(verifiedAmount) || verifiedAmount.toFixed(2) !== Number(payment.amount).toFixed(2)) {
+    throw new AppError('PayU verified amount does not match the stored payment.', 409);
+  }
+
+  const gatewayStatus = String(details.status || '').toLowerCase();
+  const unmappedStatus = String(details.unmappedstatus || '').toLowerCase();
+  const isCaptured = gatewayStatus === 'success' && unmappedStatus === 'captured';
+
+  if (isCaptured) {
+    let paidPayment = await Payment.findOneAndUpdate(
+      { _id: payment._id, status: { $in: PAYU_RETRYABLE_STATUSES } },
+      { $set: { status: 'paid', gatewayPaymentId: String(details.mihpayid || '') } },
+      { returnDocument: 'after' }
+    );
+    if (!paidPayment) paidPayment = await Payment.findById(payment._id);
+    if (!paidPayment || paidPayment.status !== 'paid') {
+      throw new AppError('PayU transaction could not be reconciled.', 409);
+    }
+
+    if (paidPayment.metadata?.purpose === 'wallet') {
+      await creditWallet({
+        userId: paidPayment.user, paymentId: paidPayment._id, amount: Number(paidPayment.amount),
+        gateway: 'payu', gatewayOrderId: paidPayment.gatewayOrderId,
+        gatewayPaymentId: String(details.mihpayid || ''),
+        description: 'Wallet top-up via PayU', processedBy: 'payu_reconcile',
+        ip: req.ip, userAgent: req.get('user-agent'),
+      });
+      return res.json({ success: true, data: { paymentId: paidPayment._id, status: 'paid', amount: paidPayment.amount } });
+    }
+
+    const booking = await Booking.findById(paidPayment.metadata?.bookingId);
+    if (!booking) throw new AppError('Booking not found for the verified payment.', 404);
+    if (paidPayment.metadata?.paymentStage !== 'final') {
+      booking.deletedAt = null;
+      booking.deletedBy = null;
+      booking.deletionReason = '';
+      booking.advancePaymentStatus = 'paid';
+      booking.paymentStatus = 'paid';
+    } else {
+      booking.finalPaymentStatus = 'paid';
+    }
+    booking.payuTxnId = String(details.mihpayid || '');
+    pushPaymentTimeline(booking, paidPayment.metadata?.paymentStage === 'final'
+      ? 'Final balance received via PayU verification'
+      : 'Advance payment received via PayU verification');
+    await booking.save();
+    await notifyProviderOfPaidBooking(req, booking, paidPayment);
+    return res.json({ success: true, data: { paymentId: paidPayment._id, status: 'paid', amount: paidPayment.amount, booking } });
+  }
+
+  if (gatewayStatus === 'failure' || unmappedStatus === 'failed') {
+    const failedPayment = await Payment.findOneAndUpdate(
+      { _id: payment._id, status: { $in: PAYU_RETRYABLE_STATUSES } },
+      { $set: { status: 'failed', gatewayPaymentId: String(details.mihpayid || '') } },
+      { returnDocument: 'after' }
+    );
+    if (failedPayment) await applyBookingPaymentFailure(failedPayment);
+    const latest = await Payment.findById(payment._id);
+    return res.json({ success: true, data: { paymentId: payment._id, status: latest?.status || 'failed', amount: payment.amount } });
+  }
+
+  return res.json({
+    success: true,
+    data: { paymentId: payment._id, status: 'created', message: 'PayU has not captured this transaction yet.' },
   });
 });
 
