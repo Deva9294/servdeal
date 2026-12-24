@@ -43,6 +43,30 @@ const notifyCustomerPaymentSuccess = async (booking, payment, io) => {
   io?.to(`user:${payment.user}`).emit('notification', { title: paymentTitle, message: paymentMessage, type: 'payment' });
 };
 
+const reconcilePaidBooking = async (payment, io) => {
+  if (payment.metadata?.purpose === 'wallet') return null;
+  const booking = await Booking.findById(payment.metadata?.bookingId);
+  if (!booking) return null;
+  if (payment.metadata?.paymentStage === 'final') {
+    booking.finalPaymentStatus = 'paid';
+  } else {
+    booking.deletedAt = null;
+    booking.deletedBy = null;
+    booking.deletionReason = '';
+    booking.advancePaymentStatus = 'paid';
+    booking.paymentStatus = 'paid';
+  }
+  booking.payuTxnId = String(payment.gatewayPaymentId || booking.payuTxnId || '');
+  pushPaymentTimeline(booking, payment.metadata?.paymentStage === 'final'
+    ? 'Final balance received via PayU'
+    : 'Advance payment received via PayU');
+  await booking.save();
+  if (payment.metadata?.paymentStage !== 'final') await dispatchPaidBookingToProvider(booking, io);
+  await notifyCustomerPaymentSuccess(booking, payment, io);
+  await creditProviderEarningForBooking(booking._id);
+  return booking;
+};
+
 const dispatchPaidBookingToProvider = async (booking, io) => {
   if (!booking || booking.status !== 'pending' || booking.advancePaymentStatus !== 'paid') return false;
   if (!booking.provider) {
@@ -259,31 +283,8 @@ export const verifyPayment = catchAsync(async (req, res) => {
     return res.json({ success: true, data: { payment, wallet: walletResult } });
   }
 
-  const booking = await Booking.findById(payment.metadata?.bookingId);
+  const booking = await reconcilePaidBooking(payment, req.app.get('io'));
   if (!booking) throw new AppError('Booking not found', 404);
-  // A delayed success callback can arrive after the customer hid a failed attempt.
-  // Restore the booking to history because money was actually received.
-  if (payment.metadata?.paymentStage !== 'final') {
-    booking.deletedAt = null;
-    booking.deletedBy = null;
-    booking.deletionReason = '';
-  }
-  if (payment.metadata?.paymentStage === 'final') {
-    booking.finalPaymentStatus = 'paid';
-  } else {
-    booking.advancePaymentStatus = 'paid';
-    booking.paymentStatus = 'paid';
-  }
-  booking.payuTxnId = String(mihpayid || '');
-  pushPaymentTimeline(booking, payment.metadata?.paymentStage === 'final'
-    ? 'Final balance received via PayU'
-    : 'Advance payment received via PayU');
-  await booking.save();
-  // Payment verification can be the first/only success path (the callback may
-  // arrive later and short-circuit on an already-paid Payment). Dispatch here.
-  await dispatchPaidBookingToProvider(booking, req.app.get('io'));
-  await notifyCustomerPaymentSuccess(booking, payment, req.app.get('io'));
-  await creditProviderEarningForBooking(booking._id);
 
   res.json({ success: true, data: { booking, payment } });
 });
@@ -315,9 +316,8 @@ export const payuCallback = catchAsync(async (req, res) => {
       await creditWallet({ userId: payment.user, paymentId: payment._id, amount: Number(payment.amount), gateway: 'payu', gatewayOrderId: payment.gatewayOrderId, gatewayPaymentId: String(mihpayid || payment.gatewayPaymentId || ''), description: 'Wallet top-up via PayU', processedBy: 'payu_callback_retry', ip: req.ip, userAgent: req.get('user-agent') });
       return res.redirect(clientUrl + '/dashboard/wallet?payment=success');
     }
-    const existingBooking = await Booking.findById(payment.metadata?.bookingId);
+    const existingBooking = await reconcilePaidBooking(payment, req.app.get('io'));
     if (existingBooking) {
-      await dispatchPaidBookingToProvider(existingBooking, req.app.get('io'));
       return res.redirect(`${clientUrl}/dashboard/bookings/success/${existingBooking._id}`);
     }
     return res.redirect(`${clientUrl}/dashboard?payment=failed`);
@@ -342,7 +342,7 @@ export const payuCallback = catchAsync(async (req, res) => {
           });
           return res.redirect(`${clientUrl}/dashboard/wallet?payment=success`);
         }
-        const paidBooking = await Booking.findById(payment.metadata?.bookingId);
+        const paidBooking = await reconcilePaidBooking(latest, req.app.get('io'));
         return paidBooking
           ? res.redirect(`${clientUrl}/dashboard/bookings/success/${paidBooking._id}`)
           : res.redirect(`${clientUrl}/dashboard?payment=failed`);
@@ -366,8 +366,10 @@ export const payuCallback = catchAsync(async (req, res) => {
       await creditWallet({ userId: payment.user, paymentId: payment._id, amount: Number(payment.amount), gateway: 'payu', gatewayOrderId: payment.gatewayOrderId, gatewayPaymentId: String(mihpayid || latestPayment.gatewayPaymentId || ''), description: 'Wallet top-up via PayU', processedBy: 'payu_callback_race', ip: req.ip, userAgent: req.get('user-agent') });
       return res.redirect(clientUrl + '/dashboard/wallet?payment=success');
     }
-    const existingBooking = await Booking.findById(payment.metadata?.bookingId);
-    return latestPayment?.status === 'paid' && existingBooking
+    const existingBooking = latestPayment?.status === 'paid'
+      ? await reconcilePaidBooking(latestPayment, req.app.get('io'))
+      : null;
+    return existingBooking
       ? res.redirect(`${clientUrl}/dashboard/bookings/success/${existingBooking._id}`)
       : res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
