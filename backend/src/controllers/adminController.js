@@ -344,6 +344,7 @@ export const reviewShopLocation = catchAsync(async (req, res) => {
 export const getCityAnalytics = catchAsync(async (req, res) => {
   const now = new Date();
   const to = req.query.to ? new Date(req.query.to) : now;
+  if (req.query.to && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(req.query.to))) to.setUTCHours(23, 59, 59, 999);
   const from = req.query.from ? new Date(req.query.from) : new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) {
     throw new AppError('A valid date range is required.', 400);
