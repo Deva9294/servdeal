@@ -29,6 +29,7 @@ router.get('/bookings', booking.getAllBookings);
 router.get('/settlements', settlement.getAdminSettlements);
 router.post('/settlements/booking/:bookingId/generate', settlement.generateSettlement);
 router.patch('/settlements/:id/approve', settlement.approveSettlement);
+router.patch('/settlements/:id/reject', settlement.rejectSettlement);
 router.patch('/settlements/:id/mark-paid', settlement.markSettlementPaid);
 router.get('/analytics/retention', ctrl.getCustomerRetentionAnalytics);
 router.get('/wallet/stats', wallet.getWalletStats);
