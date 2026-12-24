@@ -32,9 +32,24 @@ export default function BookingsPage() {
     },
   });
 
+  const bookingList = bookings || [];
+  const paidCount = bookingList.filter((b: { paymentStatus?: string; advancePaymentStatus?: string }) => b.paymentStatus === 'paid' || b.advancePaymentStatus === 'paid').length;
+  const activeCount = bookingList.filter((b: { status: string }) => ['pending', 'upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(b.status)).length;
+  const completedCount = bookingList.filter((b: { status: string }) => b.status === 'completed').length;
+
   return (
-    <div>
-      <PageHeader title="My Bookings" description="View and manage all your service bookings" />
+    <div className="space-y-5">
+      <div className="overflow-hidden rounded-2xl bg-gradient-to-r from-[#0b1f4d] to-[#173b78] p-5 text-white shadow-sm">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-orange-300">ServDeal Customer</p>
+        <h1 className="mt-1 text-2xl font-bold">My Bookings</h1>
+        <p className="mt-1 text-sm text-blue-100">Track service progress and verify your payment status in one place.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Total bookings</p><p className="mt-1 text-2xl font-bold text-brand-navy">{bookingList.length}</p></div>
+        <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4"><p className="text-xs text-emerald-700">Payment done</p><p className="mt-1 text-2xl font-bold text-brand-navy">{paidCount}</p></div>
+        <div className="rounded-xl border border-blue-100 bg-blue-50 p-4"><p className="text-xs text-blue-700">In progress / upcoming</p><p className="mt-1 text-2xl font-bold text-brand-navy">{activeCount}</p></div>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="text-xs text-slate-600">Completed</p><p className="mt-1 text-2xl font-bold text-brand-navy">{completedCount}</p></div>
+      </div>
 
       <div className="mb-6 flex gap-2 overflow-x-auto">
         {tabs.map((t) => (
