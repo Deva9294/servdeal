@@ -158,6 +158,11 @@ export default function ProviderDashboard() {
             {locLoading ? 'Updating...' : 'Refresh GPS'}
           </Button>
         )}
+        {providerProfile?.shopLocationVerificationStatus !== 'verified' && (
+          <Link href="/provider/profile" className="rounded-lg bg-brand-orange px-3 py-2 text-sm font-semibold text-white hover:bg-orange-600">
+            Set Shop GPS
+          </Link>
+        )}
       </Card>
 
       <Card className="flex flex-wrap items-center gap-4 p-5">
