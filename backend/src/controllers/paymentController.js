@@ -348,7 +348,8 @@ export const reconcileBookingPayment = catchAsync(async (req, res) => {
       const unlinkedOrSameBooking = (!candidate.booking || String(candidate.booking) === String(booking._id))
         && (!candidate.metadata?.bookingId || String(candidate.metadata.bookingId) === String(booking._id));
       const matchingAmount = expectedAmounts.some((value) => value.toFixed(2) === Number(candidate.amount).toFixed(2));
-      return sameCustomer && unlinkedOrSameBooking && matchingAmount;
+      const bookingPayment = !candidate.metadata?.purpose || candidate.metadata?.purpose === 'booking';
+      return sameCustomer && unlinkedOrSameBooking && matchingAmount && bookingPayment;
     });
 
     if (matchingCandidates.length > 1) {
@@ -410,6 +411,19 @@ export const reconcileBookingPayment = catchAsync(async (req, res) => {
   const verifiedAmount = Number(detail.amount ?? detail.transaction_amount);
   if (!Number.isFinite(verifiedAmount) || verifiedAmount.toFixed(2) !== Number(payment.amount).toFixed(2)) {
     throw new AppError('PayU verified amount does not match the stored order. No booking update was made.', 409);
+  }
+
+  // Attach a verified legacy payment to the booking only after PayU confirms
+  // its status and exact amount. This makes subsequent retries idempotent.
+  if (!payment.booking && !payment.metadata?.bookingId) {
+    payment.booking = booking._id;
+    payment.metadata = {
+      ...(payment.metadata || {}),
+      purpose: 'booking',
+      bookingId: String(booking._id),
+      paymentStage: payment.metadata?.paymentStage || 'advance',
+    };
+    await payment.save();
   }
 
   let paidPayment = payment;
