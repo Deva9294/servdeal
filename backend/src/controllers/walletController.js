@@ -213,7 +213,8 @@ export const getWallet = catchAsync(async (req, res) => {
   let wallet = await Wallet.findOne({ user: req.user._id });
   if (!wallet) wallet = await Wallet.create({ user: req.user._id });
 
-  const summary = await WalletTransaction.aggregate([
+  const [summary, ledgerCount, customer] = await Promise.all([
+    WalletTransaction.aggregate([
     { $match: { user: wallet.user, status: 'success' } },
     {
       $group: {
@@ -222,7 +223,15 @@ export const getWallet = catchAsync(async (req, res) => {
         count: { $sum: 1 },
       },
     },
+  ]),
+    WalletTransaction.countDocuments({ user: wallet.user, status: 'success', type: { $in: ['credit', 'debit', 'refund'] } }),
+    User.findById(req.user._id).select('walletBalance').lean(),
   ]);
+  // Match the booking controller's legacy-wallet fallback so the checkout
+  // preview always shows the same balance that will be available to debit.
+  const effectiveBalance = ledgerCount === 0
+    ? Math.max(Number(wallet.balance || 0), Number(customer?.walletBalance || 0))
+    : Number(wallet.balance || 0);
 
   const creditTotal = summary.find((s) => s._id === 'credit')?.total || 0;
   const debitTotal = summary.find((s) => s._id === 'debit')?.total || 0;
@@ -230,7 +239,7 @@ export const getWallet = catchAsync(async (req, res) => {
   res.json({
     success: true,
     data: {
-      balance: wallet.balance,
+      balance: effectiveBalance,
       pendingBalance: wallet.pendingBalance,
       totalCredited: creditTotal,
       totalDebited: debitTotal,
