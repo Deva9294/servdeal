@@ -24,6 +24,25 @@ const pushPaymentTimeline = (booking, note) => {
  * Both the authenticated verify endpoint and PayU callback can win the race,
  * so notification creation is idempotent and retries repair missed dispatches.
  */
+const notifyCustomerPaymentSuccess = async (booking, payment, io) => {
+  const paymentTitle = 'Payment Successful';
+  const paymentMessage = `₹${payment.amount} paid for booking ${booking.bookingId}`;
+  const paymentExists = await Notification.findOne({ user: payment.user, title: paymentTitle, message: paymentMessage }).select('_id').lean();
+  if (!paymentExists) {
+    await Notification.create({ user: payment.user, title: paymentTitle, message: paymentMessage, type: 'payment' });
+  }
+  if (payment.metadata?.paymentStage !== 'final') {
+    const bookingTitle = 'Service Booked Successfully';
+    const bookingMessage = `Your ${booking.category} booking ${booking.bookingId} is confirmed. Provider request has been sent.`;
+    const bookingExists = await Notification.findOne({ user: payment.user, title: bookingTitle, message: bookingMessage }).select('_id').lean();
+    if (!bookingExists) {
+      await Notification.create({ user: payment.user, title: bookingTitle, message: bookingMessage, type: 'booking', metadata: { bookingId: String(booking._id) } });
+    }
+    io?.to(`user:${payment.user}`).emit('notification', { title: bookingTitle, message: bookingMessage, type: 'booking', bookingId: booking._id });
+  }
+  io?.to(`user:${payment.user}`).emit('notification', { title: paymentTitle, message: paymentMessage, type: 'payment' });
+};
+
 const dispatchPaidBookingToProvider = async (booking, io) => {
   if (!booking || booking.status !== 'pending' || booking.advancePaymentStatus !== 'paid') return false;
   if (!booking.provider) {
@@ -263,6 +282,7 @@ export const verifyPayment = catchAsync(async (req, res) => {
   // Payment verification can be the first/only success path (the callback may
   // arrive later and short-circuit on an already-paid Payment). Dispatch here.
   await dispatchPaidBookingToProvider(booking, req.app.get('io'));
+  await notifyCustomerPaymentSuccess(booking, payment, req.app.get('io'));
   await creditProviderEarningForBooking(booking._id);
 
   res.json({ success: true, data: { booking, payment } });
@@ -298,7 +318,7 @@ export const payuCallback = catchAsync(async (req, res) => {
     const existingBooking = await Booking.findById(payment.metadata?.bookingId);
     if (existingBooking) {
       await dispatchPaidBookingToProvider(existingBooking, req.app.get('io'));
-      return res.redirect(`${clientUrl}/dashboard/bookings/${existingBooking._id}?payment=success`);
+      return res.redirect(`${clientUrl}/dashboard/bookings/success/${existingBooking._id}`);
     }
     return res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
@@ -324,7 +344,7 @@ export const payuCallback = catchAsync(async (req, res) => {
         }
         const paidBooking = await Booking.findById(payment.metadata?.bookingId);
         return paidBooking
-          ? res.redirect(`${clientUrl}/dashboard/bookings/${paidBooking._id}?payment=success`)
+          ? res.redirect(`${clientUrl}/dashboard/bookings/success/${paidBooking._id}`)
           : res.redirect(`${clientUrl}/dashboard?payment=failed`);
       }
       return res.redirect(`${clientUrl}/dashboard?payment=failed`);
@@ -348,7 +368,7 @@ export const payuCallback = catchAsync(async (req, res) => {
     }
     const existingBooking = await Booking.findById(payment.metadata?.bookingId);
     return latestPayment?.status === 'paid' && existingBooking
-      ? res.redirect(`${clientUrl}/dashboard/bookings/${existingBooking._id}?payment=success`)
+      ? res.redirect(`${clientUrl}/dashboard/bookings/success/${existingBooking._id}`)
       : res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
 
@@ -382,18 +402,9 @@ export const payuCallback = catchAsync(async (req, res) => {
       pushPaymentTimeline(booking, 'Payment received via PayU callback');
       await booking.save();
       await creditProviderEarningForBooking(booking._id);
-      await Notification.create({
-        user: payment.user,
-        title: 'Payment Successful',
-        message: `₹${payment.amount} paid for booking ${booking.bookingId}`,
-        type: 'payment',
-      });
       const io = req.app.get('io');
-      io?.to(`user:${payment.user}`).emit('notification', {
-        title: 'Payment Successful',
-        message: `Booking ${booking.bookingId} paid`,
-      });
-      return res.redirect(`${clientUrl}/dashboard/bookings/${booking._id}?payment=success`);
+      await notifyCustomerPaymentSuccess(booking, payment, io);
+      return res.redirect(`${clientUrl}/dashboard/bookings/success/${booking._id}`);
     }
   }
 
