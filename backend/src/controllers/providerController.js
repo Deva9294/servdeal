@@ -180,6 +180,7 @@ export const updateProvider = catchAsync(async (req, res) => {
     'shopAddress', 'shopPhoto', 'travelRatePerKm', 'labourCharge',
   ];
   const update = {};
+  let selectedServiceSlugs;
   allowedFields.forEach((f) => {
     if (req.body[f] !== undefined) update[f] = req.body[f];
   });
@@ -208,6 +209,7 @@ export const updateProvider = catchAsync(async (req, res) => {
     }
     update.services = activeServices.map((service) => service._id);
     update.categories = activeServices.map((service) => service.slug);
+    selectedServiceSlugs = activeServices.map((service) => service.slug);
   }
 
   if (req.body.servicePricing !== undefined) {
@@ -263,6 +265,15 @@ export const updateProvider = catchAsync(async (req, res) => {
 
   Object.assign(provider, update);
   await provider.save();
+
+  // Keep the KYC/profile service list in sync with the canonical Provider
+  // catalogue. Otherwise a later profile save can restore an old, shorter list.
+  const profileSync = {};
+  if (selectedServiceSlugs) profileSync.serviceSlugs = selectedServiceSlugs;
+  if (update.serviceRadiusKm !== undefined) profileSync.maxTravelDistanceKm = update.serviceRadiusKm;
+  if (Object.keys(profileSync).length) {
+    await ProviderProfile.findOneAndUpdate({ user: req.user._id }, { $set: profileSync }, { upsert: false });
+  }
 
   res.json({ success: true, data: provider });
 });
