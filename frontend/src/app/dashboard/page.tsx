@@ -119,14 +119,29 @@ export default function CustomerDashboard() {
     },
   });
 
-  const { data: nearbyProviders, isLoading: nearbyLoading } = useQuery({
+  const {
+    data: nearbyProviders,
+    isLoading: nearbyLoading,
+    isError: nearbyErrorState,
+    error: nearbyError,
+    refetch: refetchNearby,
+  } = useQuery({
     queryKey: ['nearby-providers', location?.lat, location?.lng, nearbyService],
     queryFn: async () => {
       if (!location) return [];
-      const res = await api.get('/providers/nearby', { params: { lat: location.lat, lng: location.lng, ...(nearbyService ? { category: nearbyService } : {}) } });
+      const res = await api.get('/providers/nearby', {
+        params: { lat: location.lat, lng: location.lng, ...(nearbyService ? { service: nearbyService } : {}) },
+      });
       return res.data.data || [];
     },
     enabled: !!location,
+    // Provider online status can change while the customer dashboard stays open.
+    // Refresh discovery periodically instead of showing a stale empty result.
+    refetchInterval: location ? 15000 : false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    staleTime: 10000,
+    retry: 2,
   });
 
   const filteredBookings = (bookings || []).filter((b: { status: string }) => {
@@ -226,7 +241,7 @@ export default function CustomerDashboard() {
         <div>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-semibold text-brand-navy">Providers Near You</h2>
-            <div className="flex items-center gap-2"><label htmlFor="nearby-service" className="text-xs text-slate-500">Service</label><select id="nearby-service" value={nearbyService} onChange={(e) => setNearbyService(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"><option value="">All services</option>{activeServices.map((service: { slug: string; name: string }) => <option key={service.slug} value={service.slug}>{service.name}</option>)}</select><span className="text-xs text-slate-500">Within 20 km</span></div>
+            <div className="flex items-center gap-2"><label htmlFor="nearby-service" className="text-xs text-slate-500">Service</label><select id="nearby-service" value={nearbyService} onChange={(e) => setNearbyService(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"><option value="">All services</option>{activeServices.map((service: { slug: string; name: string }) => <option key={service.slug} value={service.slug}>{service.name}</option>)}</select><span className="text-xs text-slate-500">Within 20 km</span>{location && <Button size="sm" variant="secondary" onClick={() => refetchNearby()} disabled={nearbyLoading}>Refresh</Button>}</div>
           </div>
 
           {!location && !locationError && !requestingLoc && (
@@ -272,7 +287,13 @@ export default function CustomerDashboard() {
 
           {!nearbyLoading && location && (
             <>
-              {(nearbyProviders || []).length === 0 ? (
+              {nearbyErrorState ? (
+                <Card className="p-6 text-center">
+                  <p className="font-semibold text-brand-navy">Nearby providers could not be loaded</p>
+                  <p className="mt-1 text-sm text-slate-500">{(nearbyError as Error)?.message || 'Please check your connection and try again.'}</p>
+                  <Button onClick={() => refetchNearby()} variant="secondary" className="mt-4" disabled={nearbyLoading}>Try Again</Button>
+                </Card>
+              ) : (nearbyProviders || []).length === 0 ? (
                 <Card className="p-6 text-center">
                   <User className="mx-auto h-8 w-8 text-slate-400" />
                   <p className="mt-2 font-semibold text-brand-navy">No providers nearby</p>
