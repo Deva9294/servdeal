@@ -318,3 +318,82 @@ export const reviewShopLocation = catchAsync(async (req, res) => {
     },
   });
 });
+
+
+// City-wise operations overview. Booking city is taken from the service address;
+// customer and provider city totals are reported separately to avoid mixing populations.
+export const getCityAnalytics = catchAsync(async (req, res) => {
+  const now = new Date();
+  const to = req.query.to ? new Date(req.query.to) : now;
+  const from = req.query.from ? new Date(req.query.from) : new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) {
+    throw new AppError('A valid date range is required.', 400);
+  }
+  if (to.getTime() - from.getTime() > 366 * 24 * 60 * 60 * 1000) {
+    throw new AppError('Date range cannot exceed 366 days.', 400);
+  }
+
+  const [bookingCities, customerCities, providerCities] = await Promise.all([
+    Booking.aggregate([
+      { $match: { createdAt: { $gte: from, $lte: to }, deletedAt: null } },
+      { $lookup: { from: 'users', localField: 'customer', foreignField: '_id', as: 'customerDoc' } },
+      { $lookup: { from: 'providers', localField: 'provider', foreignField: '_id', as: 'providerDoc' } },
+      { $addFields: {
+        cityValue: {
+          $ifNull: [
+            { $cond: [{ $ne: [{ $trim: { input: { $ifNull: ['$address.city', ''] } } }, ''] }, { $trim: { input: '$address.city' } }, null] },
+            { $ifNull: [
+              { $arrayElemAt: ['$customerDoc.city', 0] },
+              { $ifNull: [{ $arrayElemAt: ['$providerDoc.shopAddress.city', 0] }, { $arrayElemAt: ['$providerDoc.city', 0] }] },
+            ] },
+          ],
+        },
+      } },
+      { $addFields: { cityKey: { $toLower: { $trim: { input: { $ifNull: ['$cityValue', 'Unknown'] } } } } } },
+      { $group: {
+        _id: '$cityKey',
+        city: { $first: { $cond: [{ $eq: ['$cityKey', 'unknown'] }, 'Unknown', '$cityValue'] } },
+        bookings: { $sum: 1 },
+        completed: { $sum: { $cond: [{ $in: ['$status', ['completed', 'paid']] }, 1, 0] } },
+        cancelled: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
+        pending: { $sum: { $cond: [{ $eq: ['$status', 'pending'] }, 1, 0] } },
+      } },
+      { $sort: { bookings: -1, city: 1 } },
+      { $limit: 100 },
+    ]),
+    User.aggregate([
+      { $match: { role: 'customer', isBlocked: false } },
+      { $addFields: { cityValue: { $ifNull: ['$city', { $ifNull: [{ $arrayElemAt: ['$addresses.city', 0] }, 'Unknown'] }] } } },
+      { $addFields: { cityKey: { $toLower: { $trim: { input: { $ifNull: ['$cityValue', 'Unknown'] } } } } } },
+      { $group: { _id: '$cityKey', customers: { $sum: 1 }, city: { $first: '$cityValue' } } },
+      { $sort: { customers: -1 } }, { $limit: 100 },
+    ]),
+    Provider.aggregate([
+      { $lookup: { from: 'users', localField: 'user', foreignField: '_id', as: 'userDoc' } },
+      { $addFields: { cityValue: { $ifNull: ['$shopAddress.city', { $ifNull: ['$city', { $arrayElemAt: ['$userDoc.city', 0] }] }] } } },
+      { $addFields: { cityKey: { $toLower: { $trim: { input: { $ifNull: ['$cityValue', 'Unknown'] } } } } } },
+      { $group: {
+        _id: '$cityKey',
+        city: { $first: '$cityValue' },
+        providers: { $sum: 1 },
+        verified: { $sum: { $cond: [{ $eq: ['$verificationStatus', 'verified'] }, 1, 0] } },
+        online: { $sum: { $cond: [{ $and: [{ $eq: ['$isOnline', true] }, { $eq: ['$verificationStatus', 'verified'] }] }, 1, 0] } },
+      } },
+      { $sort: { providers: -1 } }, { $limit: 100 },
+    ]),
+  ]);
+
+  res.json({ success: true, data: {
+    range: { from, to },
+    bookingCities,
+    customerCities,
+    providerCities,
+    totals: {
+      bookings: bookingCities.reduce((sum, row) => sum + row.bookings, 0),
+      customers: customerCities.reduce((sum, row) => sum + row.customers, 0),
+      providers: providerCities.reduce((sum, row) => sum + row.providers, 0),
+      verifiedProviders: providerCities.reduce((sum, row) => sum + row.verified, 0),
+      onlineProviders: providerCities.reduce((sum, row) => sum + row.online, 0),
+    },
+  } });
+});
