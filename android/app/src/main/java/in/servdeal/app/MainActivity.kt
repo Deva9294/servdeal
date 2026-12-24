@@ -80,6 +80,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
     var message by mutableStateOf("")
     var pendingPayuOrder by mutableStateOf<Map<String, Any>?>(null); private set
     var pendingPayuPaymentId by mutableStateOf<String?>(null); private set
+    var payuAwaitingGatewayResult by mutableStateOf(false); private set
     init {
         restoreSession()
         loadServices()
@@ -138,6 +139,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
             if (response.requiresPayment) {
                 pendingPayuOrder = response.payu
                 pendingPayuPaymentId = response.paymentId ?: response.payu?.get("udf3")?.toString()
+                payuAwaitingGatewayResult = false
                 message = "Booking draft created. Wallet ₹${response.walletPaidAmount ?: 0.0} • Online due ₹${response.onlinePaidAmount ?: 0.0}. Continue to secure PayU checkout."
                 loadBookings()
             } else {
@@ -148,6 +150,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
         finally { loading = false }
     } }
     fun startPendingPayuCheckout(activity: Activity) {
+        if (payuAwaitingGatewayResult) { message = "PayU is still confirming the previous attempt. Check payment status before retrying."; return }
         val order = pendingPayuOrder ?: run { message = "No pending PayU order is available."; return }
         val paymentId = pendingPayuPaymentId ?: run { message = "Payment reference is missing. Refresh the booking."; return }
         val key = order["key"]?.toString().orEmpty()
@@ -202,10 +205,11 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             override fun onPaymentCancel(isTxnInitiated: Boolean) {
+                payuAwaitingGatewayResult = isTxnInitiated
                 message = if (isTxnInitiated) {
-                    "Payment was interrupted after transaction initiation. Do not pay again yet; refresh bookings while the server confirms the gateway result."
+                    "Payment was interrupted after transaction initiation. Do not pay again yet; check the server status before retrying."
                 } else {
-                    "Payment cancelled. Your booking payment remains pending; you can retry checkout."
+                    "Payment cancelled before transaction initiation. You can retry the pending checkout."
                 }
                 loadBookings()
             }
@@ -283,13 +287,54 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                     message = "Payment response verified by ServDeal server."
                     pendingPayuOrder = null
                     pendingPayuPaymentId = null
+                    payuAwaitingGatewayResult = false
                 } else {
-                    message = "PayU response was not confirmed as paid. Check booking and wallet status before retrying."
+                    val paymentStatus = verified.payment?.get("status")?.toString() ?: verified.status
+                    if (paymentStatus == "failed") {
+                        pendingPayuOrder = null
+                        pendingPayuPaymentId = null
+                        payuAwaitingGatewayResult = false
+                        message = "PayU confirmed failure. The booking wallet contribution is being reversed; refresh your bookings."
+                    } else {
+                        payuAwaitingGatewayResult = true
+                        message = "PayU has not confirmed a final result. Do not retry payment yet; check status again shortly."
+                    }
                 }
                 loadBookings()
             } catch (error: Exception) {
-                message = error.message ?: "Server could not verify the PayU response. Payment remains unconfirmed."
+                payuAwaitingGatewayResult = true
+                message = error.message ?: "Server could not verify the PayU response. Payment remains unconfirmed; do not retry yet."
                 loadBookings()
+            }
+        }
+    }
+
+    fun checkPendingPayuStatus() {
+        val paymentId = pendingPayuPaymentId ?: run { message = "No pending payment reference is available."; return }
+        viewModelScope.launch {
+            try {
+                val status = Api.client.paymentStatus("Bearer ${token ?: ""}", paymentId).data?.get("status")?.toString()
+                when (status) {
+                    "paid" -> {
+                        pendingPayuOrder = null
+                        pendingPayuPaymentId = null
+                        payuAwaitingGatewayResult = false
+                        message = "Payment is confirmed by the server."
+                    }
+                    "failed" -> {
+                        pendingPayuOrder = null
+                        pendingPayuPaymentId = null
+                        payuAwaitingGatewayResult = false
+                        message = "Payment failed. Any booking wallet debit is being reversed."
+                    }
+                    else -> {
+                        payuAwaitingGatewayResult = true
+                        message = "Gateway result is still pending. Do not make another payment yet."
+                    }
+                }
+                loadBookings()
+            } catch (error: Exception) {
+                message = error.message ?: "Unable to read payment status."
             }
         }
     }
@@ -592,12 +637,21 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                 Button(onClick={vm.createCustomerBooking(item,vm.selectedProviderId,address,city,pincode,latitude,longitude,scheduledAt,timeSlot,paymentMethod)},enabled=!vm.loading&&vm.selectedProviderId.isNotBlank()&&address.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Create booking")}
             }
             if (vm.pendingPayuOrder != null && vm.pendingPayuPaymentId != null) {
-                Button(
-                    onClick = { (context as? Activity)?.let { vm.startPendingPayuCheckout(it) } ?: run { vm.message = "Unable to open the payment screen from this activity." } },
-                    enabled = !vm.loading,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Orange)
-                ) { Text("Proceed to secure PayU checkout") }
+                if (vm.payuAwaitingGatewayResult) {
+                    Button(
+                        onClick = { vm.checkPendingPayuStatus() },
+                        enabled = !vm.loading,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Navy)
+                    ) { Text("Check payment status") }
+                } else {
+                    Button(
+                        onClick = { (context as? Activity)?.let { vm.startPendingPayuCheckout(it) } ?: run { vm.message = "Unable to open the payment screen from this activity." } },
+                        enabled = !vm.loading,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Orange)
+                    ) { Text("Proceed to secure PayU checkout") }
+                }
             }
             if(vm.loading) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Orange)
             if(vm.message.isNotBlank()) Text(vm.message,color=Orange,fontSize=12.sp)
