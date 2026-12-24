@@ -11,6 +11,7 @@ import {
   isPayuConfigured,
 } from '../services/paymentService.js';
 import { getBookingPaymentFailurePatch, PAYU_RETRYABLE_STATUSES } from '../services/paymentStateService.js';
+import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
 
 // Create PayU order for a completed booking (post-service payment)
 const pushPaymentTimeline = (booking, note) => {
@@ -225,6 +226,7 @@ export const verifyPayment = catchAsync(async (req, res) => {
     ? 'Final balance received via PayU'
     : 'Advance payment received via PayU');
   await booking.save();
+  await creditProviderEarningForBooking(booking._id);
 
   res.json({ success: true, data: { booking, payment } });
 });
@@ -344,6 +346,7 @@ export const payuCallback = catchAsync(async (req, res) => {
       }
       booking.timeline.push({ status: 'paid', note: 'Payment received via PayU callback' });
       await booking.save();
+      await creditProviderEarningForBooking(booking._id);
       await Notification.create({
         user: payment.user,
         title: 'Payment Successful',
