@@ -20,6 +20,8 @@ router.get('/dashboard', ctrl.getDashboardStats);
 router.get('/users', ctrl.getUsers);
 router.patch('/users/:id', ctrl.updateUser);
 router.delete('/users/:id', ctrl.deleteUser);
+router.get('/users/test-reset/preview', ctrl.previewTestUserReset);
+router.post('/users/test-reset', ctrl.executeTestUserReset);
 router.get('/providers', ctrl.getProviders);
 router.get('/providers/pending', ctrl.getPendingVerifications);
 router.get('/shop-locations/pending', ctrl.getPendingShopLocationReviews);
