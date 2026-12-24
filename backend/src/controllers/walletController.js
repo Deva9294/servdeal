@@ -110,6 +110,30 @@ export const debitWalletForBooking = async ({ userId, bookingId, amount }) => {
       const user = await User.findById(userId).session(session);
       if (!user) throw new AppError('Customer account not found.', 404);
 
+      // A booking may be retried by a worker, API retry or recovery job. The
+      // same booking must never debit the customer's wallet more than once.
+      const existingDebit = await WalletTransaction.findOne({
+        user: userId,
+        type: 'debit',
+        status: 'success',
+        'metadata.source': 'booking',
+        'metadata.bookingId': String(bookingId),
+      }).session(session);
+      if (existingDebit) {
+        if (Number(existingDebit.amount).toFixed(2) !== debitAmount.toFixed(2)) {
+          throw new AppError('This booking already has a wallet debit for a different amount. Manual reconciliation is required.', 409);
+        }
+        const currentWallet = await Wallet.findOne({ user: userId }).session(session);
+        result = {
+          debited: 0,
+          duplicate: true,
+          originalDebit: Number(existingDebit.amount),
+          balance: currentWallet?.balance ?? null,
+          transactionId: existingDebit.transactionId,
+        };
+        return;
+      }
+
       let wallet = await Wallet.findOne({ user: userId }).session(session);
       if (!wallet) {
         const created = await Wallet.create([{
@@ -137,7 +161,7 @@ export const debitWalletForBooking = async ({ userId, bookingId, amount }) => {
         { returnDocument: 'after', session }
       );
       if (!updated) throw new AppError('Insufficient wallet balance. Please refresh and try again.', 409);
-      const transactionId = generateTxnId();
+      const transactionId = `BOOKING-WALLET-DEBIT-${bookingId}`;
       await WalletTransaction.create([{
         user: userId, wallet: updated._id, transactionId, amount: debitAmount,
         type: 'debit', status: 'success',
