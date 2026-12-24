@@ -46,6 +46,25 @@ const pushPaymentTimeline = (booking, note) => {
   if (!exists) booking.timeline.push({ status: 'paid', note });
 };
 
+const notifyProviderOfPaidBooking = async (req, booking, payment) => {
+  if (payment.metadata?.paymentStage === 'final' || booking.status !== 'pending') return;
+  const provider = await Provider.findById(booking.provider);
+  if (!provider?.user) return;
+  const claimed = await Payment.findOneAndUpdate(
+    { _id: payment._id, 'metadata.providerNotificationSentAt': { $exists: false } },
+    { $set: { 'metadata.providerNotificationSentAt': new Date() } },
+    { returnDocument: 'after' }
+  );
+  if (!claimed) return;
+  await Notification.create({
+    user: provider.user,
+    title: 'New Paid Booking Request',
+    message: `New booking ${booking.bookingId} for ${booking.category}`,
+    type: 'booking',
+  });
+  req.app.get('io')?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
+};
+
 const applyBookingPaymentFailure = async (payment) => {
   if (payment.metadata?.purpose !== 'booking') return null;
   const paymentStage = payment.metadata?.paymentStage || 'advance';
@@ -256,6 +275,7 @@ export const verifyPayment = catchAsync(async (req, res) => {
     ? 'Final balance received via PayU'
     : 'Advance payment received via PayU');
   await booking.save();
+  await notifyProviderOfPaidBooking(req, booking, payment);
 
   res.json({ success: true, data: { booking, payment } });
 });
@@ -365,14 +385,7 @@ export const payuCallback = catchAsync(async (req, res) => {
         booking.advancePaymentStatus = 'paid';
         booking.paymentStatus = 'paid';
       }
-      if (booking.status === 'pending' && payment.metadata?.paymentStage !== 'final') {
-        const provider = await Provider.findById(booking.provider);
-        if (provider) {
-          const io = req.app.get('io');
-          io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
-          await Notification.create({ user: provider.user, title: 'New Paid Booking Request', message: `New booking ${booking.bookingId} for ${booking.category}`, type: 'booking' });
-        }
-      }
+      await notifyProviderOfPaidBooking(req, booking, payment);
       booking.timeline.push({ status: 'paid', note: 'Payment received via PayU callback' });
       await booking.save();
       await Notification.create({
