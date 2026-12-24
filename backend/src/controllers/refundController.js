@@ -84,6 +84,8 @@ export const requestRefund = catchAsync(async (req, res) => {
 
 export const getMyRefunds = catchAsync(async (req, res) => {
   const { status, page = 1, limit = 20 } = req.query;
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
   const filter = { user: req.user._id };
   const validStatuses = ['pending', 'approved', 'rejected', 'processing', 'completed', 'failed'];
   if (status && status !== 'all') {
@@ -95,15 +97,15 @@ export const getMyRefunds = catchAsync(async (req, res) => {
     Refund.find(filter)
       .populate('booking', 'bookingId amount service status')
       .sort('-createdAt')
-      .skip((page - 1) * limit)
-      .limit(Number(limit)),
+      .skip((safePage - 1) * safeLimit)
+      .limit(safeLimit),
     Refund.countDocuments(filter),
   ]);
 
   res.json({
     success: true,
     data: refunds,
-    pagination: { page: Number(page), limit: Number(limit), total, pages: Math.ceil(total / limit) },
+    pagination: { page: safePage, limit: safeLimit, total, pages: Math.ceil(total / safeLimit) },
   });
 });
 
@@ -196,6 +198,8 @@ export const processRefund = catchAsync(async (req, res) => {
 
 export const getAdminRefunds = catchAsync(async (req, res) => {
   const { status, page = 1, limit = 50 } = req.query;
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
   const filter = {};
   const validStatuses = ['pending', 'approved', 'rejected', 'processing', 'completed', 'failed'];
   if (status && status !== 'all') {
@@ -208,14 +212,14 @@ export const getAdminRefunds = catchAsync(async (req, res) => {
       .populate('user', 'name email phone')
       .populate('booking', 'bookingId amount service')
       .sort('-createdAt')
-      .skip((page - 1) * limit)
-      .limit(Number(limit)),
+      .skip((safePage - 1) * safeLimit)
+      .limit(safeLimit),
     Refund.countDocuments(filter),
   ]);
 
   res.json({
     success: true,
     data: refunds,
-    pagination: { page: Number(page), limit: Number(limit), total, pages: Math.ceil(total / limit) },
+    pagination: { page: safePage, limit: safeLimit, total, pages: Math.ceil(total / safeLimit) },
   });
 });
