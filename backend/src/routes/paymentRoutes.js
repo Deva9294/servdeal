@@ -27,5 +27,6 @@ router.post('/wallet/redeem-promo', paymentLimiter, wallet.redeemWalletPromo);
 router.post('/order', paymentLimiter, ctrl.createOrder);
 router.post('/payu/checkout-pro/hash', paymentLimiter, ctrl.generateCheckoutProHash);
 router.post('/verify', paymentLimiter, ctrl.verifyPayment);
+router.get('/:paymentId/status', paymentLimiter, ctrl.getPaymentStatus);
 
 export default router;
