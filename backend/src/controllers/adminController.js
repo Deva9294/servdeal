@@ -5,6 +5,7 @@ import ProviderProfile from '../models/ProviderProfile.js';
 import Booking from '../models/Booking.js';
 import Payment from '../models/Payment.js';
 import City from '../models/City.js';
+import { cloudinary } from '../config/cloudinary.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -184,7 +185,47 @@ export const getProviders = catchAsync(async (req, res) => {
   const providers = await Provider.find()
     .populate('user', 'name email phone avatar')
     .sort('-createdAt');
-  res.json({ success: true, data: providers });
+  const userIds = providers.map((provider) => provider.user?._id).filter(Boolean);
+  const profiles = await ProviderProfile.find({ user: { $in: userIds } }).lean();
+  const profileByUser = new Map(profiles.map((profile) => [String(profile.user), profile]));
+
+  const signDocument = (document) => {
+    if (!document?.url) return null;
+    let url = document.url;
+    if (document.deliveryType === 'authenticated' && document.publicId && document.resourceType && document.format) {
+      url = cloudinary.utils.private_download_url(document.publicId, document.format, {
+        resource_type: document.resourceType,
+        type: 'authenticated',
+        expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
+      });
+    }
+    return url;
+  };
+
+  const data = providers.map((provider) => {
+    const profile = profileByUser.get(String(provider.user?._id));
+    if (!profile) return provider.toObject();
+    const documents = [];
+    const fields = [
+      ['aadhaar', profile.aadhaarDoc],
+      ['pan', profile.panDoc],
+      ['driving_license', profile.drivingLicenseDoc],
+      ['udyam', profile.udyamDoc],
+      ['shop_license', profile.shopLicenseDoc],
+    ];
+    for (const [type, document] of fields) {
+      const url = signDocument(document);
+      if (url) documents.push({ type, url, status: document.verified ? 'approved' : 'pending', uploadedAt: document.uploadedAt });
+    }
+    for (const skill of profile.skills || []) {
+      for (const certificate of skill.certificates || []) {
+        const url = signDocument(certificate);
+        if (url) documents.push({ type: 'skill_certificate', url, status: certificate.verified ? 'approved' : 'pending', uploadedAt: certificate.uploadedAt });
+      }
+    }
+    return { ...provider.toObject(), kycDocuments: documents };
+  });
+  res.json({ success: true, data });
 });
 
 export const getCustomerRetentionAnalytics = catchAsync(async (req, res) => {
