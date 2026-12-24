@@ -168,7 +168,7 @@ const getTestUserResetCandidates = async () => {
   };
   for (const booking of activeBookings) {
     if (booking.customer) mark(booking.customer, 'active_booking');
-    const provider = providers.find((item) => String(item._id) === String(booking.provider));
+    const provider = booking.provider ? providers.find((item) => String(item._id) === String(booking.provider)) : null;
     if (provider?.user) mark(provider.user, 'active_booking');
   }
   const walletByUser = new Map(wallets.map((wallet) => [String(wallet.user), wallet]));
