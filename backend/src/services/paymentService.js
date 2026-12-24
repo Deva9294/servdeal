@@ -264,22 +264,28 @@ export const verifyPayuResponseHash = (data) => {
   return suppliedBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(expectedBuffer, suppliedBuffer);
 };
 
-export const verifyPayuTransaction = async (txnid) => {
+export const buildPayuVerifyPaymentHash = (txnid) => {
   const key = getPayuKey();
   const salt = getPayuSalt();
   if (!key || !salt) throw new Error('PayU is not configured');
   if (typeof txnid !== 'string' || !/^[A-Za-z0-9]{1,25}$/.test(txnid)) {
     throw new Error('Invalid PayU transaction reference');
   }
+  return crypto.createHash('sha512')
+    .update(`${key}|verify_payment|${txnid}|${salt}`)
+    .digest('hex');
+};
+
+export const verifyPayuTransaction = async (txnid) => {
+  const key = getPayuKey();
+  if (!key || !getPayuSalt()) throw new Error('PayU is not configured');
+  const hash = buildPayuVerifyPaymentHash(txnid);
 
   const isProduction = process.env.PAYU_ENV === 'production' ||
     (process.env.PAYU_ENV !== 'test' && !getPayuActionUrl().includes('test.payu.in'));
   const endpoint = isProduction
     ? 'https://info.payu.in/merchant/postservice.php?form=2'
     : 'https://test.payu.in/merchant/postservice.php?form=2';
-  const hash = crypto.createHash('sha512')
-    .update(`${key}|verify_payment|${txnid}|${salt}`)
-    .digest('hex');
   const body = new URLSearchParams({ key, command: 'verify_payment', var1: txnid, hash });
   const response = await fetch(endpoint, {
     method: 'POST',
