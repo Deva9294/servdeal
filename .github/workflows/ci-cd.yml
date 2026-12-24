@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main, develop, 'phase-6/android-customer-booking-flow']
+    branches: [main, develop, 'phase-6/android-customer-booking-flow', 'phase-7/payments-wallet-gps-hardening']
 
 env:
   NODE_VERSION: '20'
