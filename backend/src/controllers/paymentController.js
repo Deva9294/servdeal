@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import Payment from '../models/Payment.js';
 import Booking from '../models/Booking.js';
 import Provider from '../models/Provider.js';
@@ -290,6 +291,107 @@ export const verifyPayment = catchAsync(async (req, res) => {
   if (!booking) throw new AppError('Booking not found', 404);
 
   res.json({ success: true, data: { booking, payment } });
+});
+
+
+/**
+ * Admin-triggered server-to-server PayU reconciliation.
+ * Never trusts a screenshot or browser callback: PayU's verify_payment API
+ * must report success and the exact stored amount before any records are marked paid.
+ */
+export const reconcileBookingPayment = catchAsync(async (req, res) => {
+  const { bookingId } = req.params;
+  const booking = await Booking.findOne({
+    $or: [{ bookingId: String(bookingId) }, ...(String(bookingId).match(/^[a-f\\d]{24}$/i) ? [{ _id: bookingId }] : [])],
+  });
+  if (!booking) throw new AppError('Booking not found', 404);
+
+  const payment = await Payment.findOne({
+    gateway: 'payu',
+    $or: [{ booking: booking._id }, { 'metadata.bookingId': String(booking._id) }],
+  }).sort({ createdAt: -1 });
+  if (!payment) {
+    return res.status(404).json({
+      success: false,
+      code: 'PAYMENT_RECORD_NOT_FOUND',
+      message: 'No PayU payment record is linked to this booking. Do not mark it paid manually; locate the merchant transaction ID in PayU.',
+      bookingId: booking.bookingId,
+    });
+  }
+  if (payment.gateway !== 'payu' || !payment.gatewayOrderId) {
+    throw new AppError('Linked payment is not a verifiable PayU transaction.', 409);
+  }
+  if (payment.status === 'refunded') throw new AppError('This payment is already marked refunded.', 409);
+
+  const key = process.env.PAYU_MERCHANT_KEY || process.env.PAYU_KEY;
+  const salt = process.env.PAYU_MERCHANT_SALT || process.env.PAYU_SALT;
+  if (!key || !salt) throw new AppError('PayU merchant credentials are not configured.', 503);
+
+  const command = 'verify_payment';
+  const txnid = String(payment.gatewayOrderId);
+  const hash = crypto.createHash('sha512').update([key, command, txnid, salt].join('|')).digest('hex');
+  const configuredBase = String(process.env.PAYU_BASE_URL || '').toLowerCase();
+  const isTest = process.env.PAYU_ENV === 'sandbox' || configuredBase.includes('test.payu.in');
+  const endpoint = isTest
+    ? 'https://test.payu.in/merchant/postservice.php?form=2'
+    : 'https://info.payu.in/merchant/postservice.php?form=2';
+
+  const form = new URLSearchParams({ key, command, var1: txnid, hash });
+  const gatewayResponse = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form.toString(),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!gatewayResponse.ok) throw new AppError('PayU verification service is temporarily unavailable.', 502);
+  const result = await gatewayResponse.json();
+  const detail = result?.transaction_details?.[txnid];
+  if (!detail || String(detail.status || '').toLowerCase() !== 'success') {
+    return res.status(409).json({
+      success: false,
+      code: 'PAYU_NOT_SUCCESS',
+      message: 'PayU has not confirmed this transaction as successful. Booking remains unchanged.',
+      gatewayStatus: detail?.status || 'not_found',
+      bookingId: booking.bookingId,
+      paymentStatus: payment.status,
+    });
+  }
+
+  const verifiedAmount = Number(detail.amount ?? detail.transaction_amount);
+  if (!Number.isFinite(verifiedAmount) || verifiedAmount.toFixed(2) !== Number(payment.amount).toFixed(2)) {
+    throw new AppError('PayU verified amount does not match the stored order. No booking update was made.', 409);
+  }
+
+  let paidPayment = payment;
+  if (payment.status !== 'paid') {
+    paidPayment = await Payment.findOneAndUpdate(
+      { _id: payment._id, status: { $in: PAYU_RETRYABLE_STATUSES } },
+      { $set: { status: 'paid', gatewayPaymentId: String(detail.mihpayid || '') } },
+      { returnDocument: 'after' }
+    );
+    if (!paidPayment) paidPayment = await Payment.findById(payment._id);
+    if (paidPayment?.status !== 'paid') throw new AppError('Payment state changed during reconciliation. Retry safely.', 409);
+  }
+
+  const reconciledBooking = await reconcilePaidBooking(paidPayment, req.app.get('io'));
+  if (!reconciledBooking) throw new AppError('PayU confirmed payment, but linked booking could not be reconciled.', 409);
+
+  return res.json({
+    success: true,
+    message: 'PayU independently confirmed the payment; booking and provider dispatch were reconciled.',
+    bookingId: reconciledBooking.bookingId,
+    payment: {
+      status: paidPayment.status,
+      amount: paidPayment.amount,
+      gatewayOrderId: paidPayment.gatewayOrderId,
+      gatewayPaymentId: paidPayment.gatewayPaymentId,
+    },
+    booking: {
+      status: reconciledBooking.status,
+      paymentStatus: reconciledBooking.paymentStatus,
+      advancePaymentStatus: reconciledBooking.advancePaymentStatus,
+    },
+  });
 });
 
 // PayU webhook / callback handler
