@@ -1,6 +1,12 @@
 package com.servdeal.app
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -249,6 +255,35 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
     var scheduledAt by remember { mutableStateOf("") }
     var timeSlot by remember { mutableStateOf("10:00-11:00") }
     var paymentMethod by remember { mutableStateOf("payu") }
+    val context = LocalContext.current
+    val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
+    fun loadCustomerLocation() {
+        try {
+            fusedLocationClient.lastLocation
+                .addOnSuccessListener { location ->
+                    if (location != null) {
+                        latitude = location.latitude.toString()
+                        longitude = location.longitude.toString()
+                        vm.message = "Current location captured."
+                    } else {
+                        vm.message = "Location unavailable. Turn on device location and try again."
+                    }
+                }
+                .addOnFailureListener { error -> vm.message = error.message ?: "Unable to read device location." }
+        } catch (error: SecurityException) {
+            vm.message = "Location permission is required."
+        }
+    }
+    val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
+            loadCustomerLocation()
+        } else {
+            vm.message = "Allow location permission to find providers near you."
+        }
+    }
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         Text("‹  Back",Modifier.clickable{onBack()},color=Orange,fontWeight=FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
@@ -264,8 +299,13 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
             OutlinedTextField(address,{address=it},label={Text("Full service address")},modifier=Modifier.fillMaxWidth())
             OutlinedTextField(city,{city=it},label={Text("City / town")},modifier=Modifier.fillMaxWidth())
             OutlinedTextField(pincode,{pincode=it.filter(Char::isDigit).take(6)},label={Text("PIN code")},modifier=Modifier.fillMaxWidth())
-            OutlinedTextField(latitude,{latitude=it},label={Text("Your latitude (GPS)")},modifier=Modifier.fillMaxWidth())
-            OutlinedTextField(longitude,{longitude=it},label={Text("Your longitude (GPS)")},modifier=Modifier.fillMaxWidth())
+            Button(onClick={
+                val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (fineGranted || coarseGranted) loadCustomerLocation()
+                else locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            },modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Navy)){Text("Use my current location")}
+            if (latitude.isNotBlank() && longitude.isNotBlank()) Text("Location captured: $latitude, $longitude",fontSize=12.sp,color=Color.Gray)
             OutlinedTextField(scheduledAt,{scheduledAt=it},label={Text("Booking date-time (ISO 8601)")},placeholder={Text("2027-01-15T10:00:00+05:30")},modifier=Modifier.fillMaxWidth())
             OutlinedTextField(timeSlot,{timeSlot=it},label={Text("Time slot")},modifier=Modifier.fillMaxWidth())
             Row(verticalAlignment=Alignment.CenterVertically) {
