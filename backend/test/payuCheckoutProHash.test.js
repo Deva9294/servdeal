@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { buildPayuCheckoutProStaticHashes, buildPayuVerifyPaymentHash, generatePayuCheckoutProHash, verifyPayuResponseHash } from '../src/services/paymentService.js';
+import { buildPayuCheckoutProStaticHashes, buildPayuVerifyPaymentHash, generatePayuCheckoutProHash, verifyPayuTransaction, verifyPayuResponseHash } from '../src/services/paymentService.js';
 
 const previousKey = process.env.PAYU_MERCHANT_KEY;
 const previousSalt = process.env.PAYU_MERCHANT_SALT;
@@ -95,6 +95,62 @@ test('PayU Verify Payment API hash is generated from key, command, txnid and sal
     .update('merchant-test-key|verify_payment|SDORDER123|merchant-test-salt').digest('hex');
   assert.equal(actual, expected);
   assert.throws(() => buildPayuVerifyPaymentHash('SD-ORDER-123'), /Invalid PayU transaction reference/);
+});
+
+
+test('PayU reconciliation calls the test Verify Payment API with a signed form request', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalBase = process.env.PAYU_BASE_URL;
+  const originalEnv = process.env.PAYU_ENV;
+  process.env.PAYU_BASE_URL = 'test.payu.in';
+  process.env.PAYU_ENV = 'test';
+  let requestUrl = '';
+  let requestBody;
+  globalThis.fetch = async (url, options) => {
+    requestUrl = String(url);
+    requestBody = new URLSearchParams(options.body);
+    return new Response(JSON.stringify({
+      status: 1,
+      transaction_details: {
+        SDORDER123: {
+          txnid: 'SDORDER123',
+          mihpayid: '123456789',
+          amt: '299.00',
+          status: 'success',
+          unmappedstatus: 'captured',
+        },
+      },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const result = await verifyPayuTransaction('SDORDER123');
+    assert.equal(requestUrl, 'https://test.payu.in/merchant/postservice.php?form=2');
+    assert.equal(requestBody.get('key'), 'merchant-test-key');
+    assert.equal(requestBody.get('command'), 'verify_payment');
+    assert.equal(requestBody.get('var1'), 'SDORDER123');
+    assert.equal(requestBody.get('hash'), buildPayuVerifyPaymentHash('SDORDER123'));
+    assert.equal(result.found, true);
+    assert.equal(result.details.unmappedstatus, 'captured');
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalBase === undefined) delete process.env.PAYU_BASE_URL; else process.env.PAYU_BASE_URL = originalBase;
+    if (originalEnv === undefined) delete process.env.PAYU_ENV; else process.env.PAYU_ENV = originalEnv;
+  }
+});
+
+test('PayU reconciliation keeps a transaction pending when PayU has not found it', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    status: 0,
+    msg: '0 out of 1 Transactions Fetched Successfully',
+    transaction_details: { SDORDER123: { mihpayid: 'Not Found', status: 'Not Found' } },
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  try {
+    const result = await verifyPayuTransaction('SDORDER123');
+    assert.equal(result.found, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('PayU response signatures are verified and malformed signatures fail safely', () => {
