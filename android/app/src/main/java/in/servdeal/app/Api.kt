@@ -20,6 +20,36 @@ data class ServiceItem(val _id: String? = null, val name: String? = null, val sl
 data class BookingItem(val _id: String? = null, val bookingId: String? = null, val status: String? = null, val category: String? = null, val service: ServiceItem? = null, val customer: UserDto? = null, val scheduledAt: String? = null, val timeSlot: String? = null, val estimatedAmount: Double? = null)
 
 interface ServDealApi {
+    // Customer discovery and booking APIs use the same live backend as the website.
+    @GET("providers/nearby") suspend fun nearbyProviders(
+        @Query("lat") latitude: Double,
+        @Query("lng") longitude: Double,
+        @Query("service") serviceSlug: String? = null,
+        @Query("scheduledAt") scheduledAt: String? = null,
+        @Query("timeSlot") timeSlot: String? = null
+    ): ApiResponse<List<Map<String, Any>>>
+    @GET("providers/{id}/public") suspend fun publicProviderProfile(@Path("id") providerId: String): ApiResponse<Map<String, Any>>
+    @POST("bookings") suspend fun createBooking(
+        @Header("Authorization") token: String,
+        @Body body: Map<String, @JvmSuppressWildcards Any>
+    ): ApiResponse<BookingItem>
+    @GET("bookings/{id}/tracking") suspend fun bookingTracking(
+        @Header("Authorization") token: String,
+        @Path("id") bookingId: String
+    ): ApiResponse<Map<String, Any>>
+    @POST("bookings/{id}/start-otp") suspend fun requestStartOtp(
+        @Header("Authorization") token: String,
+        @Path("id") bookingId: String
+    ): ApiResponse<Map<String, Any>>
+    @POST("bookings/{id}/completion-otp") suspend fun requestCompletionOtp(
+        @Header("Authorization") token: String,
+        @Path("id") bookingId: String
+    ): ApiResponse<Map<String, Any>>
+    @PATCH("bookings/{id}/location") suspend fun updateBookingLocation(
+        @Header("Authorization") token: String,
+        @Path("id") bookingId: String,
+        @Body body: Map<String, Double>
+    ): ApiResponse<Map<String, Any>>
     @POST("auth/login") suspend fun login(@Body body: Map<String, String>): ApiResponse<UserDto>
     @GET("auth/me") suspend fun me(@Header("Authorization") token: String): ApiResponse<UserDto>
     @POST("auth/logout") suspend fun logout(@Header("Authorization") token: String): ApiResponse<Any>
