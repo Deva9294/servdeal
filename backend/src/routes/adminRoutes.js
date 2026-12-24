@@ -19,6 +19,7 @@ router.use(protect, restrictTo('admin', 'superadmin'), adminLimiter);
 router.get('/dashboard', ctrl.getDashboardStats);
 router.get('/users', ctrl.getUsers);
 router.patch('/users/:id', ctrl.updateUser);
+router.delete('/users/:id', ctrl.deleteUser);
 router.get('/providers', ctrl.getProviders);
 router.get('/providers/pending', ctrl.getPendingVerifications);
 router.get('/shop-locations/pending', ctrl.getPendingShopLocationReviews);
