@@ -5,7 +5,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
 import api from '@/lib/api';
-import { formatCurrency } from '@/lib/utils';
 import { MapPin, RefreshCw, Users, Wrench, CalendarDays } from 'lucide-react';
 
 type CityRow = { _id: string; city?: string; bookings?: number; completed?: number; cancelled?: number; pending?: number; customers?: number; providers?: number; verified?: number; online?: number };
