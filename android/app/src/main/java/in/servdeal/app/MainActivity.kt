@@ -276,7 +276,8 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
             emptyMap()
         }
         if (payload.isEmpty()) {
-            message = "PayU did not return a signed payment response. Payment is not marked successful; refresh bookings before retrying."
+            payuAwaitingGatewayResult = true
+            message = "PayU did not return a signed payment response. Payment is not marked successful; check server status before retrying."
             loadBookings()
             return
         }
