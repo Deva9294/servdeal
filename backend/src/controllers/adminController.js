@@ -2,6 +2,8 @@ import User from '../models/User.js';
 import Provider from '../models/Provider.js';
 import Booking from '../models/Booking.js';
 import Payment from '../models/Payment.js';
+import Wallet from '../models/Wallet.js';
+import ProviderProfile from '../models/ProviderProfile.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -70,8 +72,70 @@ export const getDashboardStats = catchAsync(async (req, res) => {
 });
 
 export const getUsers = catchAsync(async (req, res) => {
-  const users = await User.find().select('-password -otp -otpExpires -refreshToken').sort('-createdAt').limit(100);
+  const users = await User.find({ deletedAt: null }).select('-password -otp -otpExpires -refreshToken').sort('-createdAt').limit(200);
   res.json({ success: true, data: users });
+});
+
+export const deleteUser = catchAsync(async (req, res) => {
+  const user = await User.findById(req.params.id).select('+password');
+  if (!user || user.deletedAt) throw new AppError('User not found.', 404);
+  if (String(user._id) === String(req.user._id)) throw new AppError('You cannot delete your own admin account.', 400);
+  if (['admin', 'superadmin'].includes(user.role)) {
+    throw new AppError('Admin and superadmin accounts cannot be deleted from user management.', 403);
+  }
+
+  const activeBooking = await Booking.exists({
+    $or: [{ customer: user._id }],
+    status: { $in: ['pending', 'upcoming', 'on_the_way', 'arrived', 'in_progress'] },
+  });
+  if (activeBooking) throw new AppError('This user has active bookings. Complete or cancel them before deleting the account.', 409);
+
+  const wallet = await Wallet.findOne({ user: user._id }).select('balance pendingBalance');
+  const availableBalance = Math.max(Number(user.walletBalance || 0), Number(wallet?.balance || 0));
+  if (availableBalance > 0.009 || Number(wallet?.pendingBalance || 0) > 0.009) {
+    throw new AppError('This user has a wallet or pending balance. Settle/refund it before deleting the account.', 409);
+  }
+
+  const pendingPayment = await Payment.exists({ user: user._id, status: 'created' });
+  if (pendingPayment) throw new AppError('This user has a pending payment. Resolve it before deleting the account.', 409);
+
+  // Retain booking/payment/audit references, but anonymize the login identity and
+  // remove provider KYC/bank data so historical financial records remain intact.
+  user.name = 'Deleted User';
+  user.email = `deleted-${user._id}@deleted.servdeal.invalid`;
+  user.phone = `deleted-${user._id}`;
+  user.avatar = '';
+  user.googleId = undefined;
+  user.password = undefined;
+  user.refreshToken = undefined;
+  user.otp = undefined;
+  user.otpExpires = undefined;
+  user.addresses = [];
+  user.location = undefined;
+  user.fcmToken = undefined;
+  user.isBlocked = true;
+  user.deletedAt = new Date();
+  user.deletedBy = req.user._id;
+  await user.save();
+
+  if (user.role === 'provider') {
+    await Provider.updateOne({ user: user._id }, {
+      $set: {
+        isOnline: false,
+        verificationStatus: 'suspended',
+        fullName: 'Deleted Provider',
+        shopName: 'Inactive provider',
+        phone: '',
+        profilePicture: '',
+        shopPhoto: '',
+        kycDocuments: [],
+        bankDetails: {},
+      },
+    });
+    await ProviderProfile.deleteOne({ user: user._id });
+  }
+
+  res.json({ success: true, message: 'User account deleted and personal login details anonymized. Financial and booking history has been retained.' });
 });
 
 export const updateUser = catchAsync(async (req, res) => {
