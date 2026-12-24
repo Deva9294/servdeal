@@ -45,7 +45,10 @@ const notifyCustomerPaymentSuccess = async (booking, payment, io) => {
 
 const reconcilePaidBooking = async (payment, io) => {
   if (payment.metadata?.purpose === 'wallet') return null;
-  const booking = await Booking.findById(payment.metadata?.bookingId);
+  // Support legacy PayU records that store the booking reference on Payment.booking.
+  const bookingId = payment.metadata?.bookingId || payment.booking;
+  if (!bookingId) return null;
+  const booking = await Booking.findById(bookingId);
   if (!booking) return null;
   if (payment.metadata?.paymentStage === 'final') {
     booking.finalPaymentStatus = 'paid';
