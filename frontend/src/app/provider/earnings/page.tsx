@@ -1,131 +1,54 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { formatCurrency } from '@/lib/utils';
-import { useQuery } from '@tanstack/react-query';
-import api from '@/lib/api';
+import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { Wallet, TrendingUp, Clock, Calendar } from 'lucide-react';
+import { formatCurrency } from '@/lib/utils';
+import api from '@/lib/api';
+import { Wallet, TrendingUp, Clock, Receipt } from 'lucide-react';
 
-interface Transaction {
+interface Settlement {
   _id: string;
-  type: string;
-  status: string;
-  amount: number;
-  description: string;
+  status: 'pending_approval' | 'approved' | 'paid' | 'rejected';
+  grossCollected: number;
+  refundedAmount: number;
+  netCollected: number;
+  platformCommission: number;
+  gstOnCommission: number;
+  totalPlatformDeduction: number;
+  providerPayable: number;
+  payoutReference?: string;
   createdAt: string;
 }
 
 export default function ProviderEarningsPage() {
-  const { data: wallet, isLoading } = useQuery({
-    queryKey: ['wallet'],
-    queryFn: async () => {
-      const res = await api.get('/payments/wallet');
-      return res.data.data;
-    },
+  const { data = [], isLoading, error } = useQuery({
+    queryKey: ['provider-settlements'],
+    queryFn: async () => (await api.get('/providers/me/settlements')).data.data as Settlement[],
   });
-
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [txLoading, setTxLoading] = useState(true);
-
-  useEffect(() => {
-    fetchTransactions();
-  }, []);
-
-  const fetchTransactions = async () => {
-    try {
-      const { data } = await api.get('/payments/wallet/transactions');
-      setTransactions(data.data?.transactions || []);
-    } catch {
-      // ignore
-    } finally {
-      setTxLoading(false);
-    }
-  };
-
-  const balance = wallet?.balance || 0;
-  const thisMonth = transactions
-    .filter((t) => t.status === 'success' && t.type === 'credit' && new Date(t.createdAt).getMonth() === new Date().getMonth() && new Date(t.createdAt).getFullYear() === new Date().getFullYear())
-    .reduce((sum, t) => sum + t.amount, 0);
-  const pending = wallet?.pendingBalance || 0;
+  const totalNet = data.reduce((sum, row) => sum + (row.netCollected || 0), 0);
+  const paid = data.filter((row) => row.status === 'paid').reduce((sum, row) => sum + (row.providerPayable || 0), 0);
+  const awaiting = data.filter((row) => ['pending_approval', 'approved'].includes(row.status)).reduce((sum, row) => sum + (row.providerPayable || 0), 0);
+  const totalCommission = data.reduce((sum, row) => sum + (row.totalPlatformDeduction || 0), 0);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader title="Earnings Dashboard" description="Track wallet balance and recorded transactions" />
-
-      {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-        </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Card className="p-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100"><Wallet className="h-5 w-5 text-green-600" /></div>
-              <div>
-                <p className="text-sm text-slate-500">Wallet Balance</p>
-                <p className="text-2xl font-bold text-brand-navy">{formatCurrency(balance)}</p>
-              </div>
-            </div>
-          </Card>
-          <Card className="p-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-orange/10"><TrendingUp className="h-5 w-5 text-brand-orange" /></div>
-              <div>
-                <p className="text-sm text-slate-500">Credits This Month</p>
-                <p className="text-2xl font-bold text-brand-navy">{formatCurrency(thisMonth)}</p>
-              </div>
-            </div>
-          </Card>
-          <Card className="p-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100"><Clock className="h-5 w-5 text-blue-600" /></div>
-              <div>
-                <p className="text-sm text-slate-500">Pending Payout</p>
-                <p className="text-2xl font-bold text-brand-navy">{formatCurrency(pending)}</p>
-              </div>
-            </div>
-          </Card>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3"><PageHeader title="Earnings Dashboard" description="Your completed-booking collection and payout status from the settlement ledger." /><Link href="/provider/settlements" className="rounded-lg bg-brand-navy px-4 py-2 text-sm font-semibold text-white">Settlement details</Link></div>
+      {error ? <Card className="p-5 text-sm text-red-600">Settlement earnings could not be loaded. Please refresh or contact support.</Card> : null}
+      {isLoading ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[1,2,3,4].map((n) => <Skeleton key={n} className="h-28" />)}</div> : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Card className="p-5"><Receipt className="h-5 w-5 text-brand-orange" /><p className="mt-2 text-2xl font-bold text-brand-navy">{formatCurrency(totalNet)}</p><p className="text-sm text-slate-500">Net collected on eligible bookings</p></Card>
+          <Card className="p-5"><TrendingUp className="h-5 w-5 text-green-600" /><p className="mt-2 text-2xl font-bold text-brand-navy">{formatCurrency(paid)}</p><p className="text-sm text-slate-500">Payouts recorded as paid</p></Card>
+          <Card className="p-5"><Clock className="h-5 w-5 text-amber-600" /><p className="mt-2 text-2xl font-bold text-brand-navy">{formatCurrency(awaiting)}</p><p className="text-sm text-slate-500">Pending approval / payout</p></Card>
+          <Card className="p-5"><Wallet className="h-5 w-5 text-brand-navy" /><p className="mt-2 text-2xl font-bold text-brand-navy">{formatCurrency(totalCommission)}</p><p className="text-sm text-slate-500">Platform commission + GST</p></Card>
         </div>
       )}
-
-      <Card className="p-5">
-        <h3 className="mb-4 font-bold text-brand-navy flex items-center gap-2"><Calendar className="h-4 w-4" /> Recent Transactions</h3>
-        {txLoading ? (
-          <div className="space-y-2"><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
-        ) : transactions.length === 0 ? (
-          <div className="py-8 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-orange-50 mb-3">
-              <Wallet className="h-8 w-8 text-brand-orange" />
-            </div>
-            <p className="text-sm font-semibold text-brand-navy">No transactions yet</p>
-            <p className="text-xs text-slate-500 mt-1">Complete jobs to see earnings here</p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {transactions.slice(0, 10).map((tx) => (
-              <div key={tx._id} className="flex items-center justify-between rounded-lg border p-3 hover:bg-slate-50">
-                <div>
-                  <p className="text-sm font-medium text-brand-navy">{tx.description}</p>
-                  <p className="text-xs text-slate-500">{new Date(tx.createdAt).toLocaleDateString()}</p>
-                </div>
-                <div className={`flex items-center gap-1 font-bold ${tx.amount >= 0 ? 'text-green-600' : 'text-red-500'}`}>
-                  {tx.amount >= 0 ? '+' : ''}{formatCurrency(tx.amount)}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      <Card className="flex items-center justify-between p-5">
-        <div><p className="font-semibold">Withdraw to Bank</p><p className="text-sm text-slate-500">Add bank account in settings</p></div>
-        <Button disabled>Withdraw</Button>
+      <Card className="overflow-x-auto p-0">
+        <div className="border-b p-4"><h2 className="font-semibold text-brand-navy">Settlement history</h2><p className="text-xs text-slate-500">Only admin-approved payout records are counted as paid. This screen does not initiate withdrawals.</p></div>
+        {isLoading ? <div className="p-5"><Skeleton className="h-32" /></div> : data.length === 0 ? <p className="p-8 text-center text-sm text-slate-500">No settlement records yet. Your eligible completed bookings will appear after admin generates a settlement.</p> : <table className="w-full min-w-[760px] text-sm"><thead className="bg-slate-50 text-left text-xs uppercase text-slate-500"><tr><th className="p-3">Date</th><th className="p-3 text-right">Net collected</th><th className="p-3 text-right">Commission + GST</th><th className="p-3 text-right">Your payable</th><th className="p-3">Status</th></tr></thead><tbody>{data.map((row) => <tr key={row._id} className="border-t border-slate-100"><td className="p-3">{new Date(row.createdAt).toLocaleDateString('en-IN')}</td><td className="p-3 text-right">{formatCurrency(row.netCollected || 0)}<p className="text-xs text-slate-400">Refund: {formatCurrency(row.refundedAmount || 0)}</p></td><td className="p-3 text-right">{formatCurrency(row.totalPlatformDeduction || 0)}</td><td className="p-3 text-right font-semibold">{formatCurrency(row.providerPayable || 0)}</td><td className="p-3"><Badge status={row.status}>{row.status.replaceAll('_', ' ')}</Badge>{row.payoutReference && <p className="text-xs text-slate-500">Ref: {row.payoutReference}</p>}</td></tr>)}</tbody></table>}
       </Card>
     </div>
   );

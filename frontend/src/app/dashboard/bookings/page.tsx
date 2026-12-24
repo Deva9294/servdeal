@@ -67,8 +67,8 @@ export default function BookingsPage() {
                 <Badge status={b.status}>{b.status}</Badge>
                 <p className="font-bold">{formatCurrency(b.finalAmount ?? b.estimatedAmount ?? 0)}</p>
                 <div className="flex gap-2">
-                  {['on_the_way', 'arrived', 'in_progress'].includes(b.status) && (
-                    <Link href="/dashboard/bookings/track"><Button size="sm" variant="secondary">Track</Button></Link>
+                  {b.status === 'on_the_way' && (
+                    <Link href={`/dashboard/bookings/track?id=${b._id}`}><Button size="sm" variant="secondary">Track</Button></Link>
                   )}
                   {b.status === 'completed' && <Link href={'/dashboard/bookings/' + b._id}><Button size="sm" variant="outline">Rate Service</Button></Link>}
                   {(b.paymentStatus === 'failed' && ['pending', 'cancelled'].includes(b.status)) && (

@@ -7,7 +7,7 @@ import { ServiceIcon } from '@/components/services/ServiceIcon';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import { Star, CheckCircle2, HelpCircle } from 'lucide-react';
+import { HelpCircle, Star } from 'lucide-react';
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -48,39 +48,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-type Package = {
-  name: string;
-  price: number;
-  features: string[];
-  popular?: boolean;
-};
-
-function getPackages(basePrice: number): Package[] {
-  return [
-    {
-      name: 'Basic',
-      price: basePrice,
-      features: ['Single visit', 'Standard parts not included', '30-day service warranty'],
-    },
-    {
-      name: 'Standard',
-      price: Math.round(basePrice * 1.4),
-      features: ['Priority scheduling', 'Basic spares included', '45-day warranty', 'Free re-visit if issue persists'],
-      popular: true,
-    },
-    {
-      name: 'Premium',
-      price: Math.round(basePrice * 2),
-      features: ['Same-day slot', 'Premium parts allowance', '90-day warranty', 'Dedicated support line'],
-    },
-  ];
-}
-
 const faqsByCategory: Record<string, { q: string; a: string }[]> = {
   default: [
     { q: 'How soon can a professional arrive?', a: 'Availability depends on your area and nearby verified providers. Check the available time slots before confirming your booking. Emergency visits may incur a surcharge.' },
-    { q: 'Are prices final?', a: 'Package prices cover standard labour. Extra materials or complex issues are quoted on-site before work begins — you approve first.' },
-    { q: 'What if I am not satisfied?', a: 'Contact support within 48 hours. We arrange a free re-visit or refund per our satisfaction guarantee policy.' },
+    { q: 'How is the price calculated?', a: 'The provider sets the service fee and labour charge. Travel is calculated from the distance to your address. Any additional parts or work must be explained and approved before they are added.' },
+    { q: 'How do payments work?', a: 'The booking screen shows the selected provider’s estimate and payment split before you confirm. Available wallet balance is applied first; the remaining required advance is collected through the configured payment gateway. Refund requests are reviewed under the published refund policy.' },
   ],
 };
 
@@ -90,8 +62,6 @@ export default async function ServiceDetailPage({ params }: Props) {
   const { slug } = await params;
   const service = await getService(slug);
   if (!service) notFound();
-
-  const packages = getPackages(service.basePrice);
   const faqs = faqsByCategory[slug] || faqsByCategory.default;
   const related = (await getActiveServices()).filter((serviceItem) => serviceItem.slug !== slug).slice(0, 4);
 
@@ -108,11 +78,7 @@ export default async function ServiceDetailPage({ params }: Props) {
                 </Badge>
                 <h1 className="text-3xl font-bold md:text-4xl">{service.name}</h1>
                 <p className="mt-2 max-w-xl text-white/80">{service.description}</p>
-                <div className="mt-3 flex items-center gap-2 text-sm">
-                  <Star className="h-4 w-4 fill-brand-orange text-brand-orange" />
-                  <span className="font-semibold">4.8</span>
-                  <span className="text-white/60">(2,400+ bookings)</span>
-                </div>
+
               </div>
             </div>
             <Link href={`/dashboard/book?service=${service.slug}`}>
@@ -124,39 +90,17 @@ export default async function ServiceDetailPage({ params }: Props) {
         </div>
       </section>
 
-      <section className="py-16">
+      <section className="py-12">
         <div className="mx-auto max-w-7xl px-4 lg:px-6">
-          <h2 className="text-2xl font-bold text-brand-navy">Choose Your Package</h2>
-          <p className="mt-2 text-slate-600">All plans include background-verified professionals and digital invoice.</p>
-          <div className="mt-8 grid gap-6 md:grid-cols-3">
-            {packages.map((pkg) => (
-              <Card
-                key={pkg.name}
-                className={`relative p-6 ${pkg.popular ? 'ring-2 ring-brand-orange' : ''}`}
-              >
-                {pkg.popular && (
-                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-brand-orange px-3 py-1 text-xs font-semibold text-white">
-                    Most Popular
-                  </span>
-                )}
-                <h3 className="text-lg font-semibold text-brand-navy">{pkg.name}</h3>
-                <p className="mt-2 text-3xl font-bold text-brand-orange">₹{pkg.price}</p>
-                <ul className="mt-6 space-y-3">
-                  {pkg.features.map((f) => (
-                    <li key={f} className="flex gap-2 text-sm text-slate-600">
-                      <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <Link href={`/dashboard/book?service=${service.slug}&package=${pkg.name.toLowerCase()}`} className="mt-6 block">
-                  <Button variant={pkg.popular ? 'primary' : 'outline'} className="w-full">
-                    Select {pkg.name}
-                  </Button>
-                </Link>
-              </Card>
-            ))}
-          </div>
+          <Card className="border-brand-orange/20 p-6 sm:p-8">
+            <h2 className="text-xl font-bold text-brand-navy">Clear pricing before you book</h2>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+              Catalogue prices are indicative only. Add your location and schedule to see verified, available providers within your service area. Each provider’s service fee, labour charge and distance-based travel charge are shown before you confirm. No made-up packages or hidden provider prices.
+            </p>
+            <Link href={`/dashboard/book?service=${service.slug}`} className="mt-5 inline-block">
+              <Button>Check nearby providers and prices</Button>
+            </Link>
+          </Card>
         </div>
       </section>
 
@@ -221,7 +165,7 @@ export default async function ServiceDetailPage({ params }: Props) {
       <section className="bg-brand-orange py-12">
         <div className="mx-auto max-w-7xl px-4 text-center lg:px-6">
           <h2 className="text-2xl font-bold text-white">Need {service.name} today?</h2>
-          <p className="mt-2 text-white/90">Book in under 60 seconds. Pay securely after job completion.</p>
+          <p className="mt-2 text-white/90">Check nearby provider availability and review the price breakdown before confirming.</p>
           <Link href={`/dashboard/book?service=${service.slug}`} className="mt-6 inline-block">
             <Button variant="navy" size="lg">
               Book Now

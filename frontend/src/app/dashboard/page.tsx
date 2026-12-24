@@ -139,6 +139,7 @@ export default function CustomerDashboard() {
   });
 
   const lastCompleted = (bookings || []).find((b: { status: string }) => b.status === 'completed');
+  const activeBooking = (bookings || []).find((b: { status: string }) => b.status === 'on_the_way');
   const matchingServices = serviceSearch.trim().length >= 2
     ? activeServices.filter((service: { name: string; slug: string; description?: string; shortDescription?: string }) =>
         service.name.toLowerCase().includes(serviceSearch.trim().toLowerCase())
@@ -150,13 +151,13 @@ export default function CustomerDashboard() {
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="space-y-6 lg:col-span-2">
         {/* Hero */}
-        <Card className="overflow-hidden bg-gradient-to-r from-orange-50 to-white p-6 lg:p-8">
+        <Card className="sd-customer-welcome relative overflow-hidden border-0 bg-gradient-to-br from-[#0b1f4d] via-[#102b60] to-[#173b76] p-6 text-white shadow-xl shadow-blue-950/10 lg:p-8">
           <div className="flex items-center justify-between gap-4">
             <div className="flex-1">
-              <h1 className="text-2xl font-bold text-brand-navy">Hi {displayName}, How can we help you today?</h1>
+              <h1 className="text-2xl font-extrabold tracking-tight text-white">Hi {displayName}, how can we help you today?</h1>
               <div className="relative mt-4 max-w-xl">
-                <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                <Input placeholder="Search for a service..." value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} className="pl-10" />
+                <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-orange-500" />
+                <Input placeholder="Search for a service..." value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} className="border-white/20 bg-white text-slate-900 pl-10" />
                 {serviceSearch.trim().length >= 2 && (
                   <div className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-xl border bg-white shadow-lg">
                     {matchingServices.length ? matchingServices.map((service: { slug: string; name: string; basePrice: number }) => (
@@ -181,7 +182,7 @@ export default function CustomerDashboard() {
                     if (fallback) (fallback as HTMLElement).style.display = 'flex';
                   }}
                 />
-                <div className="fallback hidden h-32 w-32 rounded-2xl bg-brand-orange/10 items-center justify-center">
+                <div className="fallback hidden h-32 w-32 rounded-2xl bg-white/10 items-center justify-center">
                   <Wrench className="h-12 w-12 text-brand-orange" />
                 </div>
                 <div className="absolute -bottom-2 -right-2 bg-green-500 text-white text-[10px] px-2 py-0.5 rounded-full font-medium shadow-sm">Verified</div>
@@ -210,12 +211,12 @@ export default function CustomerDashboard() {
         {/* Quick Actions */}
         <div className="grid gap-3 sm:grid-cols-2">
           {quickActions.map((a) => (
-            <Link key={a.label} href={a.href}>
+            <Link key={a.label} href={a.label === 'Track Booking' ? (activeBooking?._id ? `/dashboard/bookings/track?id=${activeBooking._id}` : '/dashboard/bookings') : a.href}>
               <Card className="flex items-center gap-4 p-4 transition hover:shadow-lg">
                 <a.icon className="h-8 w-8 text-brand-orange" />
                 <div>
                   <p className="font-semibold">{a.label}</p>
-                  <p className="text-xs text-slate-500">{a.desc}</p>
+                  <p className="text-xs text-slate-500">{a.label === 'Track Booking' && !activeBooking ? 'No active booking to track' : a.desc}</p>
                 </div>
               </Card>
             </Link>

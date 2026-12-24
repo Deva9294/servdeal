@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -33,8 +33,6 @@ interface Booking {
 
 export default function ProviderBookingsPage() {
   const qc = useQueryClient();
-  const locationWatchRef = useRef<number | null>(null);
-  const [activeTrackingId, setActiveTrackingId] = useState<string | null>(null);
   const [uploadingPhotoId, setUploadingPhotoId] = useState<string | null>(null);
   const [bookingOtps, setBookingOtps] = useState<Record<string, { start: string; completion: string }>>({});
   const setBookingOtp = (id: string, kind: 'start' | 'completion', value: string) => setBookingOtps((current) => ({ ...current, [id]: { start: current[id]?.start || '', completion: current[id]?.completion || '', [kind]: value.replace(/\D/g, '').slice(0, 6) } }));
@@ -48,39 +46,7 @@ export default function ProviderBookingsPage() {
     refetchInterval: 5000,
   });
 
-  const stopTracking = useCallback(() => {
-    if (locationWatchRef.current != null) {
-      navigator.geolocation.clearWatch(locationWatchRef.current);
-      locationWatchRef.current = null;
-    }
-    setActiveTrackingId(null);
-  }, []);
 
-  const startLocationTracking = useCallback((bookingId: string) => {
-    if (!navigator.geolocation) return;
-    stopTracking();
-    setActiveTrackingId(bookingId);
-    locationWatchRef.current = navigator.geolocation.watchPosition(
-      (pos) => {
-        api.patch(`/bookings/${bookingId}/location`, {
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-        }).catch(() => undefined);
-      },
-      () => toast.error('Could not share live location'),
-      { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
-    );
-  }, [stopTracking]);
-
-  useEffect(() => () => {
-    if (locationWatchRef.current != null) navigator.geolocation.clearWatch(locationWatchRef.current);
-  }, []);
-
-  useEffect(() => {
-    const active = (bookings || []).find((item) => ['on_the_way', 'arrived', 'in_progress'].includes(item.status));
-    if (active && activeTrackingId !== active._id) startLocationTracking(active._id);
-    if (!active && activeTrackingId) stopTracking();
-  }, [bookings, activeTrackingId, startLocationTracking, stopTracking]);
 
   const acceptMutation = useMutation({
     mutationFn: (id: string) => api.post(`/bookings/${id}/accept`),
@@ -123,7 +89,6 @@ export default function ProviderBookingsPage() {
       }),
     onSuccess: (_res, id) => {
       toast.success('Provider is on the way. Customer can track your live location.');
-      startLocationTracking(String(id));
       qc.invalidateQueries({ queryKey: ['provider-bookings'] });
     },
     onError: (err: unknown) => {
@@ -165,7 +130,6 @@ export default function ProviderBookingsPage() {
     mutationFn: ({ id, otp }: { id: string; otp: string }) => api.post(`/bookings/${id}/complete`, { otp, providerNotes: '' }),
     onSuccess: (_res, id) => {
       toast.success('Service marked complete');
-      if (activeTrackingId === id.id) stopTracking();
       qc.invalidateQueries({ queryKey: ['provider-bookings'] });
     },
     onError: (err: unknown) => {

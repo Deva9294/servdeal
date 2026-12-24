@@ -34,6 +34,7 @@ export default function BookingDetailPage() {
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
   const [otpRequesting, setOtpRequesting] = useState<'start' | 'completion' | null>(null);
   const [otpNotice, setOtpNotice] = useState('');
+  const [cancelling, setCancelling] = useState(false);
 
   const { data: booking, isLoading } = useQuery({
     queryKey: ['booking', id],
@@ -77,9 +78,11 @@ export default function BookingDetailPage() {
 
   const timelineStatus = booking.status === 'paid' ? 'completed' : booking.status;
   const currentIdx = timeline.findIndex((t) => t.status === timelineStatus);
-  const finalBalanceDue = booking.advanceAmount > 0
-    ? Math.max(0, Number(booking.finalAmount ?? booking.estimatedAmount ?? 0) - Number(booking.advanceAmount || 0))
-    : 0;
+  const bookingTotal = Math.max(0, Number(booking.finalAmount ?? booking.estimatedAmount ?? 0));
+  const legacyAdvancePaid = ['paid', 'refunded'].includes(booking.advancePaymentStatus) || ['paid', 'refunded'].includes(booking.paymentStatus);
+  const recordedAdvance = Math.max(0, Number(booking.walletPaidAmount || 0)) + (legacyAdvancePaid ? Math.max(0, Number(booking.onlinePaidAmount || 0)) : 0);
+  const actualAdvanceCollected = Math.min(bookingTotal, recordedAdvance > 0 ? recordedAdvance : legacyAdvancePaid ? Math.max(0, Number(booking.advanceAmount || 0)) : 0);
+  const finalBalanceDue = Math.max(0, Math.round((bookingTotal - actualAdvanceCollected) * 100) / 100);
   const providerPos = tracking?.providerLocation
     ? [tracking.providerLocation.lat, tracking.providerLocation.lng] as [number, number]
     : undefined;
@@ -95,7 +98,7 @@ export default function BookingDetailPage() {
       <div className="flex flex-wrap items-center gap-4">
         <Badge status={booking.status}>{booking.status}</Badge>
         <span className="text-xl font-bold">{formatCurrency(booking.finalAmount ?? booking.estimatedAmount ?? 0)}</span>
-        {['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && hasCustomerLocation && (
+        {booking.status === 'on_the_way' && hasCustomerLocation && (
           <Link href={`/dashboard/bookings/track?id=${booking._id}`}>
             <Button size="sm">Live Track</Button>
           </Link>
@@ -133,6 +136,27 @@ export default function BookingDetailPage() {
         </Card>
       )}
 
+      {['pending', 'upcoming'].includes(booking.status) && (
+        <Card className="space-y-3 p-5">
+          <h3 className="font-semibold">Cancel this booking</h3>
+          <p className="text-sm text-slate-600">You can cancel before the provider starts travelling. Any confirmed collected amount will be sent to the admin refund queue for review and wallet refund.</p>
+          <Button variant="outline" disabled={cancelling} onClick={async () => {
+            if (!window.confirm('Cancel this booking? Any eligible collected amount will enter the refund review process.')) return;
+            setCancelling(true);
+            try {
+              await api.post(`/bookings/${id}/cancel`, { reason: 'Customer cancellation before service started' });
+              await queryClient.invalidateQueries({ queryKey: ['booking', id] });
+              await queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
+            } catch (error: unknown) {
+              const e = error as { response?: { data?: { message?: string } }; message?: string };
+              alert(e.response?.data?.message || e.message || 'Booking could not be cancelled.');
+            } finally {
+              setCancelling(false);
+            }
+          }}>{cancelling ? 'Cancelling…' : 'Cancel Booking'}</Button>
+        </Card>
+      )}
+
       <Card className="p-5">
         <h3 className="font-semibold mb-4">Booking Timeline</h3>
         <div className="space-y-4">
@@ -158,7 +182,7 @@ export default function BookingDetailPage() {
         <p className="font-medium">{booking.address?.line1}, {booking.address?.city}</p>
       </Card>
 
-      {['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && booking.address?.lat != null && booking.address?.lng != null && (
+      {booking.status === 'on_the_way' && booking.address?.lat != null && booking.address?.lng != null && (
         <Card className="space-y-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">Provider live tracking</h3>
@@ -170,10 +194,13 @@ export default function BookingDetailPage() {
           {!tracking?.locationFresh && <p className="text-xs text-slate-500">Provider GPS is not updating right now. The map will refresh when the provider&apos;s phone shares a new location. ETA is hidden until a fresh GPS update arrives.</p>}
         </Card>
       )}
+      {['arrived', 'in_progress'].includes(booking.status) && (
+        <Card className="p-4"><p className="text-sm font-medium text-green-700">Provider has arrived. Live GPS sharing is paused for privacy while the service is underway; booking status updates continue.</p></Card>
+      )}
       {booking.status === 'completed' && finalBalanceDue > 0 && booking.finalPaymentStatus !== 'paid' && (
         <Card className="space-y-3 p-5">
           <h3 className="font-semibold">Outstanding final balance</h3>
-          <p className="text-sm text-slate-600">Advance paid: {formatCurrency(booking.advanceAmount)} · Remaining: {formatCurrency(finalBalanceDue)}</p>
+          <p className="text-sm text-slate-600">Advance collected: {formatCurrency(actualAdvanceCollected)} · Remaining: {formatCurrency(finalBalanceDue)}</p>
           {booking.paymentMethod === 'cod' ? (
             <p className="text-sm text-amber-700">Collect this remaining parts amount in cash after service. The provider will confirm receipt.</p>
           ) : (
