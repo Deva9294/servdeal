@@ -147,9 +147,9 @@ export const createBooking = catchAsync(async (req, res) => {
       });
     }
     if (onlinePaidAmount > 0) {
-      const { payu } = await createPayuOrderForBooking(booking, req.user, onlinePaidAmount);
+      const { payment, payu } = await createPayuOrderForBooking(booking, req.user, onlinePaidAmount);
       return res.status(201).json({
-        success: true, data: booking, requiresPayment: true,
+        success: true, data: booking, requiresPayment: true, paymentId: payment._id,
         advanceAmount, walletPaidAmount, onlinePaidAmount,
         walletBalance: walletDebit?.balance ?? Math.max(0, availableWallet - walletPaidAmount),
         pricing: booking.pricingBreakdown, payu,
