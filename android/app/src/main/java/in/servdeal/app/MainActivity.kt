@@ -7,6 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -263,7 +265,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
     val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
     fun loadCustomerLocation() {
         try {
-            fusedLocationClient.lastLocation
+            fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
                 .addOnSuccessListener { location ->
                     if (location != null) {
                         latitude = location.latitude.toString()
