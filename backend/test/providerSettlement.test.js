@@ -24,7 +24,7 @@ test('settlement waits for verified completion and full collection', () => {
   assert.equal(calculateProviderSettlement({ ...base, finalPaymentStatus: 'pending' }).reason, 'customer_balance_not_fully_collected');
 });
 
-test('₹299 settlement calculates ₹5.98 commission, ₹1.08 GST and ₹292.94 provider payable', () => {
+test('₹299 settlement calculates ₹5.98 commission, ₹1.08 GST and ₹291.94 provider payable', () => {
   const result = calculateProviderSettlement(base);
   assert.equal(result.eligible, true);
   assert.equal(result.grossCollected, 299);
@@ -40,6 +40,14 @@ test('refund reduces net collected base before commission and GST', () => {
   assert.equal(result.platformCommission, 5.58);
   assert.equal(result.gstOnCommission, 1);
   assert.equal(result.providerPayable, 272.42);
+});
+
+test('legacy paid advance flag is accepted when split collection fields are absent', () => {
+  const legacy = { ...base, walletPaidAmount: 0, onlinePaidAmount: 0, advancePaymentStatus: 'paid' };
+  const result = calculateProviderSettlement(legacy);
+  assert.equal(result.eligible, true);
+  assert.equal(result.grossCollected, 299);
+  assert.equal(result.providerPayable, 291.94);
 });
 
 test('settlement is held while a refund is reserved', () => {
