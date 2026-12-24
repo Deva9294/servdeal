@@ -22,7 +22,7 @@ data class ApiResponse<T>(
 )
 data class UserDto(val id: String? = null, val name: String? = null, val email: String? = null, val phone: String? = null, val role: String? = null)
 data class ServiceItem(val _id: String? = null, val name: String? = null, val slug: String? = null, val icon: String? = null, val description: String? = null, val shortDescription: String? = null, val basePrice: Double? = null)
-data class BookingItem(val _id: String? = null, val bookingId: String? = null, val status: String? = null, val category: String? = null, val service: ServiceItem? = null, val customer: UserDto? = null, val scheduledAt: String? = null, val timeSlot: String? = null, val estimatedAmount: Double? = null)
+data class BookingItem(val _id: String? = null, val bookingId: String? = null, val status: String? = null, val category: String? = null, val service: ServiceItem? = null, val customer: UserDto? = null, val scheduledAt: String? = null, val timeSlot: String? = null, val estimatedAmount: Double? = null, val customerRating: Double? = null, val customerReview: String? = null)
 data class ProviderPricingQuote(val serviceFee: Double? = null, val labourCharge: Double? = null, val travelRatePerKm: Double? = null, val travelDistanceKm: Double? = null, val travelCharge: Double? = null, val estimatedTotal: Double? = null)
 data class NearbyProvider(val _id: String? = null, val fullName: String? = null, val shopName: String? = null, val rating: Double? = null, val reviewCount: Int? = null, val experienceYears: Int? = null, val distance: Double? = null, val pricingQuote: ProviderPricingQuote? = null, val phone: String? = null, val profilePicture: String? = null)
 
@@ -63,6 +63,7 @@ interface ServDealApi {
     @GET("services") suspend fun services(): ApiResponse<List<ServiceItem>>
     @GET("services/categories") suspend fun categories(): ApiResponse<List<Map<String, Any>>>
     @GET("bookings/my") suspend fun myBookings(@Header("Authorization") token: String): ApiResponse<List<BookingItem>>
+    @POST("reviews") suspend fun createReview(@Header("Authorization") token: String, @Body body: Map<String, @JvmSuppressWildcards Any>): ApiResponse<Map<String, Any>>
     @GET("bookings/provider") suspend fun providerBookings(@Header("Authorization") token: String): ApiResponse<List<BookingItem>>
     @POST("bookings/{id}/accept") suspend fun acceptBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
     @POST("bookings/{id}/reject") suspend fun rejectBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
