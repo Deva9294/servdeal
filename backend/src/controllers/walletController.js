@@ -9,6 +9,7 @@ import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import { sendWalletRechargeEmail } from '../services/emailService.js';
 import { verifyPayuResponseHash } from '../services/paymentService.js';
+import { getBookingWalletDebitTransactionId, isSameWalletDebitAmount } from '../services/walletPaymentService.js';
 
 const generateTxnId = () => `TXN${Date.now()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
@@ -120,7 +121,7 @@ export const debitWalletForBooking = async ({ userId, bookingId, amount }) => {
         'metadata.bookingId': String(bookingId),
       }).session(session);
       if (existingDebit) {
-        if (Number(existingDebit.amount).toFixed(2) !== debitAmount.toFixed(2)) {
+        if (!isSameWalletDebitAmount(existingDebit.amount, debitAmount)) {
           throw new AppError('This booking already has a wallet debit for a different amount. Manual reconciliation is required.', 409);
         }
         const currentWallet = await Wallet.findOne({ user: userId }).session(session);
@@ -161,7 +162,7 @@ export const debitWalletForBooking = async ({ userId, bookingId, amount }) => {
         { returnDocument: 'after', session }
       );
       if (!updated) throw new AppError('Insufficient wallet balance. Please refresh and try again.', 409);
-      const transactionId = `BOOKING-WALLET-DEBIT-${bookingId}`;
+      const transactionId = getBookingWalletDebitTransactionId(bookingId);
       await WalletTransaction.create([{
         user: userId, wallet: updated._id, transactionId, amount: debitAmount,
         type: 'debit', status: 'success',
