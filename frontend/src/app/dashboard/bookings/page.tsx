@@ -71,9 +71,9 @@ export default function BookingsPage() {
                     <Link href={`/dashboard/bookings/track?id=${b._id}`}><Button size="sm" variant="secondary">Track</Button></Link>
                   )}
                   {b.status === 'completed' && <Link href={'/dashboard/bookings/' + b._id}><Button size="sm" variant="outline">Rate Service</Button></Link>}
-                  {(b.paymentStatus === 'failed' && ['pending', 'cancelled'].includes(b.status)) && (
+                  {((b.status === 'pending' && ['pending', 'failed'].includes(b.paymentStatus || 'pending')) || (b.status === 'cancelled' && b.paymentStatus === 'failed')) && (
                     <Button size="sm" variant="outline" disabled={deleteBooking.isPending} onClick={() => {
-                      if (window.confirm('क्या आप इस Failed/Incomplete booking को अपनी Booking History से हटाना चाहते हैं? Payment और refund records सुरक्षित रहेंगे।')) {
+                      if (window.confirm('क्या आप इस Pending/Failed booking को अपनी Booking History से हटाना चाहते हैं? Pending booking तभी हटेगी जब payment शुरू न हुआ हो और wallet से कोई रकम न कटी हो। Payment और refund records सुरक्षित रहेंगे।')) {
                         deleteBooking.mutate(b._id, { onError: (error: unknown) => { const apiError = error as { response?: { data?: { message?: string } } }; window.alert(apiError.response?.data?.message || 'Booking हटाई नहीं जा सकी। कृपया payment status जाँचें।'); } });
                       }
                     }}>Delete</Button>
