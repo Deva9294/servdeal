@@ -77,9 +77,11 @@ export default function BookingDetailPage() {
 
   const timelineStatus = booking.status === 'paid' ? 'completed' : booking.status;
   const currentIdx = timeline.findIndex((t) => t.status === timelineStatus);
-  const finalBalanceDue = booking.advanceAmount > 0
-    ? Math.max(0, Number(booking.finalAmount ?? booking.estimatedAmount ?? 0) - Number(booking.advanceAmount || 0))
-    : 0;
+  const bookingTotal = Math.max(0, Number(booking.finalAmount ?? booking.estimatedAmount ?? 0));
+  const recordedAdvance = Math.max(0, Number(booking.walletPaidAmount || 0)) + Math.max(0, Number(booking.onlinePaidAmount || 0));
+  const legacyAdvancePaid = booking.advancePaymentStatus === 'paid' || booking.paymentStatus === 'paid';
+  const actualAdvanceCollected = Math.min(bookingTotal, recordedAdvance > 0 ? recordedAdvance : legacyAdvancePaid ? Math.max(0, Number(booking.advanceAmount || 0)) : 0);
+  const finalBalanceDue = Math.max(0, Math.round((bookingTotal - actualAdvanceCollected) * 100) / 100);
   const providerPos = tracking?.providerLocation
     ? [tracking.providerLocation.lat, tracking.providerLocation.lng] as [number, number]
     : undefined;
@@ -173,7 +175,7 @@ export default function BookingDetailPage() {
       {booking.status === 'completed' && finalBalanceDue > 0 && booking.finalPaymentStatus !== 'paid' && (
         <Card className="space-y-3 p-5">
           <h3 className="font-semibold">Outstanding final balance</h3>
-          <p className="text-sm text-slate-600">Advance paid: {formatCurrency(booking.advanceAmount)} · Remaining: {formatCurrency(finalBalanceDue)}</p>
+          <p className="text-sm text-slate-600">Advance collected: {formatCurrency(actualAdvanceCollected)} · Remaining: {formatCurrency(finalBalanceDue)}</p>
           {booking.paymentMethod === 'cod' ? (
             <p className="text-sm text-amber-700">Collect this remaining parts amount in cash after service. The provider will confirm receipt.</p>
           ) : (
