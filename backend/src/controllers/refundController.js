@@ -82,7 +82,11 @@ export const requestRefund = catchAsync(async (req, res) => {
 export const getMyRefunds = catchAsync(async (req, res) => {
   const { status, page = 1, limit = 20 } = req.query;
   const filter = { user: req.user._id };
-  if (status && status !== 'all') filter.status = status;
+  const validStatuses = ['pending', 'approved', 'rejected', 'processing', 'completed', 'failed'];
+  if (status && status !== 'all') {
+    if (!validStatuses.includes(status)) throw new AppError('Invalid refund status.', 400);
+    filter.status = status;
+  }
 
   const [refunds, total] = await Promise.all([
     Refund.find(filter)
@@ -101,6 +105,7 @@ export const getMyRefunds = catchAsync(async (req, res) => {
 });
 
 export const approveRefund = catchAsync(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid refund ID.', 400);
   // Compare-and-set prevents two admins from approving the same request twice.
   const refund = await Refund.findOneAndUpdate(
     { _id: req.params.id, status: 'pending' },
@@ -112,6 +117,7 @@ export const approveRefund = catchAsync(async (req, res) => {
 });
 
 export const rejectRefund = catchAsync(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid refund ID.', 400);
   const session = await mongoose.startSession();
   let refund;
   try {
@@ -136,6 +142,7 @@ export const rejectRefund = catchAsync(async (req, res) => {
 });
 
 export const processRefund = catchAsync(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid refund ID.', 400);
   const session = await mongoose.startSession();
   let outcome;
   try {
@@ -187,7 +194,11 @@ export const processRefund = catchAsync(async (req, res) => {
 export const getAdminRefunds = catchAsync(async (req, res) => {
   const { status, page = 1, limit = 50 } = req.query;
   const filter = {};
-  if (status && status !== 'all') filter.status = status;
+  const validStatuses = ['pending', 'approved', 'rejected', 'processing', 'completed', 'failed'];
+  if (status && status !== 'all') {
+    if (!validStatuses.includes(status)) throw new AppError('Invalid refund status.', 400);
+    filter.status = status;
+  }
 
   const [refunds, total] = await Promise.all([
     Refund.find(filter)
