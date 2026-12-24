@@ -79,8 +79,8 @@ export default function BookingDetailPage() {
   const timelineStatus = booking.status === 'paid' ? 'completed' : booking.status;
   const currentIdx = timeline.findIndex((t) => t.status === timelineStatus);
   const bookingTotal = Math.max(0, Number(booking.finalAmount ?? booking.estimatedAmount ?? 0));
-  const recordedAdvance = Math.max(0, Number(booking.walletPaidAmount || 0)) + Math.max(0, Number(booking.onlinePaidAmount || 0));
-  const legacyAdvancePaid = booking.advancePaymentStatus === 'paid' || booking.paymentStatus === 'paid';
+  const legacyAdvancePaid = ['paid', 'refunded'].includes(booking.advancePaymentStatus) || ['paid', 'refunded'].includes(booking.paymentStatus);
+  const recordedAdvance = Math.max(0, Number(booking.walletPaidAmount || 0)) + (legacyAdvancePaid ? Math.max(0, Number(booking.onlinePaidAmount || 0)) : 0);
   const actualAdvanceCollected = Math.min(bookingTotal, recordedAdvance > 0 ? recordedAdvance : legacyAdvancePaid ? Math.max(0, Number(booking.advanceAmount || 0)) : 0);
   const finalBalanceDue = Math.max(0, Math.round((bookingTotal - actualAdvanceCollected) * 100) / 100);
   const providerPos = tracking?.providerLocation
