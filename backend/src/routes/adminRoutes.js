@@ -30,6 +30,7 @@ router.patch('/providers/:id/shop-location/review', ctrl.reviewShopLocation);
 router.patch('/providers/:id/verify', ctrl.verifyProvider);
 router.get('/bookings', booking.getAllBookings);
 router.get('/settlements', settlement.getAdminSettlements);
+router.get('/settlements/summary', settlement.getAdminSettlementSummary);
 router.post('/settlements/booking/:bookingId/generate', settlement.generateSettlement);
 router.patch('/settlements/:id/approve', settlement.approveSettlement);
 router.patch('/settlements/:id/reject', settlement.rejectSettlement);
