@@ -21,7 +21,9 @@ data class ApiResponse<T>(
     val onlinePaidAmount: Double? = null,
     val paymentId: String? = null,
     val hashName: String? = null,
-    val hash: String? = null
+    val hash: String? = null,
+    val status: String? = null,
+    val payment: Map<String, Any>? = null
 )
 data class UserDto(val id: String? = null, val name: String? = null, val email: String? = null, val phone: String? = null, val role: String? = null)
 data class ServiceItem(val _id: String? = null, val name: String? = null, val slug: String? = null, val icon: String? = null, val description: String? = null, val shortDescription: String? = null, val basePrice: Double? = null)
@@ -61,6 +63,7 @@ interface ServDealApi {
         @Body body: Map<String, Double>
     ): ApiResponse<Map<String, Any>>
     @POST("payments/payu/checkout-pro/hash") suspend fun generatePayuCheckoutProHash(@Header("Authorization") token: String, @Body body: Map<String, @JvmSuppressWildcards Any>): ApiResponse<Map<String, Any>>
+    @GET("payments/{paymentId}/status") suspend fun paymentStatus(@Header("Authorization") token: String, @Path("paymentId") paymentId: String): ApiResponse<Map<String, Any>>
     @POST("payments/verify") suspend fun verifyPayuPayment(@Header("Authorization") token: String, @Body body: Map<String, @JvmSuppressWildcards Any>): ApiResponse<Map<String, Any>>
     @POST("auth/login") suspend fun login(@Body body: Map<String, String>): ApiResponse<UserDto>
     @GET("auth/me") suspend fun me(@Header("Authorization") token: String): ApiResponse<UserDto>
