@@ -13,11 +13,15 @@ data class ApiResponse<T>(
     val refreshToken: String? = null,
     val user: UserDto? = null,
     val message: String? = null,
-    val requiresPayment: Boolean = false
+    val requiresPayment: Boolean = false,
+    val payu: Map<String, Any>? = null,
+    val advanceAmount: Double? = null,
+    val walletPaidAmount: Double? = null,
+    val onlinePaidAmount: Double? = null
 )
 data class UserDto(val id: String? = null, val name: String? = null, val email: String? = null, val phone: String? = null, val role: String? = null)
 data class ServiceItem(val _id: String? = null, val name: String? = null, val slug: String? = null, val icon: String? = null, val description: String? = null, val shortDescription: String? = null, val basePrice: Double? = null)
-data class BookingItem(val _id: String? = null, val bookingId: String? = null, val status: String? = null, val category: String? = null, val service: ServiceItem? = null, val customer: UserDto? = null, val scheduledAt: String? = null, val timeSlot: String? = null, val estimatedAmount: Double? = null)
+data class NearbyProvider(val _id: String? = null, val fullName: String? = null, val shopName: String? = null, val rating: Double? = null, val reviewCount: Int? = null, val experienceYears: Int? = null, val distance: Double? = null, val serviceFee: Double? = null, val labourCharge: Double? = null, val travelCharge: Double? = null, val estimatedTotal: Double? = null, val phone: String? = null, val profilePicture: String? = null)
 
 interface ServDealApi {
     // Customer discovery and booking APIs use the same live backend as the website.
@@ -27,7 +31,7 @@ interface ServDealApi {
         @Query("service") serviceSlug: String? = null,
         @Query("scheduledAt") scheduledAt: String? = null,
         @Query("timeSlot") timeSlot: String? = null
-    ): ApiResponse<List<Map<String, Any>>>
+    ): ApiResponse<List<NearbyProvider>>
     @GET("providers/{id}/public") suspend fun publicProviderProfile(@Path("id") providerId: String): ApiResponse<Map<String, Any>>
     @POST("bookings") suspend fun createBooking(
         @Header("Authorization") token: String,
