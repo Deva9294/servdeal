@@ -32,7 +32,11 @@ export const getBookingCollectedAmount = (booking) => {
   const advance = Math.min(total, recordedAdvance > 0
     ? recordedAdvance
     : (booking.advancePaymentStatus === 'paid' || booking.paymentStatus === 'paid' ? money(booking.advanceAmount) : 0));
-  const final = booking.finalPaymentStatus === 'paid' ? money(Math.max(0, total - advance)) : 0;
+  // Final balance is the amount remaining after the originally agreed advance.
+  // If that advance was never collected, do not mistake the provider's balance
+  // collection for the full booking amount.
+  const advanceCommitment = Math.min(total, Math.max(advance, money(booking.advanceAmount)));
+  const final = booking.finalPaymentStatus === 'paid' ? money(Math.max(0, total - advanceCommitment)) : 0;
   return { total, advance, final, collected: money(advance + final) };
 };
 
