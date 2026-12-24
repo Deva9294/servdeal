@@ -56,10 +56,16 @@ function BookForm() {
   const [providers, setProviders] = useState<NearbyProvider[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'payu' | 'cod'>('payu');
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [walletLoading, setWalletLoading] = useState(true);
+  const [payuEnabled, setPayuEnabled] = useState(false);
 
   const price = service?.basePrice || 0;
   const selectedProviderDetails = providers.find((provider) => provider._id === selectedProvider);
   const selectedQuote = selectedProviderDetails?.pricingQuote;
+  const estimatedAdvance = selectedQuote ? Math.round((selectedQuote.travelCharge + selectedQuote.labourCharge + (paymentMethod === 'payu' ? selectedQuote.serviceFee : 0)) * 100) / 100 : 0;
+  const walletContribution = Math.min(walletBalance, estimatedAdvance);
+  const onlineDue = Math.max(0, Math.round((estimatedAdvance - walletContribution) * 100) / 100);
 
   useEffect(() => {
     let active = true;
@@ -138,6 +144,19 @@ function BookForm() {
 
   useEffect(() => { requestCoords(); }, [requestCoords]);
 
+  useEffect(() => {
+    let active = true;
+    Promise.all([api.get('/payments/wallet'), api.get('/payments/config')])
+      .then(([walletRes, configRes]) => {
+        if (!active) return;
+        setWalletBalance(Math.max(0, Number(walletRes.data?.data?.balance || 0)));
+        setPayuEnabled(Boolean(configRes.data?.payu?.enabled));
+      })
+      .catch(() => { if (active) toast.error('Wallet balance could not be loaded. Please refresh before booking.'); })
+      .finally(() => { if (active) setWalletLoading(false); });
+    return () => { active = false; };
+  }, []);
+
   const handleBook = async () => {
     if (!service) {
       toast.error('This service is not active in the current catalogue. Please choose an available service.');
@@ -178,6 +197,7 @@ function BookForm() {
       });
 
       const booking = data.data;
+      setWalletBalance(Math.max(0, Number(data.walletBalance ?? (walletBalance - Number(data.walletPaidAmount || 0)))));
       if (data.requiresPayment && data.payu) {
         const walletPart = Number(data.walletPaidAmount || 0);
         const onlinePart = Number(data.onlinePaidAmount ?? data.advanceAmount ?? 0);
@@ -314,7 +334,10 @@ function BookForm() {
       </Card>
 
       <Card className="space-y-3 p-5">
-        <h3 className="font-semibold flex items-center gap-2"><CreditCard className="h-5 w-5 text-brand-orange" /> Payment method</h3>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-semibold flex items-center gap-2"><CreditCard className="h-5 w-5 text-brand-orange" /> Payment method</h3>
+          <span className="text-sm font-semibold text-brand-navy">Wallet: {walletLoading ? 'Loading…' : formatCurrency(walletBalance)}</span>
+        </div>
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-3">
           <input type="radio" name="paymentMethod" value="payu" checked={paymentMethod === "payu"} onChange={() => setPaymentMethod("payu")} className="mt-1" />
           <span><span className="block font-medium text-slate-800">Pay online</span><span className="block text-xs text-slate-500">Pay the required advance online, including estimated parts.</span></span>
@@ -323,11 +346,21 @@ function BookForm() {
           <input type="radio" name="paymentMethod" value="cod" checked={paymentMethod === "cod"} onChange={() => setPaymentMethod("cod")} className="mt-1" />
           <span><span className="block font-medium text-slate-800">COD for parts</span><span className="block text-xs text-slate-500">Pay travel and labour advance online. Pay parts cost in cash after the work.</span></span>
         </label>
-        <p className="text-xs text-slate-500">Advance is processed securely through PayU (UPI, cards or netbanking). Provider dispatch begins only after payment confirmation.</p>
+        {selectedQuote ? (
+          <div className="rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm space-y-2">
+            <p className="font-semibold text-brand-navy">Payment breakdown (wallet is used first)</p>
+            <div className="flex justify-between"><span>Advance required</span><strong>{formatCurrency(estimatedAdvance)}</strong></div>
+            <div className="flex justify-between text-green-700"><span>Wallet deduction</span><strong>− {formatCurrency(walletContribution)}</strong></div>
+            <div className="flex justify-between"><span>PayU amount now</span><strong>{formatCurrency(onlineDue)}</strong></div>
+            <div className="border-t border-orange-200 pt-2 flex justify-between font-bold"><span>Wallet balance after booking</span><strong>{formatCurrency(Math.max(0, walletBalance - walletContribution))}</strong></div>
+            {onlineDue === 0 ? <p className="text-xs text-green-700">Your wallet covers the full advance. No PayU payment is needed.</p> : <p className="text-xs text-slate-600">Only the remaining amount will be collected through PayU.</p>}
+          </div>
+        ) : <p className="text-xs text-slate-500">Select a provider to see wallet deduction and remaining payment.</p>}
+        {!payuEnabled && selectedQuote && onlineDue > 0 ? <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">PayU is not configured. Add sufficient wallet balance or contact support before booking.</p> : null}
       </Card>
 
       {!serviceLoading && !service ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Choose an active service from the ServDeal service catalogue before booking.</p> : null}
-      <Button className="w-full" size="lg" onClick={handleBook} disabled={loading || serviceLoading || !service || !providers.some((p) => p._id === selectedProvider)}>
+      <Button className="w-full" size="lg" onClick={handleBook} disabled={loading || walletLoading || serviceLoading || !service || !providers.some((p) => p._id === selectedProvider) || (!payuEnabled && onlineDue > 0)}>
         {loading ? 'Processing...' : paymentMethod === 'cod' ? 'Pay advance & Book (COD parts)' : 'Pay advance & Book'}
       </Button>
     </div>
