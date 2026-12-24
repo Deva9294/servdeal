@@ -33,16 +33,16 @@ function ProviderJourneyTracker() {
     queryFn: async () => (await api.get('/bookings/provider')).data.data,
     refetchInterval: 15000,
   });
-  const hasActiveJourney = (bookings || []).some((booking: { status: string }) => booking.status === 'on_the_way');
+  const activeJourneyId = (bookings || []).find((booking: { _id: string; status: string }) => booking.status === 'on_the_way')?._id;
 
   useEffect(() => {
-    if (!providerProfile?.isOnline || !hasActiveJourney || !navigator.geolocation) return;
+    if (!providerProfile?.isOnline || !activeJourneyId || !navigator.geolocation) return;
     let active = true;
     const publishLocation = () => {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           if (!active) return;
-          api.patch('/providers/location', {
+          api.patch(`/bookings/${activeJourneyId}/location`, {
             lat: position.coords.latitude,
             lng: position.coords.longitude,
           }).catch(() => undefined);
@@ -57,7 +57,7 @@ function ProviderJourneyTracker() {
       active = false;
       window.clearInterval(intervalId);
     };
-  }, [providerProfile?.isOnline, hasActiveJourney]);
+  }, [providerProfile?.isOnline, activeJourneyId]);
 
   return null;
 }
