@@ -9,9 +9,16 @@ import { syncCatalogue } from './scripts/sync-services.js';
 
 const server = http.createServer(app);
 
+const socketOrigins = [...new Set([
+  ...(process.env.CLIENT_URL || 'http://localhost:3000').split(',').map((s) => s.trim()).filter(Boolean),
+  'https://servdeal-frontend.onrender.com',
+  'https://servdeal.in',
+  'https://www.servdeal.in',
+])];
+
 const io = new Server(server, {
   cors: {
-    origin: (process.env.CLIENT_URL || 'http://localhost:3000').split(',').map((s) => s.trim()),
+    origin: socketOrigins,
     credentials: true,
   },
 });
