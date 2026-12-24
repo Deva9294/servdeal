@@ -1,6 +1,7 @@
 package com.servdeal.app
 
 import okhttp3.Interceptor
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -68,7 +69,8 @@ interface ServDealApi {
     @POST("bookings/{id}/start") suspend fun startBooking(@Header("Authorization") token: String, @Path("id") id: String, @Body body: Map<String, Double> = emptyMap()): ApiResponse<BookingItem>
     @POST("bookings/{id}/arrived") suspend fun markArrived(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
     @POST("bookings/{id}/work/start") suspend fun startWork(@Header("Authorization") token: String, @Path("id") id: String, @Body body: Map<String, String>): ApiResponse<BookingItem>
-    @POST("bookings/{id}/complete") suspend fun completeBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
+    @Multipart @POST("bookings/{id}/work-photos") suspend fun uploadWorkPhoto(@Header("Authorization") token: String, @Path("id") id: String, @Part photo: MultipartBody.Part): ApiResponse<Map<String, Any>>
+    @POST("bookings/{id}/complete") suspend fun completeBooking(@Header("Authorization") token: String, @Path("id") id: String, @Body body: Map<String, String>): ApiResponse<BookingItem>
 }
 object Api {
     val client: ServDealApi by lazy {
