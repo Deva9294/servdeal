@@ -310,11 +310,35 @@ export const getBookingTracking = catchAsync(async (req, res) => {
 });
 
 export const getProviderBookings = catchAsync(async (req, res) => {
-  const provider = await Provider.findOne({ user: req.user._id });
+  const provider = await Provider.findOne({ user: req.user._id }).select('_id user');
   if (!provider) throw new AppError('Provider profile not found', 404);
 
-  // Unpaid booking drafts must never be visible to providers.
-  const filter = { provider: provider._id, paymentStatus: 'paid' };
+  // PayU can mark the Payment record paid before a later booking write fails.
+  // Treat a successful advance Payment as the source of truth and repair the
+  // booking flags when the provider inbox is opened.
+  const paidAdvancePayments = await Payment.find({
+    status: 'paid',
+    'metadata.purpose': 'booking',
+    'metadata.bookingId': { $exists: true, $ne: '' },
+    $or: [
+      { 'metadata.paymentStage': 'advance' },
+      { 'metadata.paymentStage': { $exists: false } },
+      { 'metadata.paymentStage': null },
+    ],
+  }).select('metadata.bookingId').lean();
+  const paidBookingIds = [...new Set(paidAdvancePayments
+    .map((payment) => String(payment.metadata?.bookingId || ''))
+    .filter((id) => mongoose.Types.ObjectId.isValid(id)))];
+
+  const filter = {
+    provider: provider._id,
+    deletedAt: null,
+    $or: [
+      { paymentStatus: 'paid' },
+      { advancePaymentStatus: 'paid' },
+      ...(paidBookingIds.length ? [{ _id: { $in: paidBookingIds } }] : []),
+    ],
+  };
   if (req.query.status) filter.status = req.query.status;
 
   const bookings = await Booking.find(filter)
@@ -322,19 +346,27 @@ export const getProviderBookings = catchAsync(async (req, res) => {
     .populate('customer', 'name phone avatar')
     .sort('-scheduledAt');
 
-  // Self-heal paid pending requests that may have missed the PayU callback /
-  // realtime event. The provider inbox read is also the durable fallback.
-  const pendingPaid = bookings.filter((booking) =>
-    booking.status === 'pending'
-    && booking.paymentStatus === 'paid'
-    && booking.advancePaymentStatus === 'paid'
-  );
   const io = req.app.get('io');
-  for (const booking of pendingPaid) {
+  for (const booking of bookings) {
+    const paymentIsConfirmed = paidBookingIds.includes(String(booking._id));
+    if (paymentIsConfirmed && (booking.paymentStatus !== 'paid' || booking.advancePaymentStatus !== 'paid')) {
+      booking.paymentStatus = 'paid';
+      booking.advancePaymentStatus = 'paid';
+      booking.deletedAt = null;
+      booking.deletedBy = null;
+      booking.deletionReason = '';
+      booking.timeline ||= [];
+      if (!booking.timeline.some((entry) => entry.note === 'Advance payment status repaired from confirmed PayU payment.')) {
+        booking.timeline.push({ status: booking.status, note: 'Advance payment status repaired from confirmed PayU payment.' });
+      }
+      await booking.save();
+    }
+
+    if (booking.status !== 'pending' || booking.advancePaymentStatus !== 'paid') continue;
     const title = 'New Paid Booking Request';
     const message = `New booking ${booking.bookingId} for ${booking.category}`;
     const existing = await Notification.findOne({
-      user: req.user._id,
+      user: provider.user,
       type: 'booking',
       $or: [
         { 'metadata.bookingId': String(booking._id) },
@@ -343,11 +375,11 @@ export const getProviderBookings = catchAsync(async (req, res) => {
     }).select('_id').lean();
     if (!existing) {
       await Notification.create({
-        user: req.user._id, title, message, type: 'booking',
+        user: provider.user, title, message, type: 'booking',
         metadata: { bookingId: String(booking._id), source: 'provider_inbox_recovery' },
       });
     }
-    io?.to(`user:${req.user._id}`).emit('booking:new', { bookingId: booking._id });
+    io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
   }
 
   res.json({ success: true, data: bookings });
