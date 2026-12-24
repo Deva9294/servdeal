@@ -115,6 +115,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
         } catch(e:Exception) { message = e.message ?: "Booking could not be created." }
         finally { loading = false }
     } }
+    fun selectProvider(id:String) { selectedProviderId = id }
     fun providerAction(id:String, action:String, otp:String="") { viewModelScope.launch {
         val auth = "Bearer ${token ?: ""}"
         try {
@@ -276,7 +277,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                 Text("Available providers",fontWeight=FontWeight.Bold,color=Navy)
                 vm.nearbyProviders.forEach { provider ->
                     val id=provider._id.orEmpty()
-                    Card(Modifier.fillMaxWidth().clickable{vm.selectedProviderId=id},colors=CardDefaults.cardColors(containerColor=if(vm.selectedProviderId==id) Color(0xFFFFF1E5) else Color.White)) {
+                    Card(Modifier.fillMaxWidth().clickable{vm.selectProvider(id)},colors=CardDefaults.cardColors(containerColor=if(vm.selectedProviderId==id) Color(0xFFFFF1E5) else Color.White)) {
                         Column(Modifier.padding(12.dp)) {
                             Text(provider.shopName?.takeIf{it.isNotBlank()} ?: provider.fullName ?: "Verified provider",fontWeight=FontWeight.Bold,color=Navy)
                             Text("★ ${provider.rating ?: 0.0} • ${provider.distance ?: 0.0} km away",color=Color.Gray,fontSize=12.sp)
