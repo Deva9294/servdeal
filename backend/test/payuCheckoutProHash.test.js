@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { generatePayuCheckoutProHash } from '../src/services/paymentService.js';
+import { generatePayuCheckoutProHash, verifyPayuResponseHash } from '../src/services/paymentService.js';
 
 const previousKey = process.env.PAYU_MERCHANT_KEY;
 const previousSalt = process.env.PAYU_MERCHANT_SALT;
@@ -62,6 +62,35 @@ test('CheckoutPro V2 uses HMAC-SHA256 with the merchant salt as key', () => {
   const actual = generatePayuCheckoutProHash({ hashName: 'payment', hashString: input, payment, hashType: 'V2' });
   const expected = crypto.createHmac('sha256', 'merchant-test-salt').update(input).digest('hex');
   assert.equal(actual, expected);
+});
+
+
+test('CheckoutPro payment hash rejects transaction IDs with punctuation', () => {
+  const input = 'merchant-test-key|SD-ORDER-123|299.00|ServDeal booking|customer@example.com|||||';
+  assert.throws(() => generatePayuCheckoutProHash({ hashName: 'payment', hashString: input, payment: { ...payment, gatewayOrderId: 'SD-ORDER-123' } }), /does not match/);
+});
+
+test('PayU response signatures are verified and malformed signatures fail safely', () => {
+  const payload = {
+    status: 'success',
+    firstname: 'Customer',
+    email: 'customer@example.com',
+    productinfo: 'ServDeal booking',
+    amount: '299.00',
+    txnid: 'SDORDER123',
+    key: 'merchant-test-key',
+    udf1: '', udf2: '', udf3: '', udf4: '', udf5: '',
+    udf6: '', udf7: '', udf8: '', udf9: '', udf10: '',
+  };
+  const reverse = [
+    'merchant-test-salt', payload.status, payload.udf10, payload.udf9,
+    payload.udf8, payload.udf7, payload.udf6, payload.udf5, payload.udf4,
+    payload.udf3, payload.udf2, payload.udf1, payload.email, payload.firstname,
+    payload.productinfo, payload.amount, payload.txnid, payload.key,
+  ];
+  const validHash = crypto.createHash('sha512').update(reverse.join('|')).digest('hex');
+  assert.equal(verifyPayuResponseHash({ ...payload, hash: validHash }), true);
+  assert.equal(verifyPayuResponseHash({ ...payload, hash: 'not-a-valid-hash' }), false);
 });
 
 test('CheckoutPro helper refuses missing merchant credentials', () => {
