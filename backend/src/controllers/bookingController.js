@@ -15,7 +15,6 @@ import WalletTransaction from '../models/WalletTransaction.js';
 import { debitWalletForBooking, refundWalletForBooking } from './walletController.js';
 import { calculateWalletPaymentSplit } from '../services/walletPaymentService.js';
 import { generateBookingStartOTP, verifyBookingStartOTP, generateBookingCompleteOTP, verifyBookingCompleteOTP } from '../services/otpService.js';
-import { sendSmsOtp } from '../services/smsService.js';
 import { sendOtpEmail } from '../services/emailOtpService.js';
 import BookingOTP from '../models/BookingOTP.js';
 import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
@@ -32,33 +31,20 @@ const pushTimeline = (booking, status, note) => {
   booking.timeline.push({ status, note });
 };
 
-// Prefer free Resend email delivery; use paid SMS only when email is unavailable or rejected.
-const deliverBookingOtp = async ({ email, phone, otp, purpose, label }) => {
-  const failures = [];
-  if (email) {
-    try {
-      await sendOtpEmail(email, otp, purpose);
-      return { sentVia: 'email' };
-    } catch (error) {
-      failures.push(`email: ${error?.message || 'delivery failed'}`);
-    }
-  } else {
-    failures.push('email: no registered email address');
+// Booking verification codes are delivered only to the customer's registered email via Gmail SMTP.
+const deliverBookingOtp = async ({ email, otp, purpose, label }) => {
+  if (!email) {
+    console.error(`[${label}] OTP email delivery skipped: customer email is missing.`);
+    return { sentVia: null };
   }
-
-  if (phone) {
-    try {
-      await sendSmsOtp(phone, otp);
-      return { sentVia: 'sms', emailFallback: true };
-    } catch (error) {
-      failures.push(`sms: ${error?.message || 'delivery failed'}`);
-    }
-  } else {
-    failures.push('sms: no registered mobile number');
+  try {
+    await sendOtpEmail(email, otp, purpose);
+    return { sentVia: 'email' };
+  } catch (error) {
+    // Never log the OTP, recipient address, or SMTP credentials.
+    console.error(`[${label}] Gmail SMTP delivery failed:`, error?.message || 'unknown SMTP error');
+    return { sentVia: null };
   }
-
-  console.error(`[${label}] All delivery channels failed:`, failures);
-  return { sentVia: null, failures };
 };
 
 const createPayuOrderForBooking = async (booking, user, amount, req) => {
@@ -652,19 +638,19 @@ export const sendBookingStartOTP = catchAsync(async (req, res) => {
   if (!booking) throw new AppError('OTP can be requested only for your booking after the provider arrives.', 404);
 
   const customer = await User.findById(req.user._id).select('phone email');
-  if (!customer?.phone && !customer?.email) throw new AppError('A registered mobile number or email is required for start verification.', 400);
+  if (!customer?.email) throw new AppError('Add a valid email address to your account before requesting the service-start OTP.', 400);
 
   const otp = await generateBookingStartOTP(booking._id);
   const delivery = await deliverBookingOtp({
-    email: customer.email, phone: customer.phone, otp, purpose: 'service-start',
+    email: customer.email, otp, purpose: 'service-start',
     label: 'Booking start OTP',
   });
   if (!delivery.sentVia) {
     await BookingOTP.deleteOne({ booking: booking._id });
-    throw new AppError('OTP delivery failed. Email and SMS providers could not deliver the code.', 503);
+    throw new AppError('Gmail OTP delivery failed. Check the registered email and Gmail SMTP settings, then try again.', 503);
   }
 
-  res.json({ success: true, sentVia: [delivery.sentVia], message: `Service-start OTP sent via ${delivery.sentVia}.` });
+  res.json({ success: true, sentVia: [delivery.sentVia], message: 'Service-start OTP sent to your registered email address.' });
 });
 
 export const startWork = catchAsync(async (req, res) => {
@@ -748,11 +734,11 @@ export const sendBookingCompletionOTP = catchAsync(async (req, res) => {
   if (!booking) throw new AppError('Completion OTP can be requested only for your active booking.', 404);
 
   const customer = await User.findById(req.user._id).select('phone email');
-  if (!customer?.phone && !customer?.email) throw new AppError('A registered mobile number or email is required for completion confirmation.', 400);
+  if (!customer?.email) throw new AppError('Add a valid email address to your account before requesting the completion OTP.', 400);
 
   const otp = await generateBookingCompleteOTP(booking._id);
   const delivery = await deliverBookingOtp({
-    email: customer.email, phone: customer.phone, otp, purpose: 'service-completion',
+    email: customer.email, otp, purpose: 'service-completion',
     label: 'Booking completion OTP',
   });
   if (!delivery.sentVia) {
@@ -763,7 +749,7 @@ export const sendBookingCompletionOTP = catchAsync(async (req, res) => {
     throw new AppError('OTP delivery failed. Email and SMS providers could not deliver the code.', 503);
   }
 
-  res.json({ success: true, sentVia: [delivery.sentVia], message: `Service-completion OTP sent via ${delivery.sentVia}.` });
+  res.json({ success: true, sentVia: [delivery.sentVia], message: 'Service-completion OTP sent to your registered email address.' });
 });
 
 export const completeJob = catchAsync(async (req, res) => {
