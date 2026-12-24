@@ -19,6 +19,40 @@ const pushPaymentTimeline = (booking, note) => {
   if (!exists) booking.timeline.push({ status: 'paid', note });
 };
 
+/**
+ * Dispatch a paid, still-pending booking to its already selected provider.
+ * Both the authenticated verify endpoint and PayU callback can win the race,
+ * so notification creation is idempotent and retries repair missed dispatches.
+ */
+const dispatchPaidBookingToProvider = async (booking, io) => {
+  if (!booking || booking.status !== 'pending' || booking.advancePaymentStatus !== 'paid') return false;
+  if (!booking.provider) {
+    console.error('[PayU dispatch] Paid pending booking has no assigned provider:', String(booking._id));
+    return false;
+  }
+  const provider = await Provider.findById(booking.provider).select('user').lean();
+  if (!provider?.user) {
+    console.error('[PayU dispatch] Assigned provider record/user missing for booking:', String(booking._id));
+    return false;
+  }
+  const title = 'New Paid Booking Request';
+  const message = `New booking ${booking.bookingId} for ${booking.category}`;
+  const existing = await Notification.findOne({
+    user: provider.user,
+    type: 'booking',
+    title,
+    message,
+  }).select('_id').lean();
+  if (!existing) {
+    await Notification.create({
+      user: provider.user, title, message, type: 'booking',
+      metadata: { bookingId: String(booking._id), source: 'payu_payment_confirmation' },
+    });
+  }
+  io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
+  return true;
+};
+
 const applyBookingPaymentFailure = async (payment) => {
   if (payment.metadata?.purpose !== 'booking') return null;
   const paymentStage = payment.metadata?.paymentStage || 'advance';
@@ -226,6 +260,9 @@ export const verifyPayment = catchAsync(async (req, res) => {
     ? 'Final balance received via PayU'
     : 'Advance payment received via PayU');
   await booking.save();
+  // Payment verification can be the first/only success path (the callback may
+  // arrive later and short-circuit on an already-paid Payment). Dispatch here.
+  await dispatchPaidBookingToProvider(booking, req.app.get('io'));
   await creditProviderEarningForBooking(booking._id);
 
   res.json({ success: true, data: { booking, payment } });
@@ -259,9 +296,11 @@ export const payuCallback = catchAsync(async (req, res) => {
       return res.redirect(clientUrl + '/dashboard/wallet?payment=success');
     }
     const existingBooking = await Booking.findById(payment.metadata?.bookingId);
-    return existingBooking
-      ? res.redirect(`${clientUrl}/dashboard/bookings/${existingBooking._id}?payment=success`)
-      : res.redirect(`${clientUrl}/dashboard?payment=failed`);
+    if (existingBooking) {
+      await dispatchPaidBookingToProvider(existingBooking, req.app.get('io'));
+      return res.redirect(`${clientUrl}/dashboard/bookings/${existingBooking._id}?payment=success`);
+    }
+    return res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
 
   if (status !== 'success') {
@@ -336,15 +375,11 @@ export const payuCallback = catchAsync(async (req, res) => {
         booking.advancePaymentStatus = 'paid';
         booking.paymentStatus = 'paid';
       }
-      if (booking.status === 'pending' && payment.metadata?.paymentStage !== 'final') {
-        const provider = await Provider.findById(booking.provider);
-        if (provider) {
-          const io = req.app.get('io');
-          io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
-          await Notification.create({ user: provider.user, title: 'New Paid Booking Request', message: `New booking ${booking.bookingId} for ${booking.category}`, type: 'booking' });
-        }
+      if (payment.metadata?.paymentStage !== 'final') {
+        await dispatchPaidBookingToProvider(booking, req.app.get('io'));
       }
-      booking.timeline.push({ status: 'paid', note: 'Payment received via PayU callback' });
+      booking.timeline ||= [];
+      pushPaymentTimeline(booking, 'Payment received via PayU callback');
       await booking.save();
       await creditProviderEarningForBooking(booking._id);
       await Notification.create({
