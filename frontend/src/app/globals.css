@@ -214,3 +214,47 @@ body { background-color: var(--sd-canvas); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+
+/* Live provider avatar marker on the customer booking map. */
+.sd-provider-div-icon { background: transparent !important; border: 0 !important; }
+.sd-provider-marker {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  transition: transform .8s linear;
+}
+.sd-provider-pulse {
+  position: absolute;
+  inset: 2px;
+  border: 2px solid #ff7a00;
+  border-radius: 9999px;
+  background: rgba(255,122,0,.13);
+  animation: sd-provider-pulse 1.8s ease-out infinite;
+}
+.sd-provider-avatar {
+  position: relative;
+  z-index: 1;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 3px solid #fff;
+  border-radius: 9999px;
+  background: #0b1f4d;
+  box-shadow: 0 3px 12px rgba(11,31,77,.35);
+}
+.sd-provider-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 9999px; }
+.sd-provider-avatar-fallback { color: #fff; font-weight: 800; font-size: 17px; }
+.sd-provider-marker.is-arrived .sd-provider-pulse { animation: none; border-color: #16a34a; background: rgba(22,163,74,.14); }
+.sd-provider-marker.is-arrived .sd-provider-avatar { border-color: #16a34a; }
+@keyframes sd-provider-pulse {
+  0% { transform: scale(.72); opacity: .9; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-provider-marker, .sd-provider-pulse { transition: none; animation: none !important; }
+}
