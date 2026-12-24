@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { buildPayuCheckoutProStaticHashes, generatePayuCheckoutProHash, verifyPayuResponseHash } from '../src/services/paymentService.js';
+import { buildPayuCheckoutProStaticHashes, buildPayuVerifyPaymentHash, generatePayuCheckoutProHash, verifyPayuResponseHash } from '../src/services/paymentService.js';
 
 const previousKey = process.env.PAYU_MERCHANT_KEY;
 const previousSalt = process.env.PAYU_MERCHANT_SALT;
@@ -86,6 +86,15 @@ test('CheckoutPro V2 uses HMAC-SHA256 with the merchant salt as key', () => {
 test('CheckoutPro payment hash rejects transaction IDs with punctuation', () => {
   const input = 'merchant-test-key|SD-ORDER-123|299.00|ServDeal booking|customer@example.com|||||';
   assert.throws(() => generatePayuCheckoutProHash({ hashName: 'payment', hashString: input, payment: { ...payment, gatewayOrderId: 'SD-ORDER-123' } }), /does not match/);
+});
+
+
+test('PayU Verify Payment API hash is generated from key, command, txnid and salt', () => {
+  const actual = buildPayuVerifyPaymentHash('SDORDER123');
+  const expected = crypto.createHash('sha512')
+    .update('merchant-test-key|verify_payment|SDORDER123|merchant-test-salt').digest('hex');
+  assert.equal(actual, expected);
+  assert.throws(() => buildPayuVerifyPaymentHash('SD-ORDER-123'), /Invalid PayU transaction reference/);
 });
 
 test('PayU response signatures are verified and malformed signatures fail safely', () => {
