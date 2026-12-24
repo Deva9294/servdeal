@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit';
 import * as ctrl from '../controllers/adminController.js';
 import * as booking from '../controllers/bookingController.js';
 import * as wallet from '../controllers/walletController.js';
+import * as payout from '../controllers/providerPayoutController.js';
 import { protect, restrictTo } from '../middleware/auth.js';
 
 const router = Router();
@@ -26,6 +27,9 @@ router.get('/shop-locations/pending', ctrl.getPendingShopLocationReviews);
 router.patch('/providers/:id/shop-location/review', ctrl.reviewShopLocation);
 router.patch('/providers/:id/verify', ctrl.verifyProvider);
 router.get('/bookings', booking.getAllBookings);
+router.get('/provider-payouts', payout.getAdminPayouts);
+router.patch('/provider-payouts/:id/release', payout.releaseProviderPayout);
+router.patch('/provider-payouts/:id/reject', payout.rejectProviderPayout);
 router.get('/analytics/retention', ctrl.getCustomerRetentionAnalytics);
 router.get('/wallet/stats', wallet.getWalletStats);
 router.get('/wallet/transactions', wallet.getAllWalletTransactions);
