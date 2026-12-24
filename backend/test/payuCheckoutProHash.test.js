@@ -11,24 +11,24 @@ process.env.PAYU_MERCHANT_SALT = 'merchant-test-salt';
 const payment = {
   gateway: 'payu',
   status: 'created',
-  gatewayOrderId: 'SD-ORDER-123',
+  gatewayOrderId: 'SDORDER123',
   amount: 299.00,
 };
 
 test('CheckoutPro payment hash is generated server-side and bound to stored order and amount', () => {
-  const input = 'merchant-test-key|SD-ORDER-123|299.00|ServDeal booking|customer@example.com|||||';
+  const input = 'merchant-test-key|SDORDER123|299.00|ServDeal booking|customer@example.com|||||';
   const actual = generatePayuCheckoutProHash({ hashName: 'payment', hashString: input, payment, expectedEmail: 'customer@example.com' });
   const expected = crypto.createHash('sha512').update(input + 'merchant-test-salt').digest('hex');
   assert.equal(actual, expected);
 });
 
 test('CheckoutPro payment hash rejects a different transaction ID', () => {
-  const input = 'merchant-test-key|OTHER-ORDER|299.00|ServDeal booking|customer@example.com|||||';
+  const input = 'merchant-test-key|OTHERORDER|299.00|ServDeal booking|customer@example.com|||||';
   assert.throws(() => generatePayuCheckoutProHash({ hashName: 'payment', hashString: input, payment }), /does not match/);
 });
 
 test('CheckoutPro payment hash rejects a different amount', () => {
-  const input = 'merchant-test-key|SD-ORDER-123|1.00|ServDeal booking|customer@example.com|||||';
+  const input = 'merchant-test-key|SDORDER123|1.00|ServDeal booking|customer@example.com|||||';
   assert.throws(() => generatePayuCheckoutProHash({ hashName: 'payment', hashString: input, payment }), /does not match/);
 });
 
@@ -39,7 +39,7 @@ test('CheckoutPro rejects unknown hash names and mismatched merchant key', () =>
 
 
 test('CheckoutPro payment hash rejects a different customer email', () => {
-  const input = 'merchant-test-key|SD-ORDER-123|299.00|ServDeal booking|attacker@example.com|||||';
+  const input = 'merchant-test-key|SDORDER123|299.00|ServDeal booking|attacker@example.com|||||';
   assert.throws(() => generatePayuCheckoutProHash({ hashName: 'payment', hashString: input, payment, expectedEmail: 'customer@example.com' }), /does not match/);
 });
 
@@ -58,7 +58,7 @@ test('CheckoutPro rejects paid payments and unsupported hash versions', () => {
 });
 
 test('CheckoutPro V2 uses HMAC-SHA256 with the merchant salt as key', () => {
-  const input = 'merchant-test-key|SD-ORDER-123|299.00|ServDeal booking|customer@example.com';
+  const input = 'merchant-test-key|SDORDER123|299.00|ServDeal booking|customer@example.com';
   const actual = generatePayuCheckoutProHash({ hashName: 'payment', hashString: input, payment, hashType: 'V2' });
   const expected = crypto.createHmac('sha256', 'merchant-test-salt').update(input).digest('hex');
   assert.equal(actual, expected);
