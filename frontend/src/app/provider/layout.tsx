@@ -75,11 +75,11 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
   const displayName = user?.name || 'Provider';
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 lg:flex-row">
+    <div className="sd-dashboard-shell flex min-h-screen flex-col bg-[#f4f6fb] lg:flex-row">
       <ProviderJourneyTracker />
       <DashboardSidebar items={navItems} dark mobileNav title="FIXING PROBLEMS, DELIVERING TRUST" profile={{ name: displayName, role: 'Service Provider', avatar: user?.avatar }} />
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:px-7 lg:py-4">
+        <header className="sd-dashboard-topbar sticky top-0 z-20 flex items-center justify-between gap-3 px-4 py-3 lg:px-7 lg:py-4">
           <div className="min-w-0">
             <h1 className="text-base font-bold text-brand-navy lg:text-xl">Provider Panel</h1>
             <p className="truncate text-xs text-slate-500 lg:text-sm">Welcome back, {displayName}</p>
@@ -89,7 +89,7 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
             <button onClick={logout} className="rounded-xl p-2 hover:bg-slate-100" title="Logout" aria-label="Logout"><LogOut className="h-5 w-5 text-slate-600" /></button>
           </div>
         </header>
-        <main className="min-w-0 flex-1 overflow-x-hidden p-3 pb-6 sm:p-5 lg:p-7">{children}</main>
+        <main className="sd-dashboard-content min-w-0 flex-1 overflow-x-hidden p-3 pb-6 sm:p-5 lg:p-7">{children}</main>
       </div>
     </div>
   );
