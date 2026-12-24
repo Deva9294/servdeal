@@ -22,7 +22,7 @@ export default function BookingsPage() {
   const queryClient = useQueryClient();
   const sendStartOtp = useMutation({
     mutationFn: async (bookingId: string) => api.post(`/bookings/${bookingId}/start-otp`),
-    onSuccess: () => toast.success('Service start OTP आपके registered mobile number पर भेज दिया गया है।'),
+    onSuccess: (response) => toast.success(response?.data?.message || 'Service-start OTP sent to your registered email.'),
     onError: (error: unknown) => {
       const apiError = error as { response?: { data?: { message?: string } } };
       toast.error(apiError.response?.data?.message || 'OTP भेजा नहीं जा सका। कृपया दोबारा कोशिश करें।');
