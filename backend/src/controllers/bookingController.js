@@ -3,6 +3,7 @@ import Booking from '../models/Booking.js';
 import Service from '../models/Service.js';
 import Provider from '../models/Provider.js';
 import Payment from '../models/Payment.js';
+import Refund from '../models/Refund.js';
 import Notification from '../models/Notification.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
@@ -184,6 +185,80 @@ export const createBooking = catchAsync(async (req, res) => {
   }
 });
 
+
+
+export const cancelMyBooking = catchAsync(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid booking ID.', 400);
+  const session = await mongoose.startSession();
+  let outcome;
+  try {
+    await session.withTransaction(async () => {
+      const booking = await Booking.findOne({ _id: req.params.id, customer: req.user._id }).session(session);
+      if (!booking) throw new AppError('Booking not found.', 404);
+      if (booking.status === 'cancelled') {
+        const existingRefund = await Refund.findOne({ booking: booking._id, user: req.user._id, status: { $in: ['pending', 'approved', 'processing', 'completed'] } }).session(session);
+        outcome = { booking, refund: existingRefund, alreadyCancelled: true };
+        return;
+      }
+      if (!['pending', 'upcoming'].includes(booking.status)) {
+        throw new AppError('Self-service cancellation is available only before the provider starts travelling. Contact support for an active journey or service.', 409);
+      }
+      const paymentInFlight = await Payment.exists({ booking: booking._id, status: 'created' }).session(session);
+      if (paymentInFlight || booking.paymentStatus === 'pending' || booking.advancePaymentStatus === 'pending') {
+        throw new AppError('Payment is still awaiting gateway confirmation. Please wait for the payment result before cancelling.', 409);
+      }
+
+      const advanceCollected = getActualBookingAdvanceCollected(booking);
+      const total = Math.max(0, Math.round(Number(booking.finalAmount ?? booking.estimatedAmount ?? 0) * 100) / 100);
+      const finalCollected = booking.finalPaymentStatus === 'paid'
+        ? Math.round(Math.max(0, total - advanceCollected) * 100) / 100 : 0;
+      const collected = Math.round((advanceCollected + finalCollected) * 100) / 100;
+      const refundable = Math.round(Math.max(0, collected - Number(booking.refundedAmount || 0) - Number(booking.refundReservedAmount || 0)) * 100) / 100;
+
+      let refund = null;
+      if (refundable > 0) {
+        const activeRefund = await Refund.findOne({
+          booking: booking._id, user: req.user._id,
+          status: { $in: ['pending', 'approved', 'processing'] },
+        }).session(session);
+        if (activeRefund) throw new AppError('A refund is already being processed for this booking.', 409);
+        const [createdRefund] = await Refund.create([{
+          user: req.user._id,
+          booking: booking._id,
+          payment: booking.payment,
+          amount: refundable,
+          reason: String(req.body?.reason || 'Customer cancelled before service started').slice(0, 1000),
+          status: 'pending',
+          refundMethod: 'wallet',
+          metadata: { source: 'customer_cancellation', collectedAmount: collected },
+        }], { session });
+        refund = createdRefund;
+        booking.refundReservedAmount = Math.round((Number(booking.refundReservedAmount || 0) + refundable) * 100) / 100;
+      }
+
+      booking.status = 'cancelled';
+      booking.providerLocation = null;
+      booking.etaMinutes = null;
+      booking.timeline.push({
+        status: 'cancelled',
+        note: refund ? 'Customer cancelled before service started; collected amount reserved for admin refund review.' : 'Customer cancelled before service started; no collected payment was due for refund.',
+      });
+      await booking.save({ session });
+      outcome = { booking, refund, alreadyCancelled: false };
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  const io = req.app.get('io');
+  io?.to(`booking:${req.params.id}`).emit('booking:cancelled', { bookingId: req.params.id, status: 'cancelled' });
+  res.json({
+    success: true,
+    data: outcome.booking,
+    refund: outcome.refund ? { id: outcome.refund._id, amount: outcome.refund.amount, status: outcome.refund.status } : null,
+    message: outcome.alreadyCancelled ? 'Booking was already cancelled.' : 'Booking cancelled successfully.',
+  });
+});
 
 export const deleteMyFailedBooking = catchAsync(async (req, res) => {
   // Only the owning customer can hide an unpaid/failed booking from their history.
