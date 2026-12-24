@@ -211,7 +211,7 @@ export default function CustomerDashboard() {
         {/* Quick Actions */}
         <div className="grid gap-3 sm:grid-cols-2">
           {quickActions.map((a) => (
-            <Link key={a.label} href={a.label === 'Track Booking' && activeBooking?._id ? `/dashboard/bookings/track?id=${activeBooking._id}` : a.href}>
+            <Link key={a.label} href={a.label === 'Track Booking' ? (activeBooking?._id ? `/dashboard/bookings/track?id=${activeBooking._id}` : '/dashboard/bookings') : a.href}>
               <Card className="flex items-center gap-4 p-4 transition hover:shadow-lg">
                 <a.icon className="h-8 w-8 text-brand-orange" />
                 <div>
