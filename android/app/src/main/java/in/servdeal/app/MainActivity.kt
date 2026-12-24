@@ -281,8 +281,8 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                         Column(Modifier.padding(12.dp)) {
                             Text(provider.shopName?.takeIf{it.isNotBlank()} ?: provider.fullName ?: "Verified provider",fontWeight=FontWeight.Bold,color=Navy)
                             Text("★ ${provider.rating ?: 0.0} • ${provider.distance ?: 0.0} km away",color=Color.Gray,fontSize=12.sp)
-                            Text("Service ₹${provider.serviceFee ?: 0.0} + Labour ₹${provider.labourCharge ?: 0.0} + Travel ₹${provider.travelCharge ?: 0.0}",fontSize=12.sp,color=Navy)
-                            Text("Estimated total ₹${provider.estimatedTotal ?: 0.0}",fontWeight=FontWeight.Bold,color=Orange)
+                            Text("Service ₹${provider.pricingQuote?.serviceFee ?: 0.0} + Labour ₹${provider.pricingQuote?.labourCharge ?: 0.0} + Travel ₹${provider.pricingQuote?.travelCharge ?: 0.0}",fontSize=12.sp,color=Navy)
+                            Text("Estimated total ₹${provider.pricingQuote?.estimatedTotal ?: 0.0}",fontWeight=FontWeight.Bold,color=Orange)
                             if(vm.selectedProviderId==id) Text("Selected",color=Orange,fontWeight=FontWeight.Bold)
                         }
                     }
