@@ -132,6 +132,66 @@ export const buildPayuPayload = ({
   };
 };
 
+
+// PayU CheckoutPro SDK dynamic hashes. The SDK supplies the unsigned hash string;
+// the merchant salt is appended only on this server. Hosted-checkout hashes are
+// deliberately not reused for the native SDK.
+const CHECKOUT_PRO_HASH_NAMES = new Set([
+  'payment',
+  'getBinInfo',
+  'get_eligible_payment',
+  'get_eligible_payment_options',
+  'validateVPA',
+  'get_checkout_details',
+  'checkBalanceApiHash',
+]);
+
+export const generatePayuCheckoutProHash = ({
+  hashName,
+  hashString,
+  payment,
+  postSalt = '',
+  hashType = 'V1',
+}) => {
+  const salt = getPayuSalt();
+  const merchantKey = getPayuKey();
+  if (!salt || !merchantKey) throw new Error('PayU is not configured');
+  if (!payment || payment.gateway !== 'payu' || payment.status !== 'created') {
+    throw new Error('A pending PayU payment is required');
+  }
+  if (!CHECKOUT_PRO_HASH_NAMES.has(String(hashName || ''))) {
+    throw new Error('Unsupported PayU CheckoutPro hash name');
+  }
+  if (typeof hashString !== 'string' || hashString.length < 3 || hashString.length > 4096) {
+    throw new Error('Invalid PayU CheckoutPro hash string');
+  }
+  if (typeof postSalt !== 'string' || postSalt.length > 512) {
+    throw new Error('Invalid PayU CheckoutPro postSalt');
+  }
+
+  const fields = hashString.split('|');
+  if (fields[0] !== merchantKey) {
+    throw new Error('PayU merchant key does not match');
+  }
+
+  // The payment-initiation hash is transaction-bound: the SDK-provided
+  // transaction ID and amount must match the authenticated server-side record.
+  if (hashName === 'payment') {
+    if (fields.length < 5
+      || fields[1] !== String(payment.gatewayOrderId)
+      || Number(fields[2]).toFixed(2) !== Number(payment.amount).toFixed(2)) {
+      throw new Error('PayU SDK payment hash does not match the pending payment');
+    }
+  }
+
+  const signed = hashString + salt + postSalt;
+  if (hashType === 'V2') {
+    return crypto.createHmac('sha256', salt).update(hashString).digest('hex');
+  }
+  if (hashType !== 'V1') throw new Error('Unsupported PayU CheckoutPro hash version');
+  return crypto.createHash('sha512').update(signed).digest('hex');
+};
+
 export const verifyPayuResponseHash = (data) => {
   const salt = getPayuSalt();
   if (!salt) return false;
