@@ -30,14 +30,18 @@ export const calculateProviderSettlement = (booking, policy = SETTLEMENT_POLICY)
 
   const total = money(booking.finalAmount ?? booking.estimatedAmount ?? 0);
   const advance = money(booking.advanceAmount || 0);
-  const advanceCollected = money(Number(booking.walletPaidAmount || 0) + Number(booking.onlinePaidAmount || 0));
+  const recordedAdvance = money(Number(booking.walletPaidAmount || 0) + Number(booking.onlinePaidAmount || 0));
+  // Legacy bookings may have a paid advance flag without split wallet/gateway amounts.
+  const advanceCollected = recordedAdvance > 0
+    ? recordedAdvance
+    : (booking.advancePaymentStatus === 'paid' || booking.paymentStatus === 'paid' ? advance : 0);
   const finalCollected = booking.finalPaymentStatus === 'paid' ? money(Math.max(0, total - advance)) : 0;
   const collected = money(advanceCollected + finalCollected);
   const refunded = money(booking.refundedAmount || 0);
   const reserved = money(booking.refundReservedAmount || 0);
 
-  if (booking.advancePaymentStatus !== 'paid' && advanceCollected < advance) {
-    return { eligible: false, reason: 'advance_not_fully_collected' };
+  if (advanceCollected < advance) {
+    return { eligible: false, reason: 'advance_not_fully_collected', advanceCollected, advance };
   }
   if (collected < total) return { eligible: false, reason: 'customer_balance_not_fully_collected', collected, total };
   if (reserved > 0) return { eligible: false, reason: 'refund_pending', refundReservedAmount: reserved };
