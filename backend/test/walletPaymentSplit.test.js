@@ -42,6 +42,13 @@ test('actual advance collection is used when wallet fully covered a legacy zero-
   }), 299);
 });
 
+test('pending PayU amount is not treated as collected while wallet debit is counted', () => {
+  assert.equal(getActualBookingAdvanceCollected({
+    finalAmount: 499, advanceAmount: 299, walletPaidAmount: 200, onlinePaidAmount: 99,
+    advancePaymentStatus: 'pending', paymentStatus: 'pending',
+  }), 200);
+});
+
 test('actual advance collection combines wallet and PayU split, not final balance', () => {
   assert.equal(getActualBookingAdvanceCollected({
     finalAmount: 499, advanceAmount: 299, walletPaidAmount: 200, onlinePaidAmount: 99,
