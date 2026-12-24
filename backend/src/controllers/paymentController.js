@@ -2,7 +2,7 @@ import Payment from '../models/Payment.js';
 import Booking from '../models/Booking.js';
 import Provider from '../models/Provider.js';
 import Notification from '../models/Notification.js';
-import { creditWallet, refundWalletForBooking } from './walletController.js';
+import { creditWallet, refundWalletForBooking, reverseBookingFailureRefund } from './walletController.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import {
@@ -48,6 +48,9 @@ const pushPaymentTimeline = (booking, note) => {
 };
 
 const notifyProviderOfPaidBooking = async (req, booking, payment) => {
+  if (payment.metadata?.paymentStage !== 'final' && Number(booking.walletPaidAmount || 0) > 0) {
+    await reverseBookingFailureRefund({ userId: payment.user, bookingId: booking._id });
+  }
   if (payment.metadata?.paymentStage === 'final' || booking.status !== 'pending') return;
   const provider = await Provider.findById(booking.provider);
   if (!provider?.user) return;
