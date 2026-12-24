@@ -32,6 +32,35 @@ const pushTimeline = (booking, status, note) => {
   booking.timeline.push({ status, note });
 };
 
+// Prefer free Resend email delivery; use paid SMS only when email is unavailable or rejected.
+const deliverBookingOtp = async ({ email, phone, otp, purpose, label }) => {
+  const failures = [];
+  if (email) {
+    try {
+      await sendOtpEmail(email, otp, purpose);
+      return { sentVia: 'email' };
+    } catch (error) {
+      failures.push(`email: ${error?.message || 'delivery failed'}`);
+    }
+  } else {
+    failures.push('email: no registered email address');
+  }
+
+  if (phone) {
+    try {
+      await sendSmsOtp(phone, otp);
+      return { sentVia: 'sms', emailFallback: true };
+    } catch (error) {
+      failures.push(`sms: ${error?.message || 'delivery failed'}`);
+    }
+  } else {
+    failures.push('sms: no registered mobile number');
+  }
+
+  console.error(`[${label}] All delivery channels failed:`, failures);
+  return { sentVia: null, failures };
+};
+
 const createPayuOrderForBooking = async (booking, user, amount, req) => {
   const payAmount = Math.round(Number(amount ?? booking.advanceAmount ?? booking.estimatedAmount ?? 0) * 100) / 100;
   if (!payAmount || payAmount < 1) throw new AppError('Invalid booking amount', 400);
@@ -626,18 +655,16 @@ export const sendBookingStartOTP = catchAsync(async (req, res) => {
   if (!customer?.phone && !customer?.email) throw new AppError('A registered mobile number or email is required for start verification.', 400);
 
   const otp = await generateBookingStartOTP(booking._id);
-  const deliveries = await Promise.allSettled([
-    customer.phone ? sendSmsOtp(customer.phone, otp) : Promise.reject(new Error('No registered mobile number')),
-    customer.email ? sendOtpEmail(customer.email, otp, 'service-start') : Promise.reject(new Error('No registered email address')),
-  ]);
-  const sentVia = deliveries.flatMap((result, index) => result.status === 'fulfilled' ? [index === 0 ? 'sms' : 'email'] : []);
-  if (!sentVia.length) {
+  const delivery = await deliverBookingOtp({
+    email: customer.email, phone: customer.phone, otp, purpose: 'service-start',
+    label: 'Booking start OTP',
+  });
+  if (!delivery.sentVia) {
     await BookingOTP.deleteOne({ booking: booking._id });
-    console.error('[Booking start OTP] All delivery channels failed:', deliveries.map((r) => r.status === 'rejected' ? r.reason?.message : ''));
-    throw new AppError('OTP delivery failed. Configure SMS or Resend email and try again.', 503);
+    throw new AppError('OTP delivery failed. Email and SMS providers could not deliver the code.', 503);
   }
 
-  res.json({ success: true, sentVia, message: `Service-start OTP sent via ${sentVia.join(' and ')}.` });
+  res.json({ success: true, sentVia: [delivery.sentVia], message: `Service-start OTP sent via ${delivery.sentVia}.` });
 });
 
 export const startWork = catchAsync(async (req, res) => {
@@ -724,21 +751,19 @@ export const sendBookingCompletionOTP = catchAsync(async (req, res) => {
   if (!customer?.phone && !customer?.email) throw new AppError('A registered mobile number or email is required for completion confirmation.', 400);
 
   const otp = await generateBookingCompleteOTP(booking._id);
-  const deliveries = await Promise.allSettled([
-    customer.phone ? sendSmsOtp(customer.phone, otp) : Promise.reject(new Error('No registered mobile number')),
-    customer.email ? sendOtpEmail(customer.email, otp, 'service-completion') : Promise.reject(new Error('No registered email address')),
-  ]);
-  const sentVia = deliveries.flatMap((result, index) => result.status === 'fulfilled' ? [index === 0 ? 'sms' : 'email'] : []);
-  if (!sentVia.length) {
+  const delivery = await deliverBookingOtp({
+    email: customer.email, phone: customer.phone, otp, purpose: 'service-completion',
+    label: 'Booking completion OTP',
+  });
+  if (!delivery.sentVia) {
     await BookingOTP.updateOne(
       { booking: booking._id },
       { $unset: { completeOTP: 1, completeOTPExpires: 1 }, $set: { completeOTPVerified: false } }
     );
-    console.error('[Booking completion OTP] All delivery channels failed:', deliveries.map((r) => r.status === 'rejected' ? r.reason?.message : ''));
-    throw new AppError('OTP delivery failed. Configure SMS or Resend email and try again.', 503);
+    throw new AppError('OTP delivery failed. Email and SMS providers could not deliver the code.', 503);
   }
 
-  res.json({ success: true, sentVia, message: `Service-completion OTP sent via ${sentVia.join(' and ')}.` });
+  res.json({ success: true, sentVia: [delivery.sentVia], message: `Service-completion OTP sent via ${delivery.sentVia}.` });
 });
 
 export const completeJob = catchAsync(async (req, res) => {
