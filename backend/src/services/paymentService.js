@@ -97,6 +97,8 @@ export const buildPayuPayload = ({
   purpose,
   bookingId,
   paymentId,
+  clientIp,
+  deviceInfo,
 }) => {
   if (!isPayuConfigured()) {
     throw new Error('PayU is not configured. Add PAYU_MERCHANT_KEY and PAYU_MERCHANT_SALT to the backend environment.');
@@ -113,6 +115,12 @@ export const buildPayuPayload = ({
     surl: `${process.env.SERVER_URL || process.env.CLIENT_URL || 'http://localhost:5000'}/api/v1/payments/payu/callback`,
     furl: `${process.env.SERVER_URL || process.env.CLIENT_URL || 'http://localhost:5000'}/api/v1/payments/payu/callback`,
     service_provider: 'payu_paisa',
+    // PayU UPI Intent: lets supported Android browsers open the installed UPI app.
+    pg: 'UPI',
+    bankcode: 'INTENT',
+    txn_s2s_flow: '4',
+    s2s_client_ip: String(clientIp || '127.0.0.1').replace(/^::ffff:/, ''),
+    s2s_device_info: String(deviceInfo || 'Mozilla/5.0'),
     udf1: purpose || '',
     udf2: bookingId ? String(bookingId) : '',
     udf3: paymentId ? String(paymentId) : '',

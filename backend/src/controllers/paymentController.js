@@ -160,6 +160,8 @@ export const createOrder = catchAsync(async (req, res) => {
       phone: req.user.phone || '',
       purpose: 'wallet',
       paymentId: String(payment._id),
+      clientIp: req.ip,
+      deviceInfo: req.get('user-agent'),
     });
     return res.json({ success: true, gateway: 'payu', paymentId: payment._id, amount: payment.amount, payu: payuPayload });
   }
@@ -222,6 +224,8 @@ export const createOrder = catchAsync(async (req, res) => {
     purpose: 'booking_final',
     bookingId: String(booking._id),
     paymentId: String(payment._id),
+    clientIp: req.ip,
+    deviceInfo: req.get('user-agent'),
   });
 
   res.json({
