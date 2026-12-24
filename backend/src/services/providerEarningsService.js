@@ -8,6 +8,24 @@ import Notification from '../models/Notification.js';
 const money = (value) => Math.round((Math.max(0, Number(value) || 0) + Number.EPSILON) * 100) / 100;
 const transactionIdFor = (bookingId) => `PROVIDER-EARNING-${String(bookingId)}`;
 
+export const calculateProviderNetEarning = (grossCollected, refundedAmount = 0, commissionRate = 0.02, gstRateOnCommission = 0.18) => {
+  const gross = money(grossCollected);
+  const refunded = money(refundedAmount);
+  if (![gross, refunded, commissionRate, gstRateOnCommission].every(Number.isFinite)
+    || refunded > gross || commissionRate < 0 || commissionRate > 1 || gstRateOnCommission < 0 || gstRateOnCommission > 1) {
+    throw new Error('Invalid provider earning calculation inputs.');
+  }
+  const netCollected = money(gross - refunded);
+  const platformCommission = money(netCollected * commissionRate);
+  const gstOnCommission = money(platformCommission * gstRateOnCommission);
+  return {
+    grossCollected: gross, refundedAmount: refunded, netCollected, commissionRate,
+    platformCommission, gstRateOnCommission, gstOnCommission,
+    totalPlatformDeduction: money(platformCommission + gstOnCommission),
+    providerPayable: money(netCollected - platformCommission - gstOnCommission),
+  };
+};
+
 export const getBookingCollectedAmount = (booking) => {
   const total = money(booking.finalAmount ?? booking.estimatedAmount);
   const recordedAdvance = money(booking.walletPaidAmount) + money(booking.onlinePaidAmount);
@@ -40,13 +58,8 @@ export const creditProviderEarningForBooking = async (bookingId) => {
       if (!provider) return;
       const commissionRate = Math.min(1, Math.max(0, Number(process.env.SERVDEAL_PROVIDER_COMMISSION_RATE ?? 0.02)));
       const gstRate = Math.min(1, Math.max(0, Number(process.env.SERVDEAL_COMMISSION_GST_RATE ?? 0.18)));
-      const commission = money(amounts.collected * commissionRate);
-      const gst = money(commission * gstRate);
-      const refunded = money(booking.refundedAmount);
-      const netBase = money(Math.max(0, amounts.collected - refunded));
-      const netCommission = money(netBase * commissionRate);
-      const netGst = money(netCommission * gstRate);
-      const payable = money(Math.max(0, netBase - netCommission - netGst));
+      const calculation = calculateProviderNetEarning(amounts.collected, booking.refundedAmount, commissionRate, gstRate);
+      const payable = calculation.providerPayable;
       if (payable <= 0) return;
 
       let wallet = await Wallet.findOne({ user: provider.user }).session(session);
@@ -76,7 +89,7 @@ export const creditProviderEarningForBooking = async (bookingId) => {
         message: `₹${payable.toFixed(2)} net earning for booking ${booking.bookingId} has been added to your withdrawable wallet.`,
         type: 'payment', metadata: { bookingId: String(booking._id), amount: payable, transactionId: txnId },
       }], { session });
-      outcome = { credited: true, amount: payable, balance: updated.balance, commission: netCommission, gst: netGst, transactionId: txnId };
+      outcome = { credited: true, amount: payable, balance: updated.balance, commission: calculation.platformCommission, gst: calculation.gstOnCommission, transactionId: txnId };
     });
   } finally { await session.endSession(); }
   return outcome;
