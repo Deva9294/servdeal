@@ -9,14 +9,17 @@ import { AppError } from '../utils/AppError.js';
 
 
 export const getCollectedBreakdown = (booking) => {
+  const total = Math.max(0, Math.round(Number(booking.finalAmount ?? booking.estimatedAmount ?? 0) * 100) / 100);
   const walletOnlinePaid = Math.round((Number(booking.walletPaidAmount || 0) + Number(booking.onlinePaidAmount || 0)) * 100) / 100;
   // Prefer actual wallet/gateway collection. Legacy advanceAmount is accepted
   // only when a payment status confirms that the advance was collected.
-  const advancePaid = walletOnlinePaid > 0 ? walletOnlinePaid
+  const recordedAdvance = walletOnlinePaid > 0 ? walletOnlinePaid
     : (booking.advancePaymentStatus === 'paid' || booking.paymentStatus === 'paid'
       ? Math.round(Number(booking.advanceAmount || 0) * 100) / 100 : 0);
+  const advancePaid = Math.min(total, Math.max(0, recordedAdvance));
+  // Final collection is the remaining balance after the actual advance received.
   const finalPaid = booking.finalPaymentStatus === 'paid'
-    ? Math.round(Math.max(0, Number(booking.finalAmount || 0) - Number(booking.advanceAmount || 0)) * 100) / 100 : 0;
+    ? Math.round(Math.max(0, total - advancePaid) * 100) / 100 : 0;
   return { advancePaid, finalPaid, totalPaid: Math.round((advancePaid + finalPaid) * 100) / 100 };
 };
 
