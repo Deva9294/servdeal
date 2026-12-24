@@ -70,8 +70,25 @@ export const getDashboardStats = catchAsync(async (req, res) => {
 });
 
 export const getUsers = catchAsync(async (req, res) => {
-  const users = await User.find().select('-password -otp -otpExpires -refreshToken').sort('-createdAt').limit(100);
-  res.json({ success: true, data: users });
+  const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 25));
+  const search = String(req.query.search || '').trim().slice(0, 100);
+  const role = String(req.query.role || '').trim();
+  const filter = {};
+  if (role && ['customer', 'provider', 'worker', 'employer', 'employee', 'admin', 'superadmin'].includes(role)) {
+    filter.role = role;
+  }
+  if (search) {
+    const escaped = search.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');
+    const matcher = new RegExp(escaped, 'i');
+    filter.$or = [{ name: matcher }, { email: matcher }, { phone: matcher }, { city: matcher }];
+  }
+  const [users, total] = await Promise.all([
+    User.find(filter).select('-password -otp -otpExpires -refreshToken').sort('-createdAt')
+      .skip((page - 1) * limit).limit(limit).lean(),
+    User.countDocuments(filter),
+  ]);
+  res.json({ success: true, data: { users, pagination: { page, limit, total, pages: Math.ceil(total / limit) } } });
 });
 
 export const updateUser = catchAsync(async (req, res) => {
