@@ -179,6 +179,7 @@ export const generatePayuCheckoutProHash = ({
   // transaction ID and amount must match the authenticated server-side record.
   if (hashName === 'payment') {
     if (fields.length < 5
+      || !/^[A-Za-z0-9]{1,25}$/.test(fields[1] || '')
       || fields[1] !== String(payment.gatewayOrderId)
       || Number(fields[2]).toFixed(2) !== Number(payment.amount).toFixed(2)
       || (expectedEmail && String(fields[4] || '').toLowerCase() !== String(expectedEmail).toLowerCase())) {
