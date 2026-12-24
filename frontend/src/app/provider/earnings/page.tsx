@@ -20,7 +20,7 @@ interface Transaction {
 }
 
 export default function ProviderEarningsPage() {
-  const { data: wallet, isLoading } = useQuery({
+  const { data: wallet, isLoading, refetch: refetchWallet } = useQuery({
     queryKey: ['wallet'],
     queryFn: async () => {
       const res = await api.get('/payments/wallet');
@@ -94,7 +94,7 @@ export default function ProviderEarningsPage() {
     try {
       await api.post('/providers/me/payouts', { amount, method: payoutMethod });
       setPayoutAmount('');
-      await Promise.all([fetchPayouts(), fetchTransactions()]);
+      await Promise.all([fetchPayouts(), fetchTransactions(), refetchWallet()]);
       window.alert('Payout request submitted. Amount deducted from available wallet and moved to pending payout.');
     } catch (error: unknown) {
       const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
