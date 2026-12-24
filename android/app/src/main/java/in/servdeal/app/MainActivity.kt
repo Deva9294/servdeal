@@ -216,7 +216,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                 // Keep PayU's secure default WebView configuration.
             }
 
-            override fun generateHash(valueMap: HashMap<String, String>, hashGenerationListener: PayUHashGenerationListener) {
+            override fun generateHash(valueMap: HashMap<String, String?>, hashGenerationListener: PayUHashGenerationListener) {
                 val hashName = valueMap[PayUCheckoutProConstants.CP_HASH_NAME]
                 val hashString = valueMap[PayUCheckoutProConstants.CP_HASH_STRING]
                 val hashType = valueMap[PayUCheckoutProConstants.CP_HASH_TYPE] ?: "V1"
