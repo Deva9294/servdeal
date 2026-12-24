@@ -200,6 +200,28 @@ export const createOrder = catchAsync(async (req, res) => {
 });
 
 // Verify PayU payment (API endpoint after redirect)
+export const getPaymentStatus = catchAsync(async (req, res) => {
+  const payment = await Payment.findOne({
+    _id: req.params.paymentId,
+    user: req.user._id,
+    gateway: 'payu',
+  }).select('_id amount status gateway createdAt updatedAt metadata');
+  if (!payment) throw new AppError('PayU payment not found for this account.', 404);
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    success: true,
+    data: {
+      paymentId: payment._id,
+      amount: payment.amount,
+      status: payment.status,
+      gateway: payment.gateway,
+      createdAt: payment.createdAt,
+      updatedAt: payment.updatedAt,
+      bookingId: payment.metadata?.bookingId || null,
+    },
+  });
+});
+
 export const verifyPayment = catchAsync(async (req, res) => {
   const valid = verifyPayuResponseHash(req.body);
   if (!valid) throw new AppError('Payment verification failed — invalid signature', 400);
