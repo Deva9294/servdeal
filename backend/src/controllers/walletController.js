@@ -209,6 +209,78 @@ export const refundWalletForBooking = async ({ userId, bookingId, amount, reason
   return result;
 };
 
+/** Reverse an automated booking-failure refund if PayU later confirms the charge was captured. */
+export const reverseBookingFailureRefund = async ({ userId, bookingId }) => {
+  const session = await Wallet.startSession();
+  let result = { reversed: 0, duplicate: false };
+  try {
+    await session.withTransaction(async () => {
+      const originalRefund = await WalletTransaction.findOne({
+        user: userId,
+        type: 'refund',
+        status: 'success',
+        'metadata.bookingId': String(bookingId),
+        'metadata.source': 'booking_failure_refund',
+      }).session(session);
+      if (!originalRefund) return;
+
+      const reversalId = `BOOKING-REFUND-REVERSAL-${bookingId}`;
+      const existingReversal = await WalletTransaction.findOne({
+        user: userId,
+        type: 'debit',
+        status: 'success',
+        transactionId: reversalId,
+      }).session(session);
+      if (existingReversal) {
+        const wallet = await Wallet.findOne({ user: userId }).session(session);
+        result = { reversed: 0, duplicate: true, balance: wallet?.balance ?? null };
+        return;
+      }
+
+      const amount = Math.round(Number(originalRefund.amount) * 100) / 100;
+      if (!Number.isFinite(amount) || amount <= 0) return;
+      let wallet = await Wallet.findOne({ user: userId }).session(session);
+      if (!wallet) {
+        const created = await Wallet.create([{ user: userId, balance: 0 }], { session });
+        wallet = created[0];
+      }
+      const updated = await Wallet.findOneAndUpdate(
+        { _id: wallet._id },
+        { $inc: { balance: -amount } },
+        { returnDocument: 'after', session }
+      );
+      await WalletTransaction.create([{
+        user: userId,
+        wallet: updated._id,
+        transactionId: reversalId,
+        amount,
+        type: 'debit',
+        status: 'success',
+        description: `Reversal of booking wallet refund after PayU payment capture for ${bookingId}`,
+        metadata: {
+          source: 'booking_failure_refund_reversal',
+          bookingId: String(bookingId),
+          originalRefundTransactionId: originalRefund.transactionId,
+          withdrawable: false,
+        },
+        processedAt: new Date(),
+      }], { session });
+      await User.findByIdAndUpdate(userId, { $inc: { walletBalance: -amount } }, { session });
+      await Notification.create([{
+        user: userId,
+        title: 'Booking Payment Reconciled',
+        message: `₹${amount.toLocaleString('en-IN')} wallet refund was reversed because PayU later confirmed the booking payment as captured.`,
+        type: 'payment',
+        metadata: { transactionId: reversalId, bookingId: String(bookingId), amount },
+      }], { session });
+      result = { reversed: amount, balance: updated.balance, transactionId: reversalId };
+    });
+  } finally {
+    await session.endSession();
+  }
+  return result;
+};
+
 export const getWallet = catchAsync(async (req, res) => {
   let wallet = await Wallet.findOne({ user: req.user._id });
   if (!wallet) wallet = await Wallet.create({ user: req.user._id });

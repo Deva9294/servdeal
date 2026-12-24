@@ -2,20 +2,71 @@ import Payment from '../models/Payment.js';
 import Booking from '../models/Booking.js';
 import Provider from '../models/Provider.js';
 import Notification from '../models/Notification.js';
-import { creditWallet, refundWalletForBooking } from './walletController.js';
+import { creditWallet, refundWalletForBooking, reverseBookingFailureRefund } from './walletController.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import {
   buildPayuPayload,
   verifyPayuResponseHash,
   isPayuConfigured,
+  generatePayuCheckoutProHash,
+  verifyPayuTransaction,
 } from '../services/paymentService.js';
 import { getBookingPaymentFailurePatch, PAYU_RETRYABLE_STATUSES } from '../services/paymentStateService.js';
+
+// Generate a native CheckoutPro SDK hash for the authenticated user's pending payment.
+export const generateCheckoutProHash = catchAsync(async (req, res) => {
+  const { paymentId, hashName, hashString, postSalt = '', hashType = 'V1' } = req.body || {};
+  if (!paymentId || !hashName || !hashString) {
+    throw new AppError('paymentId, hashName and hashString are required.', 400);
+  }
+  const payment = await Payment.findOne({
+    _id: paymentId,
+    user: req.user._id,
+    gateway: 'payu',
+    status: 'created',
+  });
+  if (!payment) throw new AppError('Pending PayU payment not found for this account.', 404);
+  if (Date.now() - new Date(payment.createdAt).getTime() > 30 * 60 * 1000) {
+    throw new AppError('This PayU payment session has expired. Create a new payment order.', 409);
+  }
+
+  let hash;
+  try {
+    hash = generatePayuCheckoutProHash({ hashName, hashString, payment, expectedEmail: req.user.email, postSalt, hashType });
+  } catch (error) {
+    throw new AppError(error.message || 'Unable to generate PayU CheckoutPro hash.', 400);
+  }
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, hashName, hash });
+});
 
 // Create PayU order for a completed booking (post-service payment)
 const pushPaymentTimeline = (booking, note) => {
   const exists = booking.timeline?.some((entry) => entry.note === note);
   if (!exists) booking.timeline.push({ status: 'paid', note });
+};
+
+const notifyProviderOfPaidBooking = async (req, booking, payment) => {
+  if (payment.metadata?.paymentStage !== 'final' && Number(booking.walletPaidAmount || 0) > 0) {
+    await reverseBookingFailureRefund({ userId: payment.user, bookingId: booking._id });
+  }
+  if (payment.metadata?.paymentStage === 'final' || booking.status !== 'pending') return;
+  const provider = await Provider.findById(booking.provider);
+  if (!provider?.user) return;
+  const claimed = await Payment.findOneAndUpdate(
+    { _id: payment._id, 'metadata.providerNotificationSentAt': { $exists: false } },
+    { $set: { 'metadata.providerNotificationSentAt': new Date() } },
+    { returnDocument: 'after' }
+  );
+  if (!claimed) return;
+  await Notification.create({
+    user: provider.user,
+    title: 'New Paid Booking Request',
+    message: `New booking ${booking.bookingId} for ${booking.category}`,
+    type: 'booking',
+  });
+  req.app.get('io')?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
 };
 
 const applyBookingPaymentFailure = async (payment) => {
@@ -64,7 +115,7 @@ export const createOrder = catchAsync(async (req, res) => {
       user: req.user._id,
       amount: Math.round(amount * 100) / 100,
       gateway: 'payu',
-      gatewayOrderId: 'WAL-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10),
+      gatewayOrderId: 'SD' + Date.now() + Math.random().toString(36).slice(2, 10).toUpperCase(),
       status: 'created',
       invoiceNumber: 'WAL-INV-' + Date.now(),
       metadata: { purpose: 'wallet' },
@@ -120,7 +171,7 @@ export const createOrder = catchAsync(async (req, res) => {
     user: req.user._id,
     amount: payAmount,
     gateway: 'payu',
-    gatewayOrderId: `ORD-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+    gatewayOrderId: `SD${Date.now()}${Math.random().toString(36).slice(2, 10).toUpperCase()}`,
     status: 'created',
     invoiceNumber: `INV-${Date.now()}`,
     metadata: { purpose: 'booking', paymentStage: 'final', bookingId: String(booking._id) },
@@ -153,13 +204,126 @@ export const createOrder = catchAsync(async (req, res) => {
 });
 
 // Verify PayU payment (API endpoint after redirect)
+export const getPaymentStatus = catchAsync(async (req, res) => {
+  const payment = await Payment.findOne({
+    _id: req.params.paymentId,
+    user: req.user._id,
+    gateway: 'payu',
+  }).select('_id amount status gateway createdAt updatedAt metadata');
+  if (!payment) throw new AppError('PayU payment not found for this account.', 404);
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    success: true,
+    data: {
+      paymentId: payment._id,
+      amount: payment.amount,
+      status: payment.status,
+      gateway: payment.gateway,
+      createdAt: payment.createdAt,
+      updatedAt: payment.updatedAt,
+      bookingId: payment.metadata?.bookingId || null,
+    },
+  });
+});
+
+export const reconcilePayuPayment = catchAsync(async (req, res) => {
+  const payment = await Payment.findOne({
+    _id: req.params.paymentId,
+    user: req.user._id,
+    gateway: 'payu',
+  });
+  if (!payment) throw new AppError('PayU payment not found for this account.', 404);
+  // Reconcile even when the Payment row is already marked paid. The database status
+  // update and downstream fulfillment (wallet ledger credit / booking update) are
+  // separate operations; a prior request may have crashed between them. Fulfillment
+  // helpers are idempotent, so replaying PayU's authoritative result safely repairs it.
+  const verification = await verifyPayuTransaction(String(payment.gatewayOrderId));
+  if (!verification.found) {
+    return res.json({
+      success: true,
+      data: { paymentId: payment._id, status: payment.status, message: verification.message },
+    });
+  }
+
+  const details = verification.details;
+  const verifiedAmount = Number(details.amt ?? details.amount ?? details.transaction_amount);
+  if (!Number.isFinite(verifiedAmount) || verifiedAmount.toFixed(2) !== Number(payment.amount).toFixed(2)) {
+    throw new AppError('PayU verified amount does not match the stored payment.', 409);
+  }
+
+  const gatewayStatus = String(details.status || '').toLowerCase();
+  const unmappedStatus = String(details.unmappedstatus || '').toLowerCase();
+  const isCaptured = gatewayStatus === 'success' && unmappedStatus === 'captured';
+
+  if (isCaptured) {
+    let paidPayment = await Payment.findOneAndUpdate(
+      { _id: payment._id, status: { $in: PAYU_RETRYABLE_STATUSES } },
+      { $set: { status: 'paid', gatewayPaymentId: String(details.mihpayid || '') } },
+      { returnDocument: 'after' }
+    );
+    if (!paidPayment) paidPayment = await Payment.findById(payment._id);
+    if (!paidPayment || paidPayment.status !== 'paid') {
+      throw new AppError('PayU transaction could not be reconciled.', 409);
+    }
+
+    if (paidPayment.metadata?.purpose === 'wallet') {
+      await creditWallet({
+        userId: paidPayment.user, paymentId: paidPayment._id, amount: Number(paidPayment.amount),
+        gateway: 'payu', gatewayOrderId: paidPayment.gatewayOrderId,
+        gatewayPaymentId: String(details.mihpayid || ''),
+        description: 'Wallet top-up via PayU', processedBy: 'payu_reconcile',
+        ip: req.ip, userAgent: req.get('user-agent'),
+      });
+      return res.json({ success: true, data: { paymentId: paidPayment._id, status: 'paid', amount: paidPayment.amount } });
+    }
+
+    const booking = await Booking.findById(paidPayment.metadata?.bookingId);
+    if (!booking) throw new AppError('Booking not found for the verified payment.', 404);
+    if (paidPayment.metadata?.paymentStage !== 'final') {
+      booking.deletedAt = null;
+      booking.deletedBy = null;
+      booking.deletionReason = '';
+      booking.advancePaymentStatus = 'paid';
+      booking.paymentStatus = 'paid';
+    } else {
+      booking.finalPaymentStatus = 'paid';
+    }
+    booking.payuTxnId = String(details.mihpayid || '');
+    pushPaymentTimeline(booking, paidPayment.metadata?.paymentStage === 'final'
+      ? 'Final balance received via PayU verification'
+      : 'Advance payment received via PayU verification');
+    await booking.save();
+    await notifyProviderOfPaidBooking(req, booking, paidPayment);
+    return res.json({ success: true, data: { paymentId: paidPayment._id, status: 'paid', amount: paidPayment.amount, bookingId: booking._id } });
+  }
+
+  if (gatewayStatus === 'failure' || unmappedStatus === 'failed') {
+    const failedPayment = await Payment.findOneAndUpdate(
+      { _id: payment._id, status: { $in: PAYU_RETRYABLE_STATUSES } },
+      { $set: { status: 'failed', gatewayPaymentId: String(details.mihpayid || '') } },
+      { returnDocument: 'after' }
+    );
+    if (failedPayment) await applyBookingPaymentFailure(failedPayment);
+    const latest = await Payment.findById(payment._id);
+    return res.json({ success: true, data: { paymentId: payment._id, status: latest?.status || 'failed', amount: payment.amount } });
+  }
+
+  return res.json({
+    success: true,
+    data: { paymentId: payment._id, status: 'created', message: 'PayU has not captured this transaction yet.' },
+  });
+});
+
 export const verifyPayment = catchAsync(async (req, res) => {
   const valid = verifyPayuResponseHash(req.body);
   if (!valid) throw new AppError('Payment verification failed — invalid signature', 400);
 
   const { txnid, mihpayid, status, amount } = req.body;
-  let payment = await Payment.findOne({ gatewayOrderId: String(txnid) });
+  let payment = await Payment.findOne({ gatewayOrderId: String(txnid), gateway: 'payu' });
   if (!payment) throw new AppError('Payment record not found', 404);
+  if (String(payment.user) !== String(req.user._id)) {
+    throw new AppError('This PayU transaction does not belong to the signed-in account.', 403);
+  }
   if (Number(amount).toFixed(2) !== Number(payment.amount).toFixed(2)) {
     throw new AppError('Payment amount does not match the order.', 400);
   }
@@ -225,6 +389,7 @@ export const verifyPayment = catchAsync(async (req, res) => {
     ? 'Final balance received via PayU'
     : 'Advance payment received via PayU');
   await booking.save();
+  await notifyProviderOfPaidBooking(req, booking, payment);
 
   res.json({ success: true, data: { booking, payment } });
 });
@@ -334,14 +499,7 @@ export const payuCallback = catchAsync(async (req, res) => {
         booking.advancePaymentStatus = 'paid';
         booking.paymentStatus = 'paid';
       }
-      if (booking.status === 'pending' && payment.metadata?.paymentStage !== 'final') {
-        const provider = await Provider.findById(booking.provider);
-        if (provider) {
-          const io = req.app.get('io');
-          io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
-          await Notification.create({ user: provider.user, title: 'New Paid Booking Request', message: `New booking ${booking.bookingId} for ${booking.category}`, type: 'booking' });
-        }
-      }
+      await notifyProviderOfPaidBooking(req, booking, payment);
       booking.timeline.push({ status: 'paid', note: 'Payment received via PayU callback' });
       await booking.save();
       await Notification.create({

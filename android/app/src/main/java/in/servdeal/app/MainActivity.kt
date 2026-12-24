@@ -1,6 +1,10 @@
 package com.servdeal.app
 
 import android.os.Bundle
+import android.app.Activity
+import android.content.Intent
+import android.os.Build
+import android.webkit.WebView
 import android.net.Uri
 import android.Manifest
 import android.content.pm.PackageManager
@@ -35,6 +39,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import com.payu.base.models.PayUPaymentParams
+import com.payu.checkoutpro.PayUCheckoutPro
+import com.payu.checkoutpro.utils.PayUCheckoutProConstants
+import com.payu.ui.model.listeners.PayUCheckoutProListener
+import com.payu.ui.model.listeners.PayUHashGenerationListener
+import com.payu.base.models.ErrorResponse
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -66,6 +76,9 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
     var userName by mutableStateOf("Guest"); private set
     var loading by mutableStateOf(false); private set
     var message by mutableStateOf("")
+    var pendingPayuOrder by mutableStateOf<Map<String, Any>?>(null); private set
+    var pendingPayuPaymentId by mutableStateOf<String?>(null); private set
+    var payuAwaitingGatewayResult by mutableStateOf(false); private set
     init {
         restoreSession()
         loadServices()
@@ -122,7 +135,10 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                 "address" to mapOf("line1" to addressLine, "city" to city, "state" to "Madhya Pradesh", "pincode" to pincode, "lat" to latitude, "lng" to longitude)
             ))
             if (response.requiresPayment) {
-                message = "Booking draft created. Online balance ₹${response.onlinePaidAmount ?: 0.0} must be paid using PayU before provider confirmation. Native PayU handoff is not enabled yet."
+                pendingPayuOrder = response.payu
+                pendingPayuPaymentId = response.paymentId ?: response.payu?.get("udf3")?.toString()
+                payuAwaitingGatewayResult = false
+                message = "Booking draft created. Wallet ₹${response.walletPaidAmount ?: 0.0} • Online due ₹${response.onlinePaidAmount ?: 0.0}. Continue to secure PayU checkout."
                 loadBookings()
             } else {
                 message = "Booking ${response.data?.bookingId ?: ""} created successfully."
@@ -131,6 +147,160 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
         } catch(e:Exception) { message = e.message ?: "Booking could not be created." }
         finally { loading = false }
     } }
+    fun startPendingPayuCheckout(activity: Activity) {
+        if (payuAwaitingGatewayResult) { message = "PayU is still confirming the previous attempt. Check payment status before retrying."; return }
+        val order = pendingPayuOrder ?: run { message = "No pending PayU order is available."; return }
+        val paymentId = pendingPayuPaymentId ?: run { message = "Payment reference is missing. Refresh the booking."; return }
+        val key = order["key"]?.toString().orEmpty()
+        val txnId = order["txnid"]?.toString().orEmpty()
+        val amount = order["amount"]?.toString().orEmpty()
+        val productInfo = order["productinfo"]?.toString().orEmpty()
+        val firstName = order["firstname"]?.toString().orEmpty().ifBlank { userName }
+        val email = order["email"]?.toString().orEmpty()
+        val phone = order["phone"]?.toString().orEmpty()
+        val surl = order["surl"]?.toString().orEmpty()
+        val furl = order["furl"]?.toString().orEmpty()
+        val action = order["action"]?.toString().orEmpty()
+        val vasHash = order["vasForMobileSdkHash"]?.toString().orEmpty()
+        val paymentDetailsHash = order["paymentRelatedDetailsHash"]?.toString().orEmpty()
+        if (key.isBlank() || txnId.isBlank() || amount.isBlank() || productInfo.isBlank() || email.isBlank() || phone.isBlank() || surl.isBlank() || furl.isBlank() || vasHash.isBlank() || paymentDetailsHash.isBlank()) {
+            message = "PayU order is incomplete. Check your account email and mobile number, then retry."
+            return
+        }
+        if (!txnId.matches(Regex("[A-Za-z0-9]{1,25}"))) {
+            message = "PayU transaction reference is invalid. Create a fresh booking payment."
+            return
+        }
+        val additionalParams = HashMap<String, Any?>()
+        additionalParams[PayUCheckoutProConstants.CP_VAS_FOR_MOBILE_SDK] = vasHash
+        additionalParams[PayUCheckoutProConstants.CP_PAYMENT_RELATED_DETAILS_FOR_MOBILE_SDK] = paymentDetailsHash
+        additionalParams[PayUCheckoutProConstants.CP_UDF1] = order["udf1"]?.toString().orEmpty()
+        additionalParams[PayUCheckoutProConstants.CP_UDF2] = order["udf2"]?.toString().orEmpty()
+        additionalParams[PayUCheckoutProConstants.CP_UDF3] = order["udf3"]?.toString().orEmpty()
+        additionalParams[PayUCheckoutProConstants.CP_UDF4] = order["udf4"]?.toString().orEmpty()
+        additionalParams[PayUCheckoutProConstants.CP_UDF5] = order["udf5"]?.toString().orEmpty()
+        val params = PayUPaymentParams.Builder()
+            .setAmount(amount)
+            .setIsProduction(!action.contains("test.payu.in", ignoreCase = true))
+            .setKey(key)
+            .setProductInfo(productInfo)
+            .setPhone(phone)
+            .setTransactionId(txnId)
+            .setFirstName(firstName)
+            .setEmail(email)
+            .setSurl(surl)
+            .setFurl(furl)
+            .setUserCredential("$key:$email")
+            .setAdditionalParams(additionalParams)
+            .build()
+
+        message = "Opening secure PayU checkout…"
+        PayUCheckoutPro.open(activity, params, object : PayUCheckoutProListener {
+            override fun onPaymentSuccess(response: Any) {
+                verifyPayuSdkResponse(response, paymentId)
+            }
+
+            override fun onPaymentFailure(response: Any) {
+                verifyPayuSdkResponse(response, paymentId)
+            }
+
+            override fun onPaymentCancel(isTxnInitiated: Boolean) {
+                payuAwaitingGatewayResult = isTxnInitiated
+                if (isTxnInitiated) {
+                    message = "Payment was interrupted after transaction initiation. Checking PayU directly; do not retry yet."
+                    reconcilePendingPayu(paymentId)
+                } else {
+                    message = "Payment cancelled before transaction initiation. You can retry the pending checkout."
+                }
+                loadBookings()
+            }
+
+            override fun onError(errorResponse: ErrorResponse) {
+                message = errorResponse.errorMessage?.takeIf { it.isNotBlank() } ?: "PayU checkout could not be opened."
+            }
+
+            override fun setWebViewProperties(webView: WebView?, bank: Any?) {
+                // Keep PayU's secure default WebView configuration.
+            }
+
+            override fun generateHash(valueMap: HashMap<String, String?>, hashGenerationListener: PayUHashGenerationListener) {
+                val hashName = valueMap[PayUCheckoutProConstants.CP_HASH_NAME]
+                val hashString = valueMap[PayUCheckoutProConstants.CP_HASH_STRING]
+                val hashType = valueMap[PayUCheckoutProConstants.CP_HASH_TYPE] ?: "V1"
+                val postSalt = valueMap[PayUCheckoutProConstants.CP_POST_SALT] ?: ""
+                if (hashName.isNullOrBlank() || hashString.isNullOrBlank()) {
+                    message = "PayU requested an invalid security hash."
+                    hashGenerationListener.onHashGenerated(HashMap<String, String?>())
+                    return
+                }
+                viewModelScope.launch {
+                    try {
+                        val result = Api.client.generatePayuCheckoutProHash(
+                            "Bearer ${token ?: ""}",
+                            mapOf(
+                                "paymentId" to paymentId,
+                                "hashName" to hashName,
+                                "hashString" to hashString,
+                                "hashType" to hashType,
+                                "postSalt" to postSalt
+                            )
+                        )
+                        val generated = result.hash ?: throw IllegalStateException(result.message ?: "Server did not return the PayU hash.")
+                        val responseMap = HashMap<String, String?>()
+                        responseMap[hashName] = generated
+                        hashGenerationListener.onHashGenerated(responseMap)
+                    } catch (error: Exception) {
+                        message = error.message ?: "Unable to generate secure PayU hash."
+                        hashGenerationListener.onHashGenerated(HashMap<String, String?>())
+                    }
+                }
+            }
+        })
+    }
+
+    private fun verifyPayuSdkResponse(_response: Any, paymentId: String) {
+        reconcilePendingPayu(paymentId)
+    }
+
+    private fun reconcilePendingPayu(paymentId: String) {
+        payuAwaitingGatewayResult = true
+        viewModelScope.launch {
+            try {
+                val result = Api.client.reconcilePayuPayment("Bearer ${token ?: ""}", paymentId)
+                val status = result.data?.get("status")?.toString()
+                when (status) {
+                    "paid" -> {
+                        pendingPayuOrder = null
+                        pendingPayuPaymentId = null
+                        payuAwaitingGatewayResult = false
+                        message = "PayU transaction verified directly with PayU. Payment is confirmed."
+                    }
+                    "failed" -> {
+                        pendingPayuOrder = null
+                        pendingPayuPaymentId = null
+                        payuAwaitingGatewayResult = false
+                        message = "PayU confirmed the payment failed. Any booking wallet contribution is being reversed."
+                    }
+                    else -> {
+                        payuAwaitingGatewayResult = true
+                        message = result.data?.get("message")?.toString()
+                            ?: "PayU has not confirmed capture yet. Do not make another payment; check again shortly."
+                    }
+                }
+                loadBookings()
+            } catch (error: Exception) {
+                payuAwaitingGatewayResult = true
+                message = error.message ?: "Unable to reconcile with PayU. Do not retry payment until status is confirmed."
+                loadBookings()
+            }
+        }
+    }
+
+    fun checkPendingPayuStatus() {
+        val paymentId = pendingPayuPaymentId ?: run { message = "No pending payment reference is available."; return }
+        reconcilePendingPayu(paymentId)
+    }
+
     fun selectProvider(id:String) { selectedProviderId = id }
     fun loadTracking(id:String) { viewModelScope.launch { if (id.isBlank()) return@launch; try { trackingDetails = Api.client.bookingTracking("Bearer ${token ?: ""}", id).data; trackingBookingId = id; message = "" } catch(e:Exception) { message = e.message ?: "Tracking is not available." } } }
     fun requestCustomerOtp(id:String, completion:Boolean) { viewModelScope.launch { try { val auth = "Bearer ${token ?: ""}"; val response = if (completion) Api.client.requestCompletionOtp(auth,id) else Api.client.requestStartOtp(auth,id); message = response.message ?: if (completion) "Completion OTP sent." else "Start OTP sent." } catch(e:Exception) { message = e.message ?: "Unable to send booking OTP." } } }
@@ -187,6 +357,8 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
     } }
     fun logout(){
         val currentToken = token
+        val appContext = getApplication<Application>()
+        appContext.stopService(Intent(appContext, ProviderLocationService::class.java))
         sessionStore.clear()
         token=null; userRole="customer"; userName="Guest"; bookings=emptyList(); providerBookings=emptyList()
         if (currentToken != null) viewModelScope.launch {
@@ -227,23 +399,32 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
 
 @Composable private fun ProviderDashboard(vm:ServViewModel) {
     val context = LocalContext.current
-    val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
     var photoBookingId by remember { mutableStateOf("") }
     var completionOtpByBooking by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null && photoBookingId.isNotBlank()) vm.uploadWorkPhoto(photoBookingId, uri)
     }
     val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
-        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true || permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true) vm.message = "Location permission granted."
-        else vm.message = "Allow location permission to share live journey location."
+        val locationGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true || permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        val notificationGranted = Build.VERSION.SDK_INT < 33 || permissions[Manifest.permission.POST_NOTIFICATIONS] == true
+        vm.message = when {
+            !locationGranted -> "Allow location permission to share live journey location."
+            !notificationGranted -> "Allow notifications so Android can show the active journey GPS indicator."
+            else -> "Background journey GPS permission granted."
+        }
     }
-    LaunchedEffect(vm.providerBookings, vm.token) {
-        while (true) {
-            val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            if (hasPermission) vm.providerBookings.filter { it.status == "on_the_way" && !it._id.isNullOrBlank() }.forEach { booking ->
-                try { fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token).addOnSuccessListener { location -> if (location != null) vm.publishProviderLocation(booking._id!!, location.latitude, location.longitude) } } catch (_: SecurityException) { }
-            }
-            delay(15_000)
+    val activeJourneyIds = vm.providerBookings.filter { it.status == "on_the_way" }.mapNotNull { it._id }.distinct().joinToString(",")
+    val hasLocationPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    val hasNotificationPermission = Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    LaunchedEffect(activeJourneyIds, vm.token, hasLocationPermission, hasNotificationPermission) {
+        val serviceIntent = Intent(context, ProviderLocationService::class.java)
+        if (activeJourneyIds.isNotBlank() && vm.token != null && hasLocationPermission && hasNotificationPermission) {
+            serviceIntent.putExtra(ProviderLocationService.EXTRA_TOKEN, vm.token)
+            ContextCompat.startForegroundService(context, serviceIntent)
+        } else {
+            context.stopService(serviceIntent)
         }
     }
     var otpByBooking by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
@@ -256,10 +437,18 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
             TextButton(onClick={vm.loadProviderBookings()}) { Text("Refresh",color=Orange) }
         }
         if (vm.providerBookings.any { it.status == "on_the_way" }) {
-            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            if (!fine && !coarse) OutlinedButton(onClick={locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))},modifier=Modifier.fillMaxWidth()) { Text("Enable live journey GPS") }
-            else Text("Live GPS updates every 15 seconds while this screen is open and a journey is active.",fontSize=11.sp,color=Color.Gray)
+            if (!hasLocationPermission || !hasNotificationPermission) {
+                OutlinedButton(
+                    onClick = {
+                        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                        if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+                        locationPermissionLauncher.launch(permissions.toTypedArray())
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Enable background journey GPS") }
+            } else {
+                Text("Background journey GPS is active with a visible notification. Sharing stops when the trip ends.",fontSize=11.sp,color=Color.Gray)
+            }
         }
         if(vm.message.isNotBlank()) Text(vm.message,color=Orange,fontSize=12.sp)
         if(vm.providerBookings.isEmpty()) {
@@ -409,9 +598,26 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 Button(onClick={vm.createCustomerBooking(item,vm.selectedProviderId,address,city,pincode,latitude,longitude,scheduledAt,timeSlot,paymentMethod)},enabled=!vm.loading&&vm.selectedProviderId.isNotBlank()&&address.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Create booking")}
             }
+            if (vm.pendingPayuOrder != null && vm.pendingPayuPaymentId != null) {
+                if (vm.payuAwaitingGatewayResult) {
+                    Button(
+                        onClick = { vm.checkPendingPayuStatus() },
+                        enabled = !vm.loading,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Navy)
+                    ) { Text("Check payment status") }
+                } else {
+                    Button(
+                        onClick = { (context as? Activity)?.let { vm.startPendingPayuCheckout(it) } ?: run { vm.message = "Unable to open the payment screen from this activity." } },
+                        enabled = !vm.loading,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Orange)
+                    ) { Text("Proceed to secure PayU checkout") }
+                }
+            }
             if(vm.loading) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Orange)
             if(vm.message.isNotBlank()) Text(vm.message,color=Orange,fontSize=12.sp)
-            Text("Customer GPS is captured with permission. Native PayU handoff is still pending.",fontSize=11.sp,color=Color.Gray)
+            Text("Customer GPS is captured with permission. Payment is confirmed only after server-side signature verification.",fontSize=11.sp,color=Color.Gray)
         }
     }
 }
