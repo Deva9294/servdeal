@@ -294,7 +294,7 @@ export const reconcilePayuPayment = catchAsync(async (req, res) => {
       : 'Advance payment received via PayU verification');
     await booking.save();
     await notifyProviderOfPaidBooking(req, booking, paidPayment);
-    return res.json({ success: true, data: { paymentId: paidPayment._id, status: 'paid', amount: paidPayment.amount, booking } });
+    return res.json({ success: true, data: { paymentId: paidPayment._id, status: 'paid', amount: paidPayment.amount, bookingId: booking._id } });
   }
 
   if (gatewayStatus === 'failure' || unmappedStatus === 'failed') {
