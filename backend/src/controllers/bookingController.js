@@ -245,7 +245,75 @@ export const getMyBookings = catchAsync(async (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.set('Pragma', 'no-cache');
   res.set('Expires', '0');
-  const filter = { customer: req.user._id, deletedAt: null };
+  // Repair legacy paid PayU bookings when the customer opens booking history.
+  // This covers the case where PayU confirmed the Payment row but the request
+  // crashed before the Booking document was updated.
+  const paidAdvancePayments = await Payment.find({
+    user: req.user._id,
+    status: 'paid',
+    $or: [
+      { 'metadata.purpose': 'booking', 'metadata.bookingId': { $exists: true, $ne: '' } },
+      { booking: { $exists: true, $ne: null } },
+    ],
+    $and: [{
+      $or: [
+        { 'metadata.paymentStage': 'advance' },
+        { 'metadata.paymentStage': { $exists: false } },
+        { 'metadata.paymentStage': null },
+      ],
+    }],
+  }).select('booking metadata.bookingId metadata.paymentStage metadata.purpose').lean();
+  const paidBookingIds = [...new Set(paidAdvancePayments
+    .filter((payment) => payment.metadata?.paymentStage !== 'final'
+      && (payment.metadata?.purpose === 'booking' || payment.booking))
+    .map((payment) => String(payment.metadata?.bookingId || payment.booking || ''))
+    .filter((id) => mongoose.Types.ObjectId.isValid(id)))];
+  if (paidBookingIds.length) {
+    const recoverableBookings = await Booking.find({
+      _id: { $in: paidBookingIds },
+      customer: req.user._id,
+    });
+    const io = req.app.get('io');
+    for (const booking of recoverableBookings) {
+      if (booking.paymentStatus !== 'paid' || booking.advancePaymentStatus !== 'paid' || booking.deletedAt) {
+        booking.paymentStatus = 'paid';
+        booking.advancePaymentStatus = 'paid';
+        booking.deletedAt = null;
+        booking.deletedBy = null;
+        booking.deletionReason = '';
+        booking.timeline ||= [];
+        if (!booking.timeline.some((entry) => entry.note === 'Advance payment status repaired from confirmed PayU payment.')) {
+          booking.timeline.push({ status: booking.status, note: 'Advance payment status repaired from confirmed PayU payment.' });
+        }
+        await booking.save();
+      }
+      if (booking.status === 'pending' && booking.provider) {
+        const provider = await Provider.findById(booking.provider).select('user').lean();
+        if (provider?.user) {
+          const title = 'New Paid Booking Request';
+          const message = `New booking ${booking.bookingId} for ${booking.category}`;
+          const existing = await Notification.findOne({
+            user: provider.user, type: 'booking',
+            $or: [{ 'metadata.bookingId': String(booking._id) }, { title, message }],
+          }).select('_id').lean();
+          if (!existing) {
+            await Notification.create({
+              user: provider.user, title, message, type: 'booking',
+              metadata: { bookingId: String(booking._id), source: 'customer_history_payment_recovery' },
+            });
+          }
+          io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
+        }
+      }
+      await creditProviderEarningForBooking(booking._id);
+    }
+  }
+
+  const filter = {
+    customer: req.user._id,
+    deletedAt: null,
+    ...(paidBookingIds.length ? { $or: [{ _id: { $in: paidBookingIds } }, { deletedAt: null }] } : {}),
+  };
   if (req.query.status && req.query.status !== 'all') {
     const statusGroups = { ongoing: ['on_the_way', 'arrived', 'in_progress'], completed: ['completed', 'paid'] };
     filter.status = statusGroups[req.query.status] ? { $in: statusGroups[req.query.status] } : req.query.status;
