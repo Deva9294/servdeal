@@ -31,6 +31,8 @@ const userSchema = new mongoose.Schema(
     avatar: String,
     isVerified: { type: Boolean, default: false },
     isBlocked: { type: Boolean, default: false },
+    deletedAt: { type: Date, default: null },
+    deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     otp: { type: String, select: false },
     otpExpires: { type: Date, select: false },
     refreshToken: { type: String, select: false },
