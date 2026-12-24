@@ -121,6 +121,19 @@ export default function ProviderServicesPage() {
     if (!Number.isFinite(serviceRadius) || serviceRadius < 1 || serviceRadius > 20) { toast.error('Service radius 1–20 km ke beech set karein.'); return; }
     if (selectedIds.size === 0) { toast.error('Kam se kam ek service select karein.'); return; }
     const allServices = (categoriesData || []).flatMap((cat) => cat.services);
+    for (const serviceId of selectedIds) {
+      const catalogueItem = allServices.find((item) => item._id === serviceId);
+      const fee = Number(servicePricing[serviceId]?.serviceFee ?? catalogueItem?.basePrice ?? 0);
+      const serviceLabour = Number(servicePricing[serviceId]?.labourCharge ?? labour);
+      if (!catalogueItem || !Number.isFinite(fee) || fee < 0 || fee > 100000) {
+        toast.error('Har selected service ka valid service fee ₹0–₹1,00,000 set karein.');
+        return;
+      }
+      if (!Number.isFinite(serviceLabour) || serviceLabour < 0 || serviceLabour > 100000) {
+        toast.error('Har selected service ka valid labour charge ₹0–₹1,00,000 set karein.');
+        return;
+      }
+    }
     const slugs: string[] = [];
     for (const svc of allServices) {
       if (selectedIds.has(svc._id)) slugs.push(svc.slug);
