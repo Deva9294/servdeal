@@ -58,6 +58,16 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 app.use(mongoSanitize());
 
+// Render and external uptime checks may probe the service root (GET or HEAD).
+// Keep this lightweight endpoint separate from the versioned API rate limit.
+app.get('/', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    service: 'ServDeal API',
+    health: '/api/v1/health',
+  });
+});
+
 app.use(
   '/api',
   rateLimit({
