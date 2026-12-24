@@ -9,7 +9,7 @@ import { RefreshCw, Wallet, CheckCircle2, XCircle } from 'lucide-react';
 
 type Payout = {
   _id: string; payoutId: string; amount: number; status: 'pending'|'released'|'rejected';
-  payoutMethod: 'bank'|'upi'; destination?: { accountName?: string; accountNumber?: string; accountLast4?: string; accountNumber?: string; ifsc?: string; upiId?: string };
+  payoutMethod: 'bank'|'upi'; destination?: { accountName?: string; accountNumber?: string; accountLast4?: string; ifsc?: string; upiId?: string };
   user?: { name?: string; phone?: string }; provider?: { fullName?: string; shopName?: string };
   requestedAt: string; payoutReference?: string; rejectionReason?: string;
 };
