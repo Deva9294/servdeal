@@ -264,6 +264,41 @@ export const verifyPayuResponseHash = (data) => {
   return suppliedBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(expectedBuffer, suppliedBuffer);
 };
 
+export const verifyPayuTransaction = async (txnid) => {
+  const key = getPayuKey();
+  const salt = getPayuSalt();
+  if (!key || !salt) throw new Error('PayU is not configured');
+  if (typeof txnid !== 'string' || !/^[A-Za-z0-9]{1,25}$/.test(txnid)) {
+    throw new Error('Invalid PayU transaction reference');
+  }
+
+  const isProduction = process.env.PAYU_ENV === 'production' ||
+    (process.env.PAYU_ENV !== 'test' && !getPayuActionUrl().includes('test.payu.in'));
+  const endpoint = isProduction
+    ? 'https://info.payu.in/merchant/postservice.php?form=2'
+    : 'https://test.payu.in/merchant/postservice.php?form=2';
+  const hash = crypto.createHash('sha512')
+    .update(`${key}|verify_payment|${txnid}|${salt}`)
+    .digest('hex');
+  const body = new URLSearchParams({ key, command: 'verify_payment', var1: txnid, hash });
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`PayU verification service returned HTTP ${response.status}`);
+  const result = await response.json();
+  const details = result?.transaction_details?.[txnid];
+  if (Number(result?.status) !== 1 || !details || details.status === 'Not Found') {
+    return { found: false, message: String(result?.msg || 'PayU has not found this transaction yet.') };
+  }
+  if (String(details.txnid || '') !== txnid || String(details.key || '') !== key) {
+    throw new Error('PayU verification response does not match the merchant transaction');
+  }
+  return { found: true, details };
+};
+
 export const createRazorpayOrder = async ({ amount, receipt }) => {
   const rzp = getRazorpay();
   if (!rzp) throw new Error('Razorpay is not configured');
