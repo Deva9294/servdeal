@@ -186,8 +186,11 @@ export const verifyPayment = catchAsync(async (req, res) => {
   if (!valid) throw new AppError('Payment verification failed — invalid signature', 400);
 
   const { txnid, mihpayid, status, amount } = req.body;
-  let payment = await Payment.findOne({ gatewayOrderId: String(txnid) });
+  let payment = await Payment.findOne({ gatewayOrderId: String(txnid), gateway: 'payu' });
   if (!payment) throw new AppError('Payment record not found', 404);
+  if (String(payment.user) !== String(req.user._id)) {
+    throw new AppError('This PayU transaction does not belong to the signed-in account.', 403);
+  }
   if (Number(amount).toFixed(2) !== Number(payment.amount).toFixed(2)) {
     throw new AppError('Payment amount does not match the order.', 400);
   }
