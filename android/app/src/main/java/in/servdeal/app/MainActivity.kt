@@ -2,6 +2,8 @@ package com.servdeal.app
 
 import android.os.Bundle
 import android.app.Activity
+import android.content.Intent
+import android.os.Build
 import android.webkit.WebView
 import android.net.Uri
 import android.Manifest
@@ -355,6 +357,10 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
 }
 
 @Composable fun ServDealApp(vm: ServViewModel = viewModel()) {
+    val appContext = LocalContext.current
+    LaunchedEffect(vm.token) {
+        if (vm.token == null) appContext.stopService(Intent(appContext, ProviderLocationService::class.java))
+    }
     var tab by remember { mutableStateOf(0) }
     var selected by remember { mutableStateOf<ServiceItem?>(null) }
     var showLogin by remember { mutableStateOf(false) }
@@ -386,23 +392,32 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
 
 @Composable private fun ProviderDashboard(vm:ServViewModel) {
     val context = LocalContext.current
-    val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
     var photoBookingId by remember { mutableStateOf("") }
     var completionOtpByBooking by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null && photoBookingId.isNotBlank()) vm.uploadWorkPhoto(photoBookingId, uri)
     }
     val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
-        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true || permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true) vm.message = "Location permission granted."
-        else vm.message = "Allow location permission to share live journey location."
+        val locationGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true || permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        val notificationGranted = Build.VERSION.SDK_INT < 33 || permissions[Manifest.permission.POST_NOTIFICATIONS] == true
+        vm.message = when {
+            !locationGranted -> "Allow location permission to share live journey location."
+            !notificationGranted -> "Allow notifications so Android can show the active journey GPS indicator."
+            else -> "Background journey GPS permission granted."
+        }
     }
-    LaunchedEffect(vm.providerBookings, vm.token) {
-        while (true) {
-            val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            if (hasPermission) vm.providerBookings.filter { it.status == "on_the_way" && !it._id.isNullOrBlank() }.forEach { booking ->
-                try { fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token).addOnSuccessListener { location -> if (location != null) vm.publishProviderLocation(booking._id!!, location.latitude, location.longitude) } } catch (_: SecurityException) { }
-            }
-            delay(15_000)
+    val activeJourneyIds = vm.providerBookings.filter { it.status == "on_the_way" }.mapNotNull { it._id }.distinct().joinToString(",")
+    val hasLocationPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    val hasNotificationPermission = Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    LaunchedEffect(activeJourneyIds, vm.token, hasLocationPermission, hasNotificationPermission) {
+        val serviceIntent = Intent(context, ProviderLocationService::class.java)
+        if (activeJourneyIds.isNotBlank() && vm.token != null && hasLocationPermission && hasNotificationPermission) {
+            serviceIntent.putExtra(ProviderLocationService.EXTRA_TOKEN, vm.token)
+            ContextCompat.startForegroundService(context, serviceIntent)
+        } else {
+            context.stopService(serviceIntent)
         }
     }
     var otpByBooking by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
@@ -415,10 +430,18 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
             TextButton(onClick={vm.loadProviderBookings()}) { Text("Refresh",color=Orange) }
         }
         if (vm.providerBookings.any { it.status == "on_the_way" }) {
-            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            if (!fine && !coarse) OutlinedButton(onClick={locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))},modifier=Modifier.fillMaxWidth()) { Text("Enable live journey GPS") }
-            else Text("Live GPS updates every 15 seconds while this screen is open and a journey is active.",fontSize=11.sp,color=Color.Gray)
+            if (!hasLocationPermission || !hasNotificationPermission) {
+                OutlinedButton(
+                    onClick = {
+                        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                        if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+                        locationPermissionLauncher.launch(permissions.toTypedArray())
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Enable background journey GPS") }
+            } else {
+                Text("Background journey GPS is active with a visible notification. Sharing stops when the trip ends.",fontSize=11.sp,color=Color.Gray)
+            }
         }
         if(vm.message.isNotBlank()) Text(vm.message,color=Orange,fontSize=12.sp)
         if(vm.providerBookings.isEmpty()) {
