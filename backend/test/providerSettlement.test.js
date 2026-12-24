@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateProviderSettlement } from '../src/services/providerSettlementService.js';
+import { calculateProviderSettlement, SETTLEMENT_POLICY } from '../src/services/providerSettlementService.js';
 
 const base = {
   status: 'completed',
@@ -15,26 +15,37 @@ const base = {
   refundReservedAmount: 0,
 };
 
-test('settlement waits for verified completion and full collection', () => {
-  assert.equal(calculateProviderSettlement({ ...base, otpVerifiedComplete: false }, { platformFee: 0 }).eligible, false);
-  assert.equal(calculateProviderSettlement({ ...base, finalPaymentStatus: 'pending' }, { platformFee: 0 }).reason, 'customer_balance_not_fully_collected');
+test('default policy is 2% commission and 18% GST on commission', () => {
+  assert.deepEqual(SETTLEMENT_POLICY, { commissionRate: 0.02, gstRateOnCommission: 0.18 });
 });
 
-test('settlement calculates net payable after refunds and approved fee', () => {
-  const result = calculateProviderSettlement({ ...base, refundedAmount: 20 }, { platformFee: 15 });
+test('settlement waits for verified completion and full collection', () => {
+  assert.equal(calculateProviderSettlement({ ...base, otpVerifiedComplete: false }).eligible, false);
+  assert.equal(calculateProviderSettlement({ ...base, finalPaymentStatus: 'pending' }).reason, 'customer_balance_not_fully_collected');
+});
+
+test('₹299 settlement calculates ₹5.98 commission, ₹1.08 GST and ₹292.94 provider payable', () => {
+  const result = calculateProviderSettlement(base);
   assert.equal(result.eligible, true);
   assert.equal(result.grossCollected, 299);
-  assert.equal(result.providerPayable, 264);
+  assert.equal(result.platformCommission, 5.98);
+  assert.equal(result.gstOnCommission, 1.08);
+  assert.equal(result.totalPlatformDeduction, 7.06);
+  assert.equal(result.providerPayable, 291.94);
+});
+
+test('refund reduces net collected base before commission and GST', () => {
+  const result = calculateProviderSettlement({ ...base, refundedAmount: 20 });
+  assert.equal(result.netCollected, 279);
+  assert.equal(result.platformCommission, 5.58);
+  assert.equal(result.gstOnCommission, 1);
+  assert.equal(result.providerPayable, 272.42);
 });
 
 test('settlement is held while a refund is reserved', () => {
-  assert.equal(calculateProviderSettlement({ ...base, refundReservedAmount: 10 }, { platformFee: 0 }).reason, 'refund_pending');
+  assert.equal(calculateProviderSettlement({ ...base, refundReservedAmount: 10 }).reason, 'refund_pending');
 });
 
-test('settlement requires an explicit platform fee policy', () => {
-  assert.throws(() => calculateProviderSettlement(base), /approved platform fee/);
-});
-
-test('settlement rejects a fee greater than net collected funds', () => {
-  assert.throws(() => calculateProviderSettlement({ ...base, refundedAmount: 290 }, { platformFee: 20 }), /cannot exceed/);
+test('invalid commission/GST rates are rejected', () => {
+  assert.throws(() => calculateProviderSettlement(base, { commissionRate: 2, gstRateOnCommission: 0.18 }), /Invalid settlement/);
 });
