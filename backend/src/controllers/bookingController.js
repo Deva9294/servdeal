@@ -322,6 +322,34 @@ export const getProviderBookings = catchAsync(async (req, res) => {
     .populate('customer', 'name phone avatar')
     .sort('-scheduledAt');
 
+  // Self-heal paid pending requests that may have missed the PayU callback /
+  // realtime event. The provider inbox read is also the durable fallback.
+  const pendingPaid = bookings.filter((booking) =>
+    booking.status === 'pending'
+    && booking.paymentStatus === 'paid'
+    && booking.advancePaymentStatus === 'paid'
+  );
+  const io = req.app.get('io');
+  for (const booking of pendingPaid) {
+    const title = 'New Paid Booking Request';
+    const message = `New booking ${booking.bookingId} for ${booking.category}`;
+    const existing = await Notification.findOne({
+      user: req.user._id,
+      type: 'booking',
+      $or: [
+        { 'metadata.bookingId': String(booking._id) },
+        { title, message },
+      ],
+    }).select('_id').lean();
+    if (!existing) {
+      await Notification.create({
+        user: req.user._id, title, message, type: 'booking',
+        metadata: { bookingId: String(booking._id), source: 'provider_inbox_recovery' },
+      });
+    }
+    io?.to(`user:${req.user._id}`).emit('booking:new', { bookingId: booking._id });
+  }
+
   res.json({ success: true, data: bookings });
 });
 
