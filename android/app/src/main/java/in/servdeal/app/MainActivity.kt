@@ -1,6 +1,15 @@
 package com.servdeal.app
 
 import android.os.Bundle
+import android.net.Uri
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,6 +34,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 
 private val Orange = Color(0xFFFF7A00)
 private val Navy = Color(0xFF10264A)
@@ -46,6 +59,10 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
     var token by mutableStateOf<String?>(null); private set
     var userRole by mutableStateOf("customer"); private set
     var providerBookings by mutableStateOf<List<BookingItem>>(emptyList()); private set
+    var nearbyProviders by mutableStateOf<List<NearbyProvider>>(emptyList()); private set
+    var selectedProviderId by mutableStateOf(""); private set
+    var trackingBookingId by mutableStateOf(""); private set
+    var trackingDetails by mutableStateOf<Map<String, Any>?>(null); private set
     var userName by mutableStateOf("Guest"); private set
     var loading by mutableStateOf(false); private set
     var message by mutableStateOf("")
@@ -76,6 +93,47 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
     fun login(email:String,password:String) { viewModelScope.launch { loading=true; try { val r=Api.client.login(mapOf("email" to email,"password" to password)); val accessToken = r.token ?: throw IllegalStateException(r.message ?: "Login response did not contain an access token"); sessionStore.saveAccessToken(accessToken); token=accessToken; userRole=r.user?.role ?: "customer"; userName=r.user?.name ?: "ServDeal User"; if(userRole=="provider") loadProviderBookings() else loadBookings(); message="Login successful" } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
     fun loadBookings() { viewModelScope.launch { try { bookings=Api.client.myBookings("Bearer ${token ?: ""}").data ?: emptyList() } catch(e:Exception){ message=e.message ?: "Could not load bookings" } } }
     fun loadProviderBookings() { viewModelScope.launch { try { providerBookings=Api.client.providerBookings("Bearer ${token ?: ""}").data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Could not load provider bookings" } } }
+    fun findNearby(service:ServiceItem, lat:String, lng:String, scheduledAt:String, timeSlot:String) { viewModelScope.launch {
+        loading = true
+        try {
+            val latitude = lat.toDoubleOrNull() ?: throw IllegalArgumentException("Enter a valid latitude.")
+            val longitude = lng.toDoubleOrNull() ?: throw IllegalArgumentException("Enter a valid longitude.")
+            if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) throw IllegalArgumentException("Coordinates are outside valid range.")
+            nearbyProviders = Api.client.nearbyProviders(latitude, longitude, service.slug, scheduledAt, timeSlot).data ?: emptyList()
+            selectedProviderId = nearbyProviders.firstOrNull()?._id.orEmpty()
+            message = if (nearbyProviders.isEmpty()) "No verified online provider is available within 20 km for this time." else "Found ${nearbyProviders.size} eligible provider(s)."
+        } catch(e:Exception) { nearbyProviders = emptyList(); selectedProviderId = ""; message = e.message ?: "Nearby search failed." }
+        finally { loading = false }
+    } }
+    fun createCustomerBooking(service:ServiceItem, providerId:String, addressLine:String, city:String, pincode:String, lat:String, lng:String, scheduledAt:String, timeSlot:String, paymentMethod:String) { viewModelScope.launch {
+        val auth = "Bearer ${token ?: ""}"
+        loading = true
+        try {
+            val latitude = lat.toDoubleOrNull() ?: throw IllegalArgumentException("Enter a valid latitude.")
+            val longitude = lng.toDoubleOrNull() ?: throw IllegalArgumentException("Enter a valid longitude.")
+            if (providerId.isBlank()) throw IllegalArgumentException("Select an available provider.")
+            if (addressLine.isBlank()) throw IllegalArgumentException("Enter the service address.")
+            val response = Api.client.createBooking(auth, mapOf(
+                "serviceId" to (service._id ?: service.slug.orEmpty()),
+                "providerId" to providerId,
+                "scheduledAt" to scheduledAt,
+                "timeSlot" to timeSlot,
+                "paymentMethod" to paymentMethod,
+                "address" to mapOf("line1" to addressLine, "city" to city, "state" to "Madhya Pradesh", "pincode" to pincode, "lat" to latitude, "lng" to longitude)
+            ))
+            if (response.requiresPayment) {
+                message = "Booking draft created. Online balance ₹${response.onlinePaidAmount ?: 0.0} must be paid using PayU before provider confirmation. Native PayU handoff is not enabled yet."
+                loadBookings()
+            } else {
+                message = "Booking ${response.data?.bookingId ?: ""} created successfully."
+                loadBookings()
+            }
+        } catch(e:Exception) { message = e.message ?: "Booking could not be created." }
+        finally { loading = false }
+    } }
+    fun selectProvider(id:String) { selectedProviderId = id }
+    fun loadTracking(id:String) { viewModelScope.launch { if (id.isBlank()) return@launch; try { trackingDetails = Api.client.bookingTracking("Bearer ${token ?: ""}", id).data; trackingBookingId = id; message = "" } catch(e:Exception) { message = e.message ?: "Tracking is not available." } } }
+    fun requestCustomerOtp(id:String, completion:Boolean) { viewModelScope.launch { try { val auth = "Bearer ${token ?: ""}"; val response = if (completion) Api.client.requestCompletionOtp(auth,id) else Api.client.requestStartOtp(auth,id); message = response.message ?: if (completion) "Completion OTP sent." else "Start OTP sent." } catch(e:Exception) { message = e.message ?: "Unable to send booking OTP." } } }
     fun providerAction(id:String, action:String, otp:String="") { viewModelScope.launch {
         val auth = "Bearer ${token ?: ""}"
         try {
@@ -89,6 +147,43 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
             message = "Booking updated successfully"
             loadProviderBookings()
         } catch(e:Exception) { message = e.message ?: "Booking action failed" }
+    } }
+    fun publishProviderLocation(id:String, lat:Double, lng:Double) { viewModelScope.launch {
+        try { Api.client.updateBookingLocation("Bearer ${token ?: ""}", id, mapOf("lat" to lat, "lng" to lng)) }
+        catch(e:Exception) { message = e.message ?: "Live location update failed." }
+    } }
+    fun uploadWorkPhoto(id:String, uri:Uri) { viewModelScope.launch {
+        loading = true
+        try {
+            val resolver = getApplication<Application>().contentResolver
+            val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IllegalStateException("Could not read selected photo.")
+            if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) throw IllegalArgumentException("Choose a photo smaller than 8 MB.")
+            val mime = resolver.getType(uri) ?: "image/jpeg"
+            if (mime !in listOf("image/jpeg", "image/png", "image/webp")) throw IllegalArgumentException("Only JPG, PNG or WEBP photos are supported.")
+            val part = MultipartBody.Part.createFormData("photo", "work-proof-${System.currentTimeMillis()}", bytes.toRequestBody(mime.toMediaTypeOrNull()))
+            Api.client.uploadWorkPhoto("Bearer ${token ?: ""}", id, part)
+            message = "Work proof photo uploaded."
+            loadProviderBookings()
+        } catch(e:Exception) { message = e.message ?: "Work photo upload failed." }
+        finally { loading = false }
+    } }
+    fun completeProviderJob(id:String, otp:String) { viewModelScope.launch {
+        loading = true
+        try {
+            Api.client.completeBooking("Bearer ${token ?: ""}", id, mapOf("otp" to otp))
+            message = "Job completed successfully."
+            loadProviderBookings()
+        } catch(e:Exception) { message = e.message ?: "Job completion failed. Check photo and customer OTP." }
+        finally { loading = false }
+    } }
+    fun submitBookingReview(id:String, rating:Int, comment:String) { viewModelScope.launch {
+        loading = true
+        try {
+            Api.client.createReview("Bearer ${token ?: ""}", mapOf("booking" to id, "rating" to rating, "comment" to comment.trim()))
+            message = "Thank you. Your verified booking review was submitted."
+            loadBookings()
+        } catch(e:Exception) { message = e.message ?: "Review could not be submitted." }
+        finally { loading = false }
     } }
     fun logout(){
         val currentToken = token
@@ -118,7 +213,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                 IconButton(onClick={ if(vm.token==null) showLogin=true else vm.loadBookings() }) { Icon(Icons.Default.NotificationsNone,null,tint=Navy) }
             }
             when {
-                selected!=null -> ServiceDetail(selected!!, onBack={selected=null}, onLogin={showLogin=true}, loggedIn=vm.token!=null)
+                selected!=null -> ServiceDetail(selected!!, vm=vm, onBack={selected=null}, onLogin={showLogin=true}, loggedIn=vm.token!=null)
                 vm.token!=null && vm.userRole=="provider" -> ProviderDashboard(vm)
                 tab==0 || tab==1 -> HomeContent(vm, onSelect={selected=it})
                 tab==2 -> BookingContent(vm, onLogin={showLogin=true})
@@ -131,6 +226,26 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
 
 
 @Composable private fun ProviderDashboard(vm:ServViewModel) {
+    val context = LocalContext.current
+    val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
+    var photoBookingId by remember { mutableStateOf("") }
+    var completionOtpByBooking by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
+    val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && photoBookingId.isNotBlank()) vm.uploadWorkPhoto(photoBookingId, uri)
+    }
+    val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true || permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true) vm.message = "Location permission granted."
+        else vm.message = "Allow location permission to share live journey location."
+    }
+    LaunchedEffect(vm.providerBookings, vm.token) {
+        while (true) {
+            val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (hasPermission) vm.providerBookings.filter { it.status == "on_the_way" && !it._id.isNullOrBlank() }.forEach { booking ->
+                try { fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token).addOnSuccessListener { location -> if (location != null) vm.publishProviderLocation(booking._id!!, location.latitude, location.longitude) } } catch (_: SecurityException) { }
+            }
+            delay(15_000)
+        }
+    }
     var otpByBooking by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
@@ -139,6 +254,12 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                 Text("Paid booking requests and active jobs",fontSize=12.sp,color=Color.Gray)
             }
             TextButton(onClick={vm.loadProviderBookings()}) { Text("Refresh",color=Orange) }
+        }
+        if (vm.providerBookings.any { it.status == "on_the_way" }) {
+            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (!fine && !coarse) OutlinedButton(onClick={locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))},modifier=Modifier.fillMaxWidth()) { Text("Enable live journey GPS") }
+            else Text("Live GPS updates every 15 seconds while this screen is open and a journey is active.",fontSize=11.sp,color=Color.Gray)
         }
         if(vm.message.isNotBlank()) Text(vm.message,color=Orange,fontSize=12.sp)
         if(vm.providerBookings.isEmpty()) {
@@ -164,7 +285,12 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                                 OutlinedTextField(value=otpByBooking[id] ?: "",onValueChange={otpByBooking=otpByBooking+(id to it.filter(Char::isDigit).take(6))},label={Text("Customer start OTP")},singleLine=true)
                                 Button(onClick={vm.providerAction(id,"work",otpByBooking[id] ?: "")},enabled=(otpByBooking[id]?.length ?: 0)==6,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Verify OTP & start work")}
                             }
-                            "in_progress" -> Text("Work is active. Completion requires customer completion OTP and at least one work-proof photo.",color=Color.Gray,fontSize=12.sp)
+                            "in_progress" -> {
+                                Text("Upload at least one work completion photo, then enter the OTP sent to the customer.",color=Color.Gray,fontSize=12.sp)
+                                OutlinedButton(onClick={photoBookingId=id;photoPicker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Upload work photo")}
+                                OutlinedTextField(value=completionOtpByBooking[id] ?: "",onValueChange={completionOtpByBooking=completionOtpByBooking+(id to it.filter(Char::isDigit).take(6))},label={Text("Customer completion OTP")},singleLine=true)
+                                Button(onClick={vm.completeProviderJob(id,completionOtpByBooking[id] ?: "")},enabled=(completionOtpByBooking[id]?.length ?: 0)==6&&!vm.loading,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Verify OTP & complete job")}
+                            }
                             else -> Text("No further provider action is available for this status.",color=Color.Gray,fontSize=12.sp)
                         }
                     }
@@ -200,27 +326,166 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
     }
 }
 
-@Composable private fun ServiceDetail(item:ServiceItem,onBack:()->Unit,onLogin:()->Unit,loggedIn:Boolean) {
-    Column(Modifier.fillMaxSize().padding(20.dp)) {
+@Composable private fun ServiceDetail(item:ServiceItem,vm:ServViewModel,onBack:()->Unit,onLogin:()->Unit,loggedIn:Boolean) {
+    var address by remember { mutableStateOf("") }
+    var city by remember { mutableStateOf("") }
+    var pincode by remember { mutableStateOf("") }
+    var latitude by remember { mutableStateOf("") }
+    var longitude by remember { mutableStateOf("") }
+    var scheduledAt by remember { mutableStateOf("") }
+    var timeSlot by remember { mutableStateOf("10:00-11:00") }
+    var paymentMethod by remember { mutableStateOf("payu") }
+    val context = LocalContext.current
+    val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
+    fun loadCustomerLocation() {
+        try {
+            fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
+                .addOnSuccessListener { location ->
+                    if (location != null) {
+                        latitude = location.latitude.toString()
+                        longitude = location.longitude.toString()
+                        vm.message = "Current location captured."
+                    } else {
+                        vm.message = "Location unavailable. Turn on device location and try again."
+                    }
+                }
+                .addOnFailureListener { error -> vm.message = error.message ?: "Unable to read device location." }
+        } catch (error: SecurityException) {
+            vm.message = "Location permission is required."
+        }
+    }
+    val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
+            loadCustomerLocation()
+        } else {
+            vm.message = "Allow location permission to find providers near you."
+        }
+    }
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
         Text("‹  Back",Modifier.clickable{onBack()},color=Orange,fontWeight=FontWeight.Bold)
-        Spacer(Modifier.height(22.dp));Box(Modifier.size(76.dp).background(Color(0xFFFFF1E5),RoundedCornerShape(20.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.HomeRepairService,null,tint=Orange,modifier=Modifier.size(38.dp))}
-        Spacer(Modifier.height(18.dp));Text(item.name ?: "Service",fontSize=26.sp,fontWeight=FontWeight.Bold,color=Navy)
-        Text(item.description ?: item.shortDescription ?: "Book trusted professionals with ServDeal.",color=Color.Gray)
-        Spacer(Modifier.height(12.dp));Text("Starting price: ₹${item.basePrice ?: 0}",fontWeight=FontWeight.Bold,color=Orange)
-        Spacer(Modifier.height(22.dp));Text("Booking requires a verified, available provider and your service address. These are validated by the live ServDeal backend.",color=Color.Gray)
-        Spacer(Modifier.height(18.dp));Button(onClick=onLogin,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(loggedIn)"Continue to account" else "Login to continue")}
+        Spacer(Modifier.height(16.dp))
+        Text(item.name ?: "Service",fontSize=25.sp,fontWeight=FontWeight.Bold,color=Navy)
+        Text(item.description ?: item.shortDescription ?: "Book a verified professional.",color=Color.Gray)
+        Text("Catalogue starting price: ₹${item.basePrice ?: 0}",fontWeight=FontWeight.Bold,color=Orange)
+        Spacer(Modifier.height(12.dp))
+        if (!loggedIn) {
+            Text("Sign in to find verified providers and create a booking.",color=Color.Gray)
+            Button(onClick=onLogin,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Login to book")}
+        } else {
+            Text("Find verified providers within 20 km",fontWeight=FontWeight.Bold,color=Navy)
+            OutlinedTextField(address,{address=it},label={Text("Full service address")},modifier=Modifier.fillMaxWidth())
+            OutlinedTextField(city,{city=it},label={Text("City / town")},modifier=Modifier.fillMaxWidth())
+            OutlinedTextField(pincode,{pincode=it.filter(Char::isDigit).take(6)},label={Text("PIN code")},modifier=Modifier.fillMaxWidth())
+            Button(onClick={
+                val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (fineGranted || coarseGranted) loadCustomerLocation()
+                else locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            },modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Navy)){Text("Use my current location")}
+            if (latitude.isNotBlank() && longitude.isNotBlank()) Text("Location captured: $latitude, $longitude",fontSize=12.sp,color=Color.Gray)
+            OutlinedTextField(scheduledAt,{scheduledAt=it},label={Text("Booking date-time (ISO 8601)")},placeholder={Text("2027-01-15T10:00:00+05:30")},modifier=Modifier.fillMaxWidth())
+            OutlinedTextField(timeSlot,{timeSlot=it},label={Text("Time slot")},modifier=Modifier.fillMaxWidth())
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                RadioButton(selected=paymentMethod=="payu",onClick={paymentMethod="payu"});Text("Online")
+                Spacer(Modifier.width(12.dp));RadioButton(selected=paymentMethod=="cod",onClick={paymentMethod="cod"});Text("Parts COD")
+            }
+            Button(onClick={vm.findNearby(item,latitude,longitude,scheduledAt,timeSlot)},enabled=!vm.loading&&latitude.isNotBlank()&&longitude.isNotBlank()&&scheduledAt.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Find nearby providers")}
+            if(vm.nearbyProviders.isNotEmpty()) {
+                Text("Available providers",fontWeight=FontWeight.Bold,color=Navy)
+                vm.nearbyProviders.forEach { provider ->
+                    val id=provider._id.orEmpty()
+                    Card(Modifier.fillMaxWidth().clickable{vm.selectProvider(id)},colors=CardDefaults.cardColors(containerColor=if(vm.selectedProviderId==id) Color(0xFFFFF1E5) else Color.White)) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(provider.shopName?.takeIf{it.isNotBlank()} ?: provider.fullName ?: "Verified provider",fontWeight=FontWeight.Bold,color=Navy)
+                            Text("★ ${provider.rating ?: 0.0} • ${provider.distance ?: 0.0} km away",color=Color.Gray,fontSize=12.sp)
+                            Text("Service ₹${provider.pricingQuote?.serviceFee ?: 0.0} + Labour ₹${provider.pricingQuote?.labourCharge ?: 0.0} + Travel ₹${provider.pricingQuote?.travelCharge ?: 0.0}",fontSize=12.sp,color=Navy)
+                            Text("Estimated total ₹${provider.pricingQuote?.estimatedTotal ?: 0.0}",fontWeight=FontWeight.Bold,color=Orange)
+                            if(vm.selectedProviderId==id) Text("Selected",color=Orange,fontWeight=FontWeight.Bold)
+                        }
+                    }
+                }
+                Button(onClick={vm.createCustomerBooking(item,vm.selectedProviderId,address,city,pincode,latitude,longitude,scheduledAt,timeSlot,paymentMethod)},enabled=!vm.loading&&vm.selectedProviderId.isNotBlank()&&address.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Create booking")}
+            }
+            if(vm.loading) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Orange)
+            if(vm.message.isNotBlank()) Text(vm.message,color=Orange,fontSize=12.sp)
+            Text("Customer GPS is captured with permission. Native PayU handoff is still pending.",fontSize=11.sp,color=Color.Gray)
+        }
     }
 }
 
 @Composable private fun BookingContent(vm:ServViewModel,onLogin:()->Unit) {
+    var ratingByBooking by remember { mutableStateOf<Map<String,Int>>(emptyMap()) }
+    var reviewByBooking by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
+    LaunchedEffect(vm.trackingBookingId) {
+        val id = vm.trackingBookingId
+        var firstFetch = true
+        while (id.isNotBlank()) {
+            val currentStatus = vm.trackingDetails?.get("status")?.toString().orEmpty()
+            if (!firstFetch && currentStatus !in listOf("upcoming", "on_the_way", "arrived", "in_progress")) break
+            vm.loadTracking(id)
+            firstFetch = false
+            delay(15_000)
+        }
+    }
     if(vm.token==null) { EmptyState("Login to view your real bookings.",onRetry=onLogin);return }
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically){Text("My bookings",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Navy);Spacer(Modifier.weight(1f));TextButton(onClick={vm.loadBookings()}){Text("Refresh",color=Orange)}}
         if(vm.bookings.isEmpty()) EmptyState("No bookings found in your account.",onRetry={vm.loadBookings()})
-        else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){items(vm.bookings){b->Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Column(Modifier.padding(16.dp)){Text(b.bookingId ?: "ServDeal booking",fontWeight=FontWeight.Bold,color=Navy);Text(b.status ?: "pending",color=Orange);Text(b.category ?: b.service?.name ?: "Home service",color=Color.Gray)}}}}
+        else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){
+            items(vm.bookings){b->
+                Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color.White)){
+                    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                        Text(b.bookingId ?: "ServDeal booking",fontWeight=FontWeight.Bold,color=Navy)
+                        Text(b.status ?: "pending",color=Orange)
+                        Text(b.category ?: b.service?.name ?: "Home service",color=Color.Gray)
+                        Text("Tap to view booking tracking",Modifier.clickable{vm.loadTracking(b._id.orEmpty())},fontSize=11.sp,color=Color.Gray)
+                        if (b.status=="completed" && b.customerRating==null && !b._id.isNullOrBlank()) {
+                            Divider()
+                            Text("Rate your service",fontWeight=FontWeight.Bold,color=Navy)
+                            Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                                (1..5).forEach { score ->
+                                    Text(if(score <= (ratingByBooking[b._id] ?: 5)) "★" else "☆",
+                                        Modifier.clickable{ratingByBooking=ratingByBooking+(b._id!! to score)},
+                                        color=Orange,fontSize=24.sp)
+                                }
+                            }
+                            OutlinedTextField(value=reviewByBooking[b._id] ?: "",onValueChange={reviewByBooking=reviewByBooking+(b._id!! to it.take(500))},label={Text("Share your experience (optional)")},modifier=Modifier.fillMaxWidth(),maxLines=3)
+                            Button(onClick={vm.submitBookingReview(b._id!!,ratingByBooking[b._id] ?: 5,reviewByBooking[b._id] ?: "")},enabled=!vm.loading,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Submit review")}
+                        } else if (b.customerRating!=null) {
+                            Text("Your rating: ${b.customerRating} ★",color=Orange,fontWeight=FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+        if(vm.trackingBookingId.isNotBlank() && vm.trackingDetails!=null) {
+            val detail=vm.trackingDetails!!
+            val status=detail["status"]?.toString().orEmpty()
+            val provider=detail["provider"] as? Map<*, *>
+            val location=detail["providerLocation"] as? Map<*, *>
+            Spacer(Modifier.height(12.dp))
+            Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFFFFF1E5))){
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    Text("Booking tracking",fontWeight=FontWeight.Bold,color=Navy)
+                    Text("Status: " + status,color=Orange,fontWeight=FontWeight.Bold)
+                    Text("Provider: " + (provider?.get("fullName") ?: provider?.get("shopName") ?: "Assigned provider"),color=Navy)
+                    if(status=="on_the_way" && location!=null) {
+                        Text("Provider live location: " + (location["lat"] ?: "—") + ", " + (location["lng"] ?: "—"),color=Navy)
+                        Text("ETA: " + (detail["etaMinutes"] ?: "Updating") + " minutes",color=Color.Gray)
+                    } else Text("Provider live GPS is shown only while the provider is travelling to you.",fontSize=12.sp,color=Color.Gray)
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        if(status=="arrived") TextButton(onClick={vm.requestCustomerOtp(vm.trackingBookingId,false)}){Text("Send start OTP",color=Orange)}
+                        if(status=="in_progress") TextButton(onClick={vm.requestCustomerOtp(vm.trackingBookingId,true)}){Text("Send completion OTP",color=Orange)}
+                    }
+                }
+            }
+        }
+        if(vm.message.isNotBlank()) Text(vm.message,color=Orange,fontSize=12.sp)
     }
 }
-
 @Composable private fun AccountContent(vm:ServViewModel,onLogin:()->Unit) {
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         Text("My account",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Navy);Spacer(Modifier.height(16.dp))
