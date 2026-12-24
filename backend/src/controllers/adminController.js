@@ -255,7 +255,7 @@ export const executeTestUserReset = catchAsync(async (req, res) => {
     try {
       await anonymizeTestUser(await User.findById(user._id).select('+password'), req.user._id);
       anonymized += 1;
-    } catch (error) {
+    } catch {
       failed += 1;
       // Keep processing independent accounts; never expose PII or raw errors.
     }
