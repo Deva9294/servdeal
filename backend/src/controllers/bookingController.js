@@ -35,7 +35,7 @@ const createPayuOrderForBooking = async (booking, user, amount) => {
   if (!payAmount || payAmount < 1) throw new AppError('Invalid booking amount', 400);
   if (!isPayuConfigured()) throw new AppError('PayU is not configured', 503);
 
-  const gatewayOrderId = `ORD-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const gatewayOrderId = `SD${Date.now()}${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
   const payment = await Payment.create({
     booking: booking._id,
     user: user._id,
