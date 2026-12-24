@@ -2,6 +2,7 @@ import User from '../models/User.js';
 import Provider from '../models/Provider.js';
 import Booking from '../models/Booking.js';
 import Payment from '../models/Payment.js';
+import City from '../models/City.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -435,4 +436,50 @@ export const getCityAnalytics = catchAsync(async (req, res) => {
       onlineProviders: providerCities.reduce((sum, row) => sum + row.online, 0),
     },
   } });
+});
+
+
+export const getAdminCities = catchAsync(async (req, res) => {
+  const cities = await City.find().sort({ state: 1, name: 1 }).lean();
+  res.json({ success: true, data: cities });
+});
+
+export const createAdminCity = catchAsync(async (req, res) => {
+  const name = String(req.body?.name || '').trim().slice(0, 100);
+  const state = String(req.body?.state || '').trim().slice(0, 100);
+  if (!name || !state) throw new AppError('City name and state are required.', 400);
+  const slug = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (!slug) throw new AppError('City name must contain English letters or numbers to create its slug.', 400);
+  const existing = await City.findOne({ slug });
+  if (existing) throw new AppError('This city is already registered.', 409);
+  const city = await City.create({ name, state, slug, isActive: true });
+  res.status(201).json({ success: true, data: city });
+});
+
+export const updateAdminCity = catchAsync(async (req, res) => {
+  const update = {};
+  if (req.body?.name !== undefined) {
+    const name = String(req.body.name).trim().slice(0, 100);
+    if (!name) throw new AppError('City name cannot be empty.', 400);
+    update.name = name;
+    update.slug = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  }
+  if (req.body?.state !== undefined) {
+    const state = String(req.body.state).trim().slice(0, 100);
+    if (!state) throw new AppError('State cannot be empty.', 400);
+    update.state = state;
+  }
+  if (req.body?.isActive !== undefined) {
+    if (typeof req.body.isActive !== 'boolean') throw new AppError('isActive must be true or false.', 400);
+    update.isActive = req.body.isActive;
+  }
+  if (!Object.keys(update).length) throw new AppError('No valid city fields supplied.', 400);
+  try {
+    const city = await City.findByIdAndUpdate(req.params.id, { $set: update }, { new: true, runValidators: true });
+    if (!city) throw new AppError('City not found.', 404);
+    res.json({ success: true, data: city });
+  } catch (error) {
+    if (error?.code === 11000) throw new AppError('A city with this name already exists.', 409);
+    throw error;
+  }
 });
