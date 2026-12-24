@@ -23,6 +23,26 @@ const signKycDocument = (document) => {
   return value;
 };
 
+const buildProviderKycDocuments = (profile) => {
+  const documents = [];
+  const fields = [
+    ['aadhaar', profile.aadhaarDoc],
+    ['pan', profile.panDoc],
+    ['driving_license', profile.drivingLicenseDoc],
+    ['udyam', profile.udyamDoc],
+    ['shop_license', profile.shopLicenseDoc],
+  ];
+  for (const [type, document] of fields) {
+    if (document?.url) documents.push({ type, url: document.url, status: document.verified ? 'approved' : 'pending', uploadedAt: document.uploadedAt || new Date() });
+  }
+  for (const skill of profile.skills || []) {
+    for (const certificate of skill.certificates || []) {
+      if (certificate?.url) documents.push({ type: 'skill_certificate', url: certificate.url, status: certificate.verified ? 'approved' : 'pending', uploadedAt: certificate.uploadedAt || new Date() });
+    }
+  }
+  return documents;
+};
+
 const profileWithSignedDocuments = (profile) => {
   const value = profile.toObject ? profile.toObject() : { ...profile };
   for (const field of ['aadhaarDoc', 'panDoc', 'drivingLicenseDoc', 'udyamDoc', 'shopLicenseDoc']) {
@@ -101,23 +121,6 @@ export const upsertProfile = catchAsync(async (req, res) => {
     && coordinates[0] >= -180 && coordinates[0] <= 180
     && coordinates[1] >= -90 && coordinates[1] <= 90;
 
-  const kycDocuments = [];
-  const documentFields = [
-    ['aadhaar', profile.aadhaarDoc],
-    ['pan', profile.panDoc],
-    ['driving_license', profile.drivingLicenseDoc],
-    ['udyam', profile.udyamDoc],
-    ['shop_license', profile.shopLicenseDoc],
-  ];
-  for (const [type, document] of documentFields) {
-    if (document?.url) kycDocuments.push({ type, url: document.url, status: document.verified ? 'approved' : 'pending', uploadedAt: document.uploadedAt || new Date() });
-  }
-  for (const skill of profile.skills || []) {
-    for (const certificate of skill.certificates || []) {
-      if (certificate?.url) kycDocuments.push({ type: 'skill_certificate', url: certificate.url, status: certificate.verified ? 'approved' : 'pending', uploadedAt: certificate.uploadedAt || new Date() });
-    }
-  }
-
   const providerData = {
     user: userId,
     businessName: profile.shopName || profile.bio?.slice(0, 50) || user.name,
@@ -128,7 +131,7 @@ export const upsertProfile = catchAsync(async (req, res) => {
     experienceYears: (profile.skills || []).reduce((sum, s) => sum + (s.experienceYears || 0), 0) / (profile.skills?.length || 1),
     services: serviceIds,
     categories: serviceDocs.map((service) => service.slug),
-    kycDocuments,
+    kycDocuments: buildProviderKycDocuments(profile),
     skills: (profile.skills || []).map((s) => s.name),
     city: profile.address?.city || profile.primaryServiceArea || '',
     serviceRadiusKm: Math.min(20, Math.max(1, Number(profile.maxTravelDistanceKm) || 20)),
@@ -315,6 +318,11 @@ export const uploadDocument = catchAsync(async (req, res) => {
   }
 
   await profile.save();
+  const provider = await Provider.findOne({ user: req.user._id });
+  if (provider) {
+    provider.kycDocuments = buildProviderKycDocuments(profile);
+    await provider.save();
+  }
   const signedUrl = cloudinary.utils.private_download_url(result.public_id, result.format, { resource_type: result.resource_type, type: 'authenticated', expires_at: Math.floor(Date.now() / 1000) + 60 * 60 });
   res.json({ success: true, message: 'Document uploaded', url: signedUrl, isPrivate: true });
 });
