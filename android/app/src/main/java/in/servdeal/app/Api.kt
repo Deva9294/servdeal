@@ -61,6 +61,7 @@ interface ServDealApi {
         @Body body: Map<String, Double>
     ): ApiResponse<Map<String, Any>>
     @POST("payments/payu/checkout-pro/hash") suspend fun generatePayuCheckoutProHash(@Header("Authorization") token: String, @Body body: Map<String, @JvmSuppressWildcards Any>): ApiResponse<Map<String, Any>>
+    @POST("payments/verify") suspend fun verifyPayuPayment(@Header("Authorization") token: String, @Body body: Map<String, @JvmSuppressWildcards Any>): ApiResponse<Map<String, Any>>
     @POST("auth/login") suspend fun login(@Body body: Map<String, String>): ApiResponse<UserDto>
     @GET("auth/me") suspend fun me(@Header("Authorization") token: String): ApiResponse<UserDto>
     @POST("auth/logout") suspend fun logout(@Header("Authorization") token: String): ApiResponse<Any>
