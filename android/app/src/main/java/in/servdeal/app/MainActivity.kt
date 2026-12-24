@@ -221,7 +221,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                 val postSalt = valueMap[PayUCheckoutProConstants.CP_POST_SALT] ?: ""
                 if (hashName.isNullOrBlank() || hashString.isNullOrBlank()) {
                     message = "PayU requested an invalid security hash."
-                    hashGenerationListener.onHashGenerated(HashMap())
+                    hashGenerationListener.onHashGenerated(HashMap<String, String?>())
                     return
                 }
                 viewModelScope.launch {
