@@ -24,6 +24,14 @@ test('rejects invalid refund or commission inputs', () => {
   assert.throws(() => calculateProviderNetEarning(100, 0, 1.1, 0.18), /Invalid provider earning/);
 });
 
+test('final balance does not falsely include an uncollected advance', () => {
+  const booking = {
+    estimatedAmount: 1000, advanceAmount: 200, walletPaidAmount: 0, onlinePaidAmount: 0,
+    advancePaymentStatus: 'pending', finalPaymentStatus: 'paid',
+  };
+  assert.deepEqual(getBookingCollectedAmount(booking), { total: 1000, advance: 0, final: 800, collected: 800 });
+});
+
 test('full payment requires confirmed advance and final balance flags', () => {
   const booking = {
     estimatedAmount: 1000, advanceAmount: 200, walletPaidAmount: 100, onlinePaidAmount: 100,
