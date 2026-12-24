@@ -242,7 +242,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                         hashGenerationListener.onHashGenerated(responseMap)
                     } catch (error: Exception) {
                         message = error.message ?: "Unable to generate secure PayU hash."
-                        hashGenerationListener.onHashGenerated(HashMap())
+                        hashGenerationListener.onHashGenerated(HashMap<String, String?>())
                     }
                 }
             }
