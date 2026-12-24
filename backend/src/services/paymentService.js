@@ -150,6 +150,7 @@ export const generatePayuCheckoutProHash = ({
   hashName,
   hashString,
   payment,
+  expectedEmail,
   postSalt = '',
   hashType = 'V1',
 }) => {
@@ -165,8 +166,8 @@ export const generatePayuCheckoutProHash = ({
   if (typeof hashString !== 'string' || hashString.length < 3 || hashString.length > 4096) {
     throw new Error('Invalid PayU CheckoutPro hash string');
   }
-  if (typeof postSalt !== 'string' || postSalt.length > 512) {
-    throw new Error('Invalid PayU CheckoutPro postSalt');
+  if (typeof postSalt !== 'string' || postSalt.length > 512 || postSalt.length > 0) {
+    throw new Error('PayU postSalt is not enabled for this merchant integration');
   }
 
   const fields = hashString.split('|');
@@ -179,7 +180,8 @@ export const generatePayuCheckoutProHash = ({
   if (hashName === 'payment') {
     if (fields.length < 5
       || fields[1] !== String(payment.gatewayOrderId)
-      || Number(fields[2]).toFixed(2) !== Number(payment.amount).toFixed(2)) {
+      || Number(fields[2]).toFixed(2) !== Number(payment.amount).toFixed(2)
+      || (expectedEmail && String(fields[4] || '').toLowerCase() !== String(expectedEmail).toLowerCase())) {
       throw new Error('PayU SDK payment hash does not match the pending payment');
     }
   }
