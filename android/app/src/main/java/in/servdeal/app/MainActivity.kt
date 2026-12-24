@@ -39,8 +39,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import com.payu.base.models.PayUPaymentParams
 import com.payu.checkoutpro.PayUCheckoutPro
 import com.payu.checkoutpro.utils.PayUCheckoutProConstants
@@ -208,10 +206,11 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
 
             override fun onPaymentCancel(isTxnInitiated: Boolean) {
                 payuAwaitingGatewayResult = isTxnInitiated
-                message = if (isTxnInitiated) {
-                    "Payment was interrupted after transaction initiation. Do not pay again yet; check the server status before retrying."
+                if (isTxnInitiated) {
+                    message = "Payment was interrupted after transaction initiation. Checking PayU directly; do not retry yet."
+                    reconcilePendingPayu(paymentId)
                 } else {
-                    "Payment cancelled before transaction initiation. You can retry the pending checkout."
+                    message = "Payment cancelled before transaction initiation. You can retry the pending checkout."
                 }
                 loadBookings()
             }
@@ -259,54 +258,39 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
         })
     }
 
-    private fun verifyPayuSdkResponse(response: Any, paymentId: String) {
-        val responseMap = response as? Map<*, *>
-        val raw = responseMap?.get(PayUCheckoutProConstants.CP_PAYU_RESPONSE)
-        val payload: Map<String, Any> = try {
-            when (raw) {
-                is String -> {
-                    val type = object : TypeToken<Map<String, Any>>() {}.type
-                    val parsed: Map<String, Any> = Gson().fromJson(raw, type)
-                    val nested = parsed["result"] as? Map<*, *>
-                    if (nested != null) nested.entries.associate { it.key.toString() to (it.value ?: "") }
-                    else parsed
-                }
-                is Map<*, *> -> raw.entries.associate { it.key.toString() to (it.value ?: "") }
-                else -> emptyMap()
-            }
-        } catch (_: Exception) {
-            emptyMap()
-        }
-        if (payload.isEmpty()) {
-            payuAwaitingGatewayResult = true
-            message = "PayU did not return a signed payment response. Payment is not marked successful; check server status before retrying."
-            loadBookings()
-            return
-        }
+    private fun verifyPayuSdkResponse(_response: Any, paymentId: String) {
+        reconcilePendingPayu(paymentId)
+    }
+
+    private fun reconcilePendingPayu(paymentId: String) {
+        payuAwaitingGatewayResult = true
         viewModelScope.launch {
             try {
-                val verified = Api.client.verifyPayuPayment("Bearer ${token ?: ""}", payload)
-                if (verified.success) {
-                    message = "Payment response verified by ServDeal server."
-                    pendingPayuOrder = null
-                    pendingPayuPaymentId = null
-                    payuAwaitingGatewayResult = false
-                } else {
-                    val paymentStatus = verified.payment?.get("status")?.toString() ?: verified.status
-                    if (paymentStatus == "failed") {
+                val result = Api.client.reconcilePayuPayment("Bearer ${token ?: ""}", paymentId)
+                val status = result.data?.get("status")?.toString()
+                when (status) {
+                    "paid" -> {
                         pendingPayuOrder = null
                         pendingPayuPaymentId = null
                         payuAwaitingGatewayResult = false
-                        message = "PayU confirmed failure. The booking wallet contribution is being reversed; refresh your bookings."
-                    } else {
+                        message = "PayU transaction verified directly with PayU. Payment is confirmed."
+                    }
+                    "failed" -> {
+                        pendingPayuOrder = null
+                        pendingPayuPaymentId = null
+                        payuAwaitingGatewayResult = false
+                        message = "PayU confirmed the payment failed. Any booking wallet contribution is being reversed."
+                    }
+                    else -> {
                         payuAwaitingGatewayResult = true
-                        message = "PayU has not confirmed a final result. Do not retry payment yet; check status again shortly."
+                        message = result.data?.get("message")?.toString()
+                            ?: "PayU has not confirmed capture yet. Do not make another payment; check again shortly."
                     }
                 }
                 loadBookings()
             } catch (error: Exception) {
                 payuAwaitingGatewayResult = true
-                message = error.message ?: "Server could not verify the PayU response. Payment remains unconfirmed; do not retry yet."
+                message = error.message ?: "Unable to reconcile with PayU. Do not retry payment until status is confirmed."
                 loadBookings()
             }
         }
@@ -314,32 +298,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
 
     fun checkPendingPayuStatus() {
         val paymentId = pendingPayuPaymentId ?: run { message = "No pending payment reference is available."; return }
-        viewModelScope.launch {
-            try {
-                val status = Api.client.paymentStatus("Bearer ${token ?: ""}", paymentId).data?.get("status")?.toString()
-                when (status) {
-                    "paid" -> {
-                        pendingPayuOrder = null
-                        pendingPayuPaymentId = null
-                        payuAwaitingGatewayResult = false
-                        message = "Payment is confirmed by the server."
-                    }
-                    "failed" -> {
-                        pendingPayuOrder = null
-                        pendingPayuPaymentId = null
-                        payuAwaitingGatewayResult = false
-                        message = "Payment failed. Any booking wallet debit is being reversed."
-                    }
-                    else -> {
-                        payuAwaitingGatewayResult = true
-                        message = "Gateway result is still pending. Do not make another payment yet."
-                    }
-                }
-                loadBookings()
-            } catch (error: Exception) {
-                message = error.message ?: "Unable to read payment status."
-            }
-        }
+        reconcilePendingPayu(paymentId)
     }
 
     fun selectProvider(id:String) { selectedProviderId = id }
