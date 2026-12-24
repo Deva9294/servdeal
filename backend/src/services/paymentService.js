@@ -87,6 +87,18 @@ const buildPayuHash = ({
   return crypto.createHash('sha512').update(values.join('|')).digest('hex');
 };
 
+export const buildPayuCheckoutProStaticHashes = ({ email = '' }) => {
+  if (!isPayuConfigured()) throw new Error('PayU is not configured');
+  const key = getPayuKey();
+  const salt = getPayuSalt();
+  const vasString = `${key}|vas_for_mobile_sdk|default|${salt}`;
+  const paymentDetailsString = `${key}|payment_related_details_for_mobile_sdk|${key}:${email}|${salt}`;
+  return {
+    vasForMobileSdkHash: crypto.createHash('sha512').update(vasString).digest('hex'),
+    paymentRelatedDetailsHash: crypto.createHash('sha512').update(paymentDetailsString).digest('hex'),
+  };
+};
+
 export const buildPayuPayload = ({
   amount,
   txnid,
@@ -129,6 +141,7 @@ export const buildPayuPayload = ({
     ...payload,
     hash: buildPayuHash(payload),
     action: PAYU_ACTION_URL,
+    ...buildPayuCheckoutProStaticHashes({ email }),
   };
 };
 
@@ -184,7 +197,7 @@ export const generatePayuCheckoutProHash = ({
       || !/^[A-Za-z0-9]{1,25}$/.test(fields[1] || '')
       || fields[1] !== String(payment.gatewayOrderId)
       || Number(fields[2]).toFixed(2) !== Number(payment.amount).toFixed(2)
-      || (expectedEmail && String(fields[4] || '').toLowerCase() !== String(expectedEmail).toLowerCase())) {
+      || (expectedEmail && ![fields[4], fields[5]].some((candidate) => String(candidate || '').toLowerCase() === String(expectedEmail).toLowerCase()))) {
       throw new Error('PayU SDK payment hash does not match the pending payment');
     }
   }
