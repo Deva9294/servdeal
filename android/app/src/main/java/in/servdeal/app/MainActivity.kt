@@ -169,6 +169,8 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val additionalParams = HashMap<String, Any?>()
+        additionalParams[PayUCheckoutProConstants.CP_VAS_FOR_MOBILE_SDK] = order["vasForMobileSdkHash"]?.toString().orEmpty()
+        additionalParams[PayUCheckoutProConstants.CP_PAYMENT_RELATED_DETAILS_FOR_MOBILE_SDK] = order["paymentRelatedDetailsHash"]?.toString().orEmpty()
         additionalParams[PayUCheckoutProConstants.CP_UDF1] = order["udf1"]?.toString().orEmpty()
         additionalParams[PayUCheckoutProConstants.CP_UDF2] = order["udf2"]?.toString().orEmpty()
         additionalParams[PayUCheckoutProConstants.CP_UDF3] = order["udf3"]?.toString().orEmpty()
