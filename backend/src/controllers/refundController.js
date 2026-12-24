@@ -4,19 +4,14 @@ import Booking from '../models/Booking.js';
 import Wallet from '../models/Wallet.js';
 import WalletTransaction from '../models/WalletTransaction.js';
 import User from '../models/User.js';
+import { getActualBookingAdvanceCollected } from '../services/walletPaymentService.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
 
 export const getCollectedBreakdown = (booking) => {
   const total = Math.max(0, Math.round(Number(booking.finalAmount ?? booking.estimatedAmount ?? 0) * 100) / 100);
-  const walletOnlinePaid = Math.round((Number(booking.walletPaidAmount || 0) + Number(booking.onlinePaidAmount || 0)) * 100) / 100;
-  // Prefer actual wallet/gateway collection. Legacy advanceAmount is accepted
-  // only when a payment status confirms that the advance was collected.
-  const recordedAdvance = walletOnlinePaid > 0 ? walletOnlinePaid
-    : (booking.advancePaymentStatus === 'paid' || booking.paymentStatus === 'paid'
-      ? Math.round(Number(booking.advanceAmount || 0) * 100) / 100 : 0);
-  const advancePaid = Math.min(total, Math.max(0, recordedAdvance));
+  const advancePaid = getActualBookingAdvanceCollected(booking);
   // Final collection is the remaining balance after the actual advance received.
   const finalPaid = booking.finalPaymentStatus === 'paid'
     ? Math.round(Math.max(0, total - advancePaid) * 100) / 100 : 0;
