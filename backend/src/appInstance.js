@@ -63,6 +63,9 @@ app.use(
   rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 200,
+    // Render and external uptime probes must be able to check service health
+    // without consuming the public API request budget.
+    skip: (req) => req.path === '/v1/health',
     message: { success: false, message: 'Too many requests' },
   })
 );
