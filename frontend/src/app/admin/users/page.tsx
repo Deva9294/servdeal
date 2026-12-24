@@ -21,7 +21,7 @@ export default function AdminUsersPage() {
     queryKey: ['admin-users', search, role, page],
     queryFn: async () => {
       const res = await api.get('/admin/users', { params: { search, role: role === 'all' ? undefined : role, page, limit: 25 } });
-      return res.data.data as UsersResponse;
+      return { users: res.data.data as AdminUser[], pagination: res.data.pagination as UsersResponse['pagination'] };
     },
   });
   const users = data?.users || [];
