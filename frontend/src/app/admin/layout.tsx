@@ -60,10 +60,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const displayName = user?.name || 'Admin';
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 lg:flex-row">
+    <div className="sd-dashboard-shell flex min-h-screen flex-col bg-[#f4f6fb] lg:flex-row">
       <DashboardSidebar items={navItems} dark mobileNav title="FIXING PROBLEMS, DELIVERING TRUST" />
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:px-7 lg:py-4">
+        <header className="sd-dashboard-topbar sticky top-0 z-20 flex items-center justify-between gap-3 px-4 py-3 lg:px-7 lg:py-4">
           <h1 className="text-base font-bold text-brand-navy lg:text-xl">Admin Dashboard</h1>
           <form className="relative hidden max-w-md flex-1 md:block" onSubmit={(event) => { event.preventDefault(); const query = globalSearch.trim(); if (query) router.push(`/admin/users?search=${encodeURIComponent(query)}`); }}>
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -78,7 +78,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <button onClick={logout} className="rounded-xl p-2 hover:bg-slate-100" title="Logout" aria-label="Logout"><LogOut className="h-5 w-5 text-slate-600" /></button>
           </div>
         </header>
-        <main className="min-w-0 flex-1 overflow-x-hidden p-3 pb-6 sm:p-5 lg:p-7">{children}</main>
+        <main className="sd-dashboard-content min-w-0 flex-1 overflow-x-hidden p-3 pb-6 sm:p-5 lg:p-7">{children}</main>
       </div>
     </div>
   );
