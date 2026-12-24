@@ -52,6 +52,34 @@ export const getAdminSettlements = catchAsync(async (req, res) => {
   res.json({ success: true, data, pagination: { page: safePage, limit: safeLimit, total, pages: Math.ceil(total / safeLimit) } });
 });
 
+export const getAdminSettlementSummary = catchAsync(async (req, res) => {
+  const [summary] = await ProviderSettlement.aggregate([
+    { $group: {
+      _id: null,
+      settlementCount: { $sum: 1 },
+      grossCollected: { $sum: '$grossCollected' },
+      refundedAmount: { $sum: '$refundedAmount' },
+      netCollected: { $sum: '$netCollected' },
+      platformCommission: { $sum: '$platformCommission' },
+      gstOnCommission: { $sum: '$gstOnCommission' },
+      providerPayable: { $sum: { $cond: [{ $ne: ['$status', 'rejected'] }, '$providerPayable', 0] } },
+      paidProviderPayable: { $sum: { $cond: [{ $eq: ['$status', 'paid'] }, '$providerPayable', 0] } },
+      pendingProviderPayable: { $sum: { $cond: [{ $in: ['$status', ['pending_approval', 'approved']] }, '$providerPayable', 0] } },
+      pendingApprovalCount: { $sum: { $cond: [{ $eq: ['$status', 'pending_approval'] }, 1, 0] } },
+      approvedCount: { $sum: { $cond: [{ $eq: ['$status', 'approved'] }, 1, 0] } },
+      paidCount: { $sum: { $cond: [{ $eq: ['$status', 'paid'] }, 1, 0] } },
+      rejectedCount: { $sum: { $cond: [{ $eq: ['$status', 'rejected'] }, 1, 0] } },
+    } },
+    { $project: { _id: 0 } },
+  ]);
+  res.json({ success: true, data: summary || {
+    settlementCount: 0, grossCollected: 0, refundedAmount: 0, netCollected: 0,
+    platformCommission: 0, gstOnCommission: 0, providerPayable: 0,
+    paidProviderPayable: 0, pendingProviderPayable: 0,
+    pendingApprovalCount: 0, approvedCount: 0, paidCount: 0, rejectedCount: 0,
+  } });
+});
+
 export const approveSettlement = catchAsync(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid settlement ID.', 400);
   const settlement = await ProviderSettlement.findOneAndUpdate(
