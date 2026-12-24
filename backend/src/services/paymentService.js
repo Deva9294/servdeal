@@ -299,7 +299,7 @@ export const verifyPayuTransaction = async (txnid) => {
   if (Number(result?.status) !== 1 || !details || details.status === 'Not Found') {
     return { found: false, message: String(result?.msg || 'PayU has not found this transaction yet.') };
   }
-  if (String(details.txnid || '') !== txnid || String(details.key || '') !== key) {
+  if (String(details.txnid || '') !== txnid || (details.key && String(details.key) !== key)) {
     throw new Error('PayU verification response does not match the merchant transaction');
   }
   return { found: true, details };
