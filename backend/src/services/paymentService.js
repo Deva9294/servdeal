@@ -157,9 +157,19 @@ export const verifyPayuResponseHash = (data) => {
     udf10 = '',
   } = data;
 
+  const additionalCharges = data.additionalCharges ?? data.additional_charges;
+  const splitInfo = data.splitInfo ?? '';
   const values = [
+    ...(additionalCharges !== undefined && additionalCharges !== null && additionalCharges !== '' ? [additionalCharges] : []),
     salt,
     status,
+    ...(splitInfo ? [splitInfo] : []),
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
     udf10,
     udf9,
     udf8,
@@ -179,7 +189,9 @@ export const verifyPayuResponseHash = (data) => {
   ];
 
   const expected = crypto.createHash('sha512').update(values.join('|')).digest('hex');
-  return expected === String(hash);
+  const received = String(hash || '').toLowerCase();
+  return received.length === expected.length
+    && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(received));
 };
 
 export const createRazorpayOrder = async ({ amount, receipt }) => {
