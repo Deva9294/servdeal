@@ -32,10 +32,12 @@ export const calculateProviderSettlement = (booking, policy = SETTLEMENT_POLICY)
   const advance = money(booking.advanceAmount || 0);
   const recordedAdvance = money(Number(booking.walletPaidAmount || 0) + Number(booking.onlinePaidAmount || 0));
   // Legacy bookings may have a paid advance flag without split wallet/gateway amounts.
-  const advanceCollected = recordedAdvance > 0
+  const advanceCollected = money(Math.min(total, recordedAdvance > 0
     ? recordedAdvance
-    : (booking.advancePaymentStatus === 'paid' || booking.paymentStatus === 'paid' ? advance : 0);
-  const finalCollected = booking.finalPaymentStatus === 'paid' ? money(Math.max(0, total - advance)) : 0;
+    : (booking.advancePaymentStatus === 'paid' || booking.paymentStatus === 'paid' ? advance : 0)));
+  // Calculate the remaining balance from actual advance collection, not the
+  // originally requested advance, to avoid counting the same rupees twice.
+  const finalCollected = booking.finalPaymentStatus === 'paid' ? money(Math.max(0, total - advanceCollected)) : 0;
   const collected = money(advanceCollected + finalCollected);
   const refunded = money(booking.refundedAmount || 0);
   const reserved = money(booking.refundReservedAmount || 0);
