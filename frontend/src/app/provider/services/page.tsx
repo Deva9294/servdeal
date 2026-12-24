@@ -36,6 +36,8 @@ interface ProviderProfile {
   servicePricing?: { service: string; serviceFee: number; labourCharge: number }[];
   currentLocation?: { coordinates: [number, number] };
   city?: string;
+  shopLocationVerificationStatus?: 'pending' | 'verified' | 'rejected';
+  shopLocationChangeRequest?: { status?: string };
 }
 
 export default function ProviderServicesPage() {
@@ -133,6 +135,14 @@ export default function ProviderServicesPage() {
   };
 
   const captureLocation = () => {
+    if (profile?.shopLocationVerificationStatus !== 'verified') {
+      toast.error('Initial shop GPS pin must be approved by admin first.');
+      return;
+    }
+    if (profile?.shopLocationChangeRequest?.status === 'pending') {
+      toast.error('A location change request is already pending admin review.');
+      return;
+    }
     setLocLoading(true);
     if (!navigator.geolocation) {
       toast.error('Geolocation not supported');
@@ -140,17 +150,20 @@ export default function ProviderServicesPage() {
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const allServices = (categoriesData || []).flatMap((cat) => cat.services);
-        saveMutation.mutate({
-          services: Array.from(selectedIds).map((id) => allServices.find((s) => s._id === id)?.slug).filter(Boolean) as string[],
-          serviceRadiusKm: Number(radius) || 10,
-          travelRatePerKm: Number(travelRate),
-          labourCharge: Number(labourCharge),
-          servicePricing: Array.from(selectedIds).map((serviceId) => ({ serviceId, serviceFee: Number(servicePricing[serviceId]?.serviceFee ?? (allServices.find((s) => s._id === serviceId)?.basePrice ?? 0)), labourCharge: Number(servicePricing[serviceId]?.labourCharge ?? labourCharge) })),
-          location: { lat: pos.coords.latitude, lng: pos.coords.longitude },
-        });
-        setLocLoading(false);
+      async (pos) => {
+        try {
+          const { data } = await api.patch('/providers/shop-location-change-request', {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          });
+          toast.success(data.message || 'Location change request sent for admin approval.');
+          qc.invalidateQueries({ queryKey: ['provider-profile'] });
+        } catch (error) {
+          const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+          toast.error(message || 'Could not submit location change request.');
+        } finally {
+          setLocLoading(false);
+        }
       },
       () => {
         toast.error('Could not get location');
@@ -278,9 +291,9 @@ export default function ProviderServicesPage() {
           <div>
             <label className="text-sm font-medium">Current Location</label>
             <div className="flex items-center gap-2 mt-1">
-              <Button variant="outline" size="sm" onClick={captureLocation} disabled={locLoading}>
+              <Button variant="outline" size="sm" onClick={captureLocation} disabled={locLoading || profile?.shopLocationVerificationStatus !== 'verified' || profile?.shopLocationChangeRequest?.status === 'pending'}>
                 <MapPin className="h-4 w-4 mr-1" />
-                {locLoading ? 'Capturing...' : 'Update Location'}
+                {locLoading ? 'Submitting...' : profile?.shopLocationChangeRequest?.status === 'pending' ? 'Awaiting Approval' : 'Request Pin Change'}
               </Button>
               {profile?.currentLocation && (
                 <span className="text-xs text-green-600">
@@ -288,7 +301,7 @@ export default function ProviderServicesPage() {
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 mt-1">Update to show accurately on customer map</p>
+            <p className="text-xs text-slate-500 mt-1">New shop pin admin approval ke baad hi active hoga. Current approved pin tab tak unchanged rahega.</p>
           </div>
         </div>
       </Card>
