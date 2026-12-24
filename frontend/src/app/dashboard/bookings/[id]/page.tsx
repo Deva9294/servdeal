@@ -14,7 +14,7 @@ import { formatCurrency } from '@/lib/utils';
 import api from '@/lib/api';
 import { payWithPayU } from '@/lib/payu';
 import { getSocket } from '@/lib/socket';
-import { CheckCircle, Circle } from 'lucide-react';
+import { CheckCircle, Circle, ShieldCheck } from 'lucide-react';
 
 const timeline = [
   { status: 'pending', label: 'Booking Placed' },
@@ -93,7 +93,7 @@ export default function BookingDetailPage() {
       <PageHeader title={`Booking #${booking.bookingId}`} description={booking.service?.name} />
 
       <div className="flex flex-wrap items-center gap-4">
-        <Badge status={booking.status}>{booking.status}</Badge>
+        <div className="flex flex-col gap-1"><Badge status={booking.status}>{booking.status}</Badge>{(booking.paymentStatus === 'paid' || booking.advancePaymentStatus === 'paid') && <span className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700"><ShieldCheck className="h-4 w-4" /> Payment Done</span>}</div>
         <span className="text-xl font-bold">{formatCurrency(booking.finalAmount ?? booking.estimatedAmount ?? 0)}</span>
         {['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(booking.status) && hasCustomerLocation && (
           <Link href={`/dashboard/bookings/track?id=${booking._id}`}>
