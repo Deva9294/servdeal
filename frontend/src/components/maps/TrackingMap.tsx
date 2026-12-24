@@ -25,9 +25,16 @@ function FitBounds({ points }: { points: [number, number][] }) {
   return null;
 }
 
-const escapeAttribute = (value: string) => value.replace(/[&<>"']/g, (char) => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-}[char]));
+const escapeAttribute = (value: string) => value.replace(/[&<>"']/g, (char) => {
+  const entities: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  };
+  return entities[char] || char;
+});
 
 function providerAvatarIcon(profilePicture?: string | null, providerName?: string | null, arrived = false) {
   const safeName = escapeAttribute(providerName || 'Provider');
@@ -95,7 +102,7 @@ export function TrackingMap({
       cancelled = true;
       controller.abort();
     };
-  }, [routeKey]);
+  }, [routeKey, center[0], center[1], providerPosition?.[0], providerPosition?.[1]]);
 
   const isArrived = status === 'arrived';
   const markerPosition = providerPosition || (isArrived ? center : undefined);
