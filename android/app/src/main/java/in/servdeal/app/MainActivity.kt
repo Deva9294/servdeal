@@ -163,7 +163,9 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
         val surl = order["surl"]?.toString().orEmpty()
         val furl = order["furl"]?.toString().orEmpty()
         val action = order["action"]?.toString().orEmpty()
-        if (key.isBlank() || txnId.isBlank() || amount.isBlank() || productInfo.isBlank() || email.isBlank() || phone.isBlank() || surl.isBlank() || furl.isBlank()) {
+        val vasHash = order["vasForMobileSdkHash"]?.toString().orEmpty()
+        val paymentDetailsHash = order["paymentRelatedDetailsHash"]?.toString().orEmpty()
+        if (key.isBlank() || txnId.isBlank() || amount.isBlank() || productInfo.isBlank() || email.isBlank() || phone.isBlank() || surl.isBlank() || furl.isBlank() || vasHash.isBlank() || paymentDetailsHash.isBlank()) {
             message = "PayU order is incomplete. Check your account email and mobile number, then retry."
             return
         }
@@ -172,8 +174,8 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val additionalParams = HashMap<String, Any?>()
-        additionalParams[PayUCheckoutProConstants.CP_VAS_FOR_MOBILE_SDK] = order["vasForMobileSdkHash"]?.toString().orEmpty()
-        additionalParams[PayUCheckoutProConstants.CP_PAYMENT_RELATED_DETAILS_FOR_MOBILE_SDK] = order["paymentRelatedDetailsHash"]?.toString().orEmpty()
+        additionalParams[PayUCheckoutProConstants.CP_VAS_FOR_MOBILE_SDK] = vasHash
+        additionalParams[PayUCheckoutProConstants.CP_PAYMENT_RELATED_DETAILS_FOR_MOBILE_SDK] = paymentDetailsHash
         additionalParams[PayUCheckoutProConstants.CP_UDF1] = order["udf1"]?.toString().orEmpty()
         additionalParams[PayUCheckoutProConstants.CP_UDF2] = order["udf2"]?.toString().orEmpty()
         additionalParams[PayUCheckoutProConstants.CP_UDF3] = order["udf3"]?.toString().orEmpty()
