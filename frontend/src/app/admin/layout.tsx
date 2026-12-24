@@ -21,6 +21,7 @@ const baseNavItems = [
   { href: '/admin/services', label: 'Service Catalogue', icon: Wrench },
   { href: '/admin/bookings', label: 'Bookings', icon: Calendar },
   { href: '/admin/earnings', label: 'Earnings', icon: DollarSign },
+  { href: '/admin/provider-payouts', label: 'Provider Payouts', icon: Wallet },
   { href: '/admin/reviews', label: 'Reviews', icon: Star },
   { href: '/admin/wallet/transactions', label: 'Wallet Transactions', icon: Wallet },
   { href: '/admin/wallet/payment-logs', label: 'Payment Logs', icon: Receipt },
