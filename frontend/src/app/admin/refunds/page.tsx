@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
+import toast from 'react-hot-toast';
 import api from '@/lib/api';
 
 export default function AdminRefundsPage() {
@@ -27,6 +28,12 @@ export default function AdminRefundsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-refunds'] }),
   });
 
+  const rejectMutation = useMutation({
+    mutationFn: ({ id, notes }: { id: string; notes: string }) => api.patch(`/refunds/admin/${id}/reject`, { notes }),
+    onSuccess: async () => { toast.success('Refund request rejected and reserved amount released.'); await queryClient.invalidateQueries({ queryKey: ['admin-refunds'] }); },
+    onError: (error: unknown) => { const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message; toast.error(message || 'Could not reject refund.'); },
+  });
+
   const statusBadge = (s: string) => {
     const map: Record<string, string> = {
       pending: 'bg-amber-100 text-amber-700',
@@ -47,7 +54,7 @@ export default function AdminRefundsPage() {
       <p className="text-slate-500">Manage and process customer refund requests</p>
 
       <div className="mb-4 mt-6 flex gap-2">
-        {['all', 'pending', 'approved', 'processing', 'completed', 'rejected'].map((s) => (
+        {['all', 'pending', 'approved', 'processing', 'completed', 'rejected', 'failed'].map((s) => (
           <button
             key={s}
             onClick={() => setStatus(s)}
@@ -116,6 +123,15 @@ export default function AdminRefundsPage() {
                             className="rounded-lg bg-emerald-500 px-3 py-1 text-xs font-medium text-white transition hover:bg-emerald-600 disabled:opacity-50"
                           >
                             Process
+                          </button>
+                        )}
+                        {r.status === 'pending' && (
+                          <button
+                            onClick={() => { const notes = window.prompt('Rejection reason (minimum 5 characters):'); if (notes && notes.trim().length >= 5) rejectMutation.mutate({ id: r._id, notes: notes.trim() }); else if (notes !== null) toast.error('Enter a reason of at least 5 characters.'); }}
+                            disabled={rejectMutation.isPending}
+                            className="rounded-lg bg-red-500 px-3 py-1 text-xs font-medium text-white transition hover:bg-red-600 disabled:opacity-50"
+                          >
+                            Reject
                           </button>
                         )}
                       </div>
