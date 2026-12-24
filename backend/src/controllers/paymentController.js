@@ -233,10 +233,10 @@ export const reconcilePayuPayment = catchAsync(async (req, res) => {
     gateway: 'payu',
   });
   if (!payment) throw new AppError('PayU payment not found for this account.', 404);
-  if (payment.status === 'paid') {
-    return res.json({ success: true, data: { paymentId: payment._id, status: 'paid', amount: payment.amount } });
-  }
-
+  // Reconcile even when the Payment row is already marked paid. The database status
+  // update and downstream fulfillment (wallet ledger credit / booking update) are
+  // separate operations; a prior request may have crashed between them. Fulfillment
+  // helpers are idempotent, so replaying PayU's authoritative result safely repairs it.
   const verification = await verifyPayuTransaction(String(payment.gatewayOrderId));
   if (!verification.found) {
     return res.json({
