@@ -147,24 +147,31 @@ export const verifyProvider = catchAsync(async (req, res) => {
 
   provider.verificationStatus = status;
   provider.rejectionReason = status === 'rejected' ? reason : '';
+  provider.kycDocuments = (provider.kycDocuments || []).map((document) => {
+    document.status = status === 'verified' ? 'approved' : 'rejected';
+    return document;
+  });
   if (status === 'verified') provider.verifiedAt = new Date();
   else provider.isOnline = false;
   await provider.save();
 
-  // Keep the provider's legacy profile dashboard in sync with the canonical
-  // Provider verification record used by discovery and booking.
-  await ProviderProfile.findOneAndUpdate(
-    { user: provider.user },
-    {
-      $set: {
-        overallStatus: status === 'verified' ? 'approved' : 'rejected',
-        kycStatus: status === 'verified' ? 'verified' : 'rejected',
-        rejectionReason: status === 'rejected' ? reason : '',
-        ...(status === 'rejected' ? { isAvailable: false } : {}),
-      },
-    },
-    { runValidators: true }
-  );
+  // Keep the provider's legacy profile dashboard and its KYC checklist in sync
+  // with the canonical Provider record used by discovery and booking.
+  const providerProfile = await ProviderProfile.findOne({ user: provider.user });
+  if (providerProfile) {
+    providerProfile.overallStatus = status === 'verified' ? 'approved' : 'rejected';
+    providerProfile.kycStatus = status === 'verified' ? 'verified' : 'rejected';
+    providerProfile.rejectionReason = status === 'rejected' ? reason : '';
+    if (status === 'rejected') providerProfile.isAvailable = false;
+    const verified = status === 'verified';
+    for (const field of ['aadhaarDoc', 'panDoc', 'drivingLicenseDoc', 'udyamDoc', 'shopLicenseDoc']) {
+      if (providerProfile[field]) providerProfile[field].verified = verified;
+    }
+    for (const skill of providerProfile.skills || []) {
+      for (const certificate of skill.certificates || []) certificate.verified = verified;
+    }
+    await providerProfile.save();
+  }
 
   res.json({
     success: true,
