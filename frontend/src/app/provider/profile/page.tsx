@@ -63,13 +63,24 @@ export default function ProviderProfilePage() {
   const fetchProfile = useCallback(async () => {
     try {
       const { data } = await api.get('/providers/profile/me');
-      setProfile(data.profile);
+      let mergedProfile: ProviderProfile = data.profile;
       try {
         const providerRes = await api.get('/providers/me');
         const provider = providerRes.data.data;
+        // Provider is the canonical source for shop GPS approval. The legacy
+        // ProviderProfile endpoint can lag behind and otherwise show
+        // "not submitted" even after Admin has approved the permanent pin.
+        mergedProfile = {
+          ...data.profile,
+          currentLocation: provider.currentLocation || data.profile.currentLocation,
+          shopLocationVerificationStatus: provider.shopLocationVerificationStatus || data.profile.shopLocationVerificationStatus,
+          shopLocationVerifiedAt: provider.shopLocationVerifiedAt || data.profile.shopLocationVerifiedAt,
+          shopLocationChangeRequest: provider.shopLocationChangeRequest || data.profile.shopLocationChangeRequest,
+        };
+        setProfile(mergedProfile);
         setProviderOnline(Boolean(provider.isOnline));
         setProviderKycVerified(provider.verificationStatus === 'verified');
-        setShopGpsVerified(provider.shopLocationVerificationStatus === 'verified' && Boolean(provider.shopLocationVerifiedAt));
+        setShopGpsVerified(provider.shopLocationVerificationStatus === 'verified');
         setTravelRatePerKm(String(provider.travelRatePerKm ?? 0));
         const prices: Record<string, { serviceFee: string; labourCharge: string }> = {};
         (provider.servicePricing || []).forEach((item: ProviderServicePrice) => {
@@ -78,16 +89,16 @@ export default function ProviderProfilePage() {
         });
         setServicePrices(prices);
       } catch { /* Provider record may be created after profile approval; keep safe defaults. */ }
-      setBio(data.profile.bio || '');
+      setBio(mergedProfile.bio || '');
       setSelectedServiceSlugs(
-        Array.isArray(data.profile.serviceSlugs) && data.profile.serviceSlugs.length
-          ? data.profile.serviceSlugs
-          : (data.profile.skills || []).map((skill: { name: string }) => skill.name.toLowerCase().replace(/\s+/g, '-'))
+        Array.isArray(mergedProfile.serviceSlugs) && mergedProfile.serviceSlugs.length
+          ? mergedProfile.serviceSlugs
+          : (mergedProfile.skills || []).map((skill: { name: string }) => skill.name.toLowerCase().replace(/\s+/g, '-'))
       );
-      setShopPhotos(data.profile.shopPhoto ? [data.profile.shopPhoto] : []);
-      const requestedPin = data.profile.shopLocationChangeRequest?.status === 'pending'
-        ? data.profile.shopLocationChangeRequest.coordinates
-        : data.profile.currentLocation?.coordinates;
+      setShopPhotos(mergedProfile.shopPhoto ? [mergedProfile.shopPhoto] : []);
+      const requestedPin = mergedProfile.shopLocationChangeRequest?.status === 'pending'
+        ? mergedProfile.shopLocationChangeRequest.coordinates
+        : mergedProfile.currentLocation?.coordinates;
       if (Array.isArray(requestedPin) && requestedPin.length === 2) {
         setShopLng(String(requestedPin[0]));
         setShopLat(String(requestedPin[1]));
