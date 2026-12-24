@@ -234,7 +234,7 @@ export const getWallet = catchAsync(async (req, res) => {
     : Number(wallet.balance || 0);
 
   const creditTotal = summary.find((s) => s._id === 'credit')?.total || 0;
-  const debitTotal = summary.find((s) => s._id === 'debit')?.total || 0;
+  const debitTotal = (summary.find((s) => s._id === 'debit')?.total || 0) + (summary.find((s) => s._id === 'payout')?.total || 0);
 
   res.json({
     success: true,
