@@ -331,7 +331,7 @@ export const getProviderBookings = catchAsync(async (req, res) => {
       $or: [
         { 'metadata.paymentStage': 'advance' },
         { 'metadata.paymentStage': { $exists: false } },
-        { 'metadata.paymentStage: null },
+        { 'metadata.paymentStage': null },
       ],
     }],
   }).select('booking metadata.bookingId metadata.paymentStage metadata.purpose').lean();
