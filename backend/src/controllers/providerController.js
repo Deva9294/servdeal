@@ -4,7 +4,7 @@ import User from '../models/User.js';
 import ProviderProfile from '../models/ProviderProfile.js';
 import Service from '../models/Service.js';
 import Booking from '../models/Booking.js';
-import { findEligibleProviders, isProviderDiscoverable, canShareLiveLocation } from '../services/providerMatchingService.js';
+import { findEligibleProviders, isProviderDiscoverable, canShareLiveLocation, resolveActiveService } from '../services/providerMatchingService.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -308,11 +308,12 @@ export const getNearbyProviders = catchAsync(async (req, res) => {
     throw new AppError('A valid customer location (lat, lng) is required.', 400);
   }
 
-  const serviceSlug = String(requestedService || category || '').trim().toLowerCase();
-  const service = serviceSlug
-    ? await Service.findOne({ slug: serviceSlug, isActive: true }).select('_id slug')
+  const requestedServiceValue = String(requestedService || category || '').trim();
+  // Accept both canonical service slugs (web clients) and Service ObjectIds
+  // (native/mobile clients) through the same active-catalogue resolver.
+  const service = requestedServiceValue
+    ? await resolveActiveService(requestedServiceValue)
     : null;
-  if (serviceSlug && !service) throw new AppError('Selected service is not active in the catalogue.', 404);
 
   const providers = await findEligibleProviders({
     service,
