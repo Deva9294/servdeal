@@ -13,7 +13,7 @@ import Wallet from '../models/Wallet.js';
 import User from '../models/User.js';
 import WalletTransaction from '../models/WalletTransaction.js';
 import { debitWalletForBooking, refundWalletForBooking } from './walletController.js';
-import { calculateWalletPaymentSplit } from '../services/walletPaymentService.js';
+import { calculateWalletPaymentSplit, getActualBookingAdvanceCollected } from '../services/walletPaymentService.js';
 import { generateBookingStartOTP, verifyBookingStartOTP, generateBookingCompleteOTP, verifyBookingCompleteOTP } from '../services/otpService.js';
 import { sendSmsOtp } from '../services/smsService.js';
 import BookingOTP from '../models/BookingOTP.js';
@@ -621,7 +621,7 @@ export const confirmCashPayment = catchAsync(async (req, res) => {
   }
 
   const total = Number(booking.finalAmount ?? booking.estimatedAmount ?? 0);
-  const advance = Number(booking.advanceAmount || 0);
+  const advance = getActualBookingAdvanceCollected(booking);
   const balance = Math.max(0, total - advance);
   if (balance < 1) throw new AppError('No cash balance is due for this booking.', 400);
 
