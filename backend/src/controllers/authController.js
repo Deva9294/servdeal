@@ -136,8 +136,7 @@ export const verifyOtpLogin = catchAsync(async (req, res) => {
   let user = await User.findOne({ phone: normalizedPhone }).select('+otp +otpExpires');
   if (user) {
     if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
-    if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
-  if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
+    if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
     const valid = await verifyOTP(user, String(req.body.otp || ''));
     if (!valid) throw new AppError('Invalid or expired OTP', 400);
   } else {
@@ -219,6 +218,7 @@ export const verifyEmailOtp = catchAsync(async (req, res) => {
   const otp = String(req.body.otp || '');
   const user = await User.findOne({ email }).select('+otp +otpExpires');
   if (!user) throw new AppError('User not found', 404);
+  if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
   if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
 
   const valid = await verifyOTP(user, otp);
@@ -230,6 +230,8 @@ export const resendEmailOtp = catchAsync(async (req, res) => {
   const email = normalizeEmail(req.body.email);
   const user = await User.findOne({ email });
   if (!user) throw new AppError('User not found', 404);
+  if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
+  if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
 
   const otp = generateOTP();
   await saveOTP(user._id, otp);
@@ -318,6 +320,7 @@ export const googleLogin = catchAsync(async (req, res) => {
   const email = String(claims.email).trim().toLowerCase();
   let user = await User.findOne({ $or: [{ googleId: String(claims.sub) }, { email }] });
   if (user) {
+    if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
     if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
     if (user.googleId && user.googleId !== String(claims.sub)) {
       throw new AppError('This email is already linked to another Google account.', 409);
