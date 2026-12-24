@@ -342,6 +342,14 @@ export const reviewShopLocation = catchAsync(async (req, res) => {
   }
 
   await provider.save();
+  if (decision === 'approved') {
+    const [lng, lat] = provider.currentLocation.coordinates;
+    await ProviderProfile.findOneAndUpdate(
+      { user: provider.user },
+      { $set: { shopLocation: { lat, lng } } },
+      { runValidators: true }
+    );
+  }
   res.json({
     success: true,
     message: decision === 'approved' ? 'Shop location approved.' : 'Shop location request rejected.',
