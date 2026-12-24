@@ -35,6 +35,11 @@ export default function ProviderEarningsPage() {
   const [bankSaved, setBankSaved] = useState(false);
   const [bankForm, setBankForm] = useState({ accountName: '', accountNumber: '', ifsc: '', upiId: '' });
   const [maskedAccount, setMaskedAccount] = useState('');
+  const [payoutAmount, setPayoutAmount] = useState('');
+  const [payoutMethod, setPayoutMethod] = useState<'bank' | 'upi'>('bank');
+  const [payouts, setPayouts] = useState<Array<{_id:string;payoutId:string;amount:number;status:string;payoutReference?:string;requestedAt:string;rejectionReason?:string}>>([]);
+  const [payoutLoading, setPayoutLoading] = useState(true);
+  const [payoutSubmitting, setPayoutSubmitting] = useState(false);
 
   useEffect(() => {
     fetchTransactions();
@@ -72,6 +77,29 @@ export default function ProviderEarningsPage() {
     } finally {
       setTxLoading(false);
     }
+  };
+
+  const fetchPayouts = async () => {
+    try {
+      const { data } = await api.get('/providers/me/payouts');
+      setPayouts(data.data?.payouts || []);
+    } catch { /* keep earnings page usable if payout history is temporarily unavailable */ }
+    finally { setPayoutLoading(false); }
+  };
+
+  const requestPayout = async () => {
+    const amount = Number(payoutAmount);
+    if (!Number.isFinite(amount) || amount < 1) { window.alert('Enter a valid payout amount.'); return; }
+    setPayoutSubmitting(true);
+    try {
+      await api.post('/providers/me/payouts', { amount, method: payoutMethod });
+      setPayoutAmount('');
+      await Promise.all([fetchPayouts(), fetchTransactions()]);
+      window.alert('Payout request submitted. Amount deducted from available wallet and moved to pending payout.');
+    } catch (error: unknown) {
+      const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      window.alert(message || 'Payout request could not be submitted.');
+    } finally { setPayoutSubmitting(false); }
   };
 
   const balance = wallet?.balance || 0;
@@ -166,6 +194,19 @@ export default function ProviderEarningsPage() {
             <Button onClick={saveBankDetails} disabled={bankSaving || !bankForm.accountName.trim() || !bankForm.ifsc.trim() || (!bankSaved && !bankForm.accountNumber.trim())}>{bankSaving ? 'Saving…' : bankSaved ? 'Update Bank Details' : 'Save Bank Details'}</Button>
           </>
         )}
+      </Card>
+
+      <Card className="space-y-4 p-5">
+        <div><h3 className="font-bold text-brand-navy">Withdraw Earnings</h3><p className="text-sm text-slate-500">Request payout to your saved bank account or UPI. Available wallet balance is deducted only when you submit a request.</p></div>
+        <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end">
+          <label className="text-sm font-medium text-slate-700">Payout amount (₹)<input type="number" min="1" max={balance} step="0.01" value={payoutAmount} onChange={e=>setPayoutAmount(e.target.value)} className="mt-1 w-full rounded-lg border p-3" placeholder={`Available: ₹${balance.toFixed(2)}`} /></label>
+          <label className="text-sm font-medium text-slate-700">Payment method<select value={payoutMethod} onChange={e=>setPayoutMethod(e.target.value as 'bank'|'upi')} className="mt-1 w-full rounded-lg border p-3"><option value="bank">Bank transfer</option><option value="upi">UPI</option></select></label>
+          <Button onClick={requestPayout} disabled={payoutSubmitting || !payoutAmount || Number(payoutAmount)>balance}>{payoutSubmitting ? 'Submitting…' : 'Request Payout'}</Button>
+        </div>
+        <p className="text-xs text-slate-500">A pending payout is reserved from your available balance. Admin releases it only after the real bank/UPI transfer; rejected requests are returned to your wallet.</p>
+        <div className="border-t pt-4"><h4 className="mb-3 font-semibold text-brand-navy">Payout History</h4>
+          {payoutLoading ? <Skeleton className="h-12" /> : payouts.length === 0 ? <p className="text-sm text-slate-500">No payout requests yet.</p> : <div className="space-y-2">{payouts.map(p => <div key={p._id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"><div><p className="text-sm font-semibold">{p.payoutId}</p><p className="text-xs text-slate-500">{new Date(p.requestedAt).toLocaleString()}</p>{p.payoutReference && <p className="text-xs text-slate-500">UTR: {p.payoutReference}</p>}{p.rejectionReason && <p className="text-xs text-red-600">{p.rejectionReason}</p>}</div><div className="text-right"><p className="font-bold">{formatCurrency(p.amount)}</p><span className={`text-xs font-semibold ${p.status==='released'?'text-green-600':p.status==='rejected'?'text-red-600':'text-amber-600'}`}>{p.status==='released'?'Payment Successful':p.status==='rejected'?'Rejected — Refunded':'Pending Admin Release'}</span></div></div>)}</div>}
+        </div>
       </Card>
     </div>
   );
