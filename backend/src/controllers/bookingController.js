@@ -236,7 +236,7 @@ export const deleteMyFailedBooking = catchAsync(async (req, res) => {
 export const getMyBookings = catchAsync(async (req, res) => {
   const filter = { customer: req.user._id, deletedAt: null };
   if (req.query.status && req.query.status !== 'all') {
-    const statusGroups = { ongoing: ['on_the_way', 'arrived', 'in_progress'], completed: ['completed', 'paid'] };
+    const statusGroups = { upcoming: ['pending', 'upcoming'], ongoing: ['on_the_way', 'arrived', 'in_progress'], completed: ['completed', 'paid'] };
     filter.status = statusGroups[req.query.status] ? { $in: statusGroups[req.query.status] } : req.query.status;
   }
 
