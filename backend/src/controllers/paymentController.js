@@ -248,7 +248,7 @@ export const verifyPayment = catchAsync(async (req, res) => {
 
   // UPI QR/collect payments can report pending while the payer's UPI app or bank
   // is still processing. Keep the payment retryable and let the success page poll.
-  if (['pending', 'initiated', 'in_progress'].includes(String(status || '').toLowerCase())) {
+  if (payment.status !== 'paid' && ['pending', 'initiated', 'in_progress'].includes(String(status || '').toLowerCase())) {
     return res.status(202).json({ success: true, pending: true, status, payment });
   }
 
@@ -404,7 +404,7 @@ export const reconcileBookingPayment = catchAsync(async (req, res) => {
 export const payuCallback = catchAsync(async (req, res) => {
   const payload = req.method === 'GET' ? req.query : req.body;
   const valid = verifyPayuResponseHash(payload);
-  const clientUrl = String(process.env.CLIENT_URL || 'http://localhost:3000').replace(/\\/+$/, '');
+  const clientUrl = String(process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/+$/, '');
   const { status, txnid, mihpayid } = payload;
 
   if (!valid) {
