@@ -53,7 +53,7 @@ export default function BookingsPage() {
       ) : (
         <div className="space-y-3">
           {bookings?.length === 0 && <p className="text-sm text-slate-500">No bookings found.</p>}
-          {(bookings || []).map((b: { _id: string; bookingId: string; service: { name: string }; status: string; paymentStatus?: string; scheduledAt: string; address?: { city?: string }; estimatedAmount?: number; finalAmount?: number }) => {
+          {(bookings || []).map((b: { _id: string; bookingId: string; service: { name: string }; status: string; paymentStatus?: string; advancePaymentStatus?: string; finalPaymentStatus?: string; scheduledAt: string; address?: { city?: string }; estimatedAmount?: number; finalAmount?: number }) => {
             const slug = SERVICES.find((s) => b.service?.name?.includes(s.name.split(' ')[0]))?.slug || 'electrician';
             return (
               <Card key={b._id} className="flex flex-wrap items-center gap-4 p-4">
@@ -64,7 +64,7 @@ export default function BookingsPage() {
                     #{b.bookingId} · {new Date(b.scheduledAt).toLocaleString('en-IN')} · {b.address?.city}
                   </p>
                 </div>
-                <Badge status={b.status}>{b.status}</Badge>
+                <div className="flex flex-col items-start gap-1"><Badge status={b.status}>{b.status}</Badge>{(b.paymentStatus === 'paid' || b.advancePaymentStatus === 'paid') && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"><span aria-hidden="true">✓</span> Payment Done</span>}{b.finalPaymentStatus === 'paid' && <span className="text-xs font-medium text-emerald-700">Full payment received</span>}</div>
                 <p className="font-bold">{formatCurrency(b.finalAmount ?? b.estimatedAmount ?? 0)}</p>
                 <div className="flex gap-2">
                   {['on_the_way', 'arrived', 'in_progress'].includes(b.status) && (
