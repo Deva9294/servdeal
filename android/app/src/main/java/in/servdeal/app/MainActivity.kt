@@ -401,12 +401,20 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
             }
             if(vm.loading) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Orange)
             if(vm.message.isNotBlank()) Text(vm.message,color=Orange,fontSize=12.sp)
-            Text("Location is entered manually in this build. Automatic GPS permission and native PayU checkout remain pending.",fontSize=11.sp,color=Color.Gray)
+            Text("Customer GPS is captured with permission. Native PayU handoff is still pending.",fontSize=11.sp,color=Color.Gray)
         }
     }
 }
 
 @Composable private fun BookingContent(vm:ServViewModel,onLogin:()->Unit) {
+    LaunchedEffect(vm.trackingBookingId) {
+        while (vm.trackingBookingId.isNotBlank()) {
+            val currentStatus = vm.trackingDetails?.get("status")?.toString().orEmpty()
+            if (currentStatus !in listOf("upcoming", "on_the_way", "arrived", "in_progress")) break
+            vm.loadTracking(vm.trackingBookingId)
+            delay(15_000)
+        }
+    }
     if(vm.token==null) { EmptyState("Login to view your real bookings.",onRetry=onLogin);return }
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically){Text("My bookings",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Navy);Spacer(Modifier.weight(1f));TextButton(onClick={vm.loadBookings()}){Text("Refresh",color=Orange)}}
@@ -434,7 +442,7 @@ class ServViewModel(application: Application) : AndroidViewModel(application) {
                         Text("ETA: " + (detail["etaMinutes"] ?: "Updating") + " minutes",color=Color.Gray)
                     } else Text("Provider live GPS is shown only while the provider is travelling to you.",fontSize=12.sp,color=Color.Gray)
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        if(status in listOf("upcoming","on_the_way","arrived")) TextButton(onClick={vm.requestCustomerOtp(vm.trackingBookingId,false)}){Text("Send start OTP",color=Orange)}
+                        if(status=="arrived") TextButton(onClick={vm.requestCustomerOtp(vm.trackingBookingId,false)}){Text("Send start OTP",color=Orange)}
                         if(status=="in_progress") TextButton(onClick={vm.requestCustomerOtp(vm.trackingBookingId,true)}){Text("Send completion OTP",color=Orange)}
                     }
                 }
