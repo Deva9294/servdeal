@@ -13,6 +13,7 @@ import {
   verifyPayuTransaction,
 } from '../services/paymentService.js';
 import { getBookingPaymentFailurePatch, PAYU_RETRYABLE_STATUSES } from '../services/paymentStateService.js';
+import { getActualBookingAdvanceCollected } from '../services/walletPaymentService.js';
 
 // Generate a native CheckoutPro SDK hash for the authenticated user's pending payment.
 export const generateCheckoutProHash = catchAsync(async (req, res) => {
@@ -155,7 +156,7 @@ export const createOrder = catchAsync(async (req, res) => {
   if (finalAlreadyPaid) throw new AppError('Final payment already completed for this booking.', 400);
 
   const totalAmount = Number(booking.finalAmount ?? booking.estimatedAmount ?? 0);
-  const advanceAmount = Number(booking.advanceAmount || 0);
+  const advanceAmount = getActualBookingAdvanceCollected(booking);
   const payAmount = Math.round(Math.max(0, totalAmount - advanceAmount) * 100) / 100;
   if (payAmount < 1) throw new AppError('No outstanding balance remains for this booking.', 400);
   if (!isPayuConfigured()) throw new AppError('PayU is not configured', 503);

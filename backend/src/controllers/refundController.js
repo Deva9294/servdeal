@@ -4,19 +4,17 @@ import Booking from '../models/Booking.js';
 import Wallet from '../models/Wallet.js';
 import WalletTransaction from '../models/WalletTransaction.js';
 import User from '../models/User.js';
+import { getActualBookingAdvanceCollected } from '../services/walletPaymentService.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
 
 export const getCollectedBreakdown = (booking) => {
-  const walletOnlinePaid = Math.round((Number(booking.walletPaidAmount || 0) + Number(booking.onlinePaidAmount || 0)) * 100) / 100;
-  // Prefer actual wallet/gateway collection. Legacy advanceAmount is accepted
-  // only when a payment status confirms that the advance was collected.
-  const advancePaid = walletOnlinePaid > 0 ? walletOnlinePaid
-    : (booking.advancePaymentStatus === 'paid' || booking.paymentStatus === 'paid'
-      ? Math.round(Number(booking.advanceAmount || 0) * 100) / 100 : 0);
+  const total = Math.max(0, Math.round(Number(booking.finalAmount ?? booking.estimatedAmount ?? 0) * 100) / 100);
+  const advancePaid = getActualBookingAdvanceCollected(booking);
+  // Final collection is the remaining balance after the actual advance received.
   const finalPaid = booking.finalPaymentStatus === 'paid'
-    ? Math.round(Math.max(0, Number(booking.finalAmount || 0) - Number(booking.advanceAmount || 0)) * 100) / 100 : 0;
+    ? Math.round(Math.max(0, total - advancePaid) * 100) / 100 : 0;
   return { advancePaid, finalPaid, totalPaid: Math.round((advancePaid + finalPaid) * 100) / 100 };
 };
 
@@ -81,26 +79,33 @@ export const requestRefund = catchAsync(async (req, res) => {
 
 export const getMyRefunds = catchAsync(async (req, res) => {
   const { status, page = 1, limit = 20 } = req.query;
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
   const filter = { user: req.user._id };
-  if (status && status !== 'all') filter.status = status;
+  const validStatuses = ['pending', 'approved', 'rejected', 'processing', 'completed', 'failed'];
+  if (status && status !== 'all') {
+    if (!validStatuses.includes(status)) throw new AppError('Invalid refund status.', 400);
+    filter.status = status;
+  }
 
   const [refunds, total] = await Promise.all([
     Refund.find(filter)
       .populate('booking', 'bookingId amount service status')
       .sort('-createdAt')
-      .skip((page - 1) * limit)
-      .limit(Number(limit)),
+      .skip((safePage - 1) * safeLimit)
+      .limit(safeLimit),
     Refund.countDocuments(filter),
   ]);
 
   res.json({
     success: true,
     data: refunds,
-    pagination: { page: Number(page), limit: Number(limit), total, pages: Math.ceil(total / limit) },
+    pagination: { page: safePage, limit: safeLimit, total, pages: Math.ceil(total / safeLimit) },
   });
 });
 
 export const approveRefund = catchAsync(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid refund ID.', 400);
   // Compare-and-set prevents two admins from approving the same request twice.
   const refund = await Refund.findOneAndUpdate(
     { _id: req.params.id, status: 'pending' },
@@ -112,6 +117,7 @@ export const approveRefund = catchAsync(async (req, res) => {
 });
 
 export const rejectRefund = catchAsync(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid refund ID.', 400);
   const session = await mongoose.startSession();
   let refund;
   try {
@@ -136,6 +142,7 @@ export const rejectRefund = catchAsync(async (req, res) => {
 });
 
 export const processRefund = catchAsync(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid refund ID.', 400);
   const session = await mongoose.startSession();
   let outcome;
   try {
@@ -186,22 +193,28 @@ export const processRefund = catchAsync(async (req, res) => {
 
 export const getAdminRefunds = catchAsync(async (req, res) => {
   const { status, page = 1, limit = 50 } = req.query;
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
   const filter = {};
-  if (status && status !== 'all') filter.status = status;
+  const validStatuses = ['pending', 'approved', 'rejected', 'processing', 'completed', 'failed'];
+  if (status && status !== 'all') {
+    if (!validStatuses.includes(status)) throw new AppError('Invalid refund status.', 400);
+    filter.status = status;
+  }
 
   const [refunds, total] = await Promise.all([
     Refund.find(filter)
       .populate('user', 'name email phone')
       .populate('booking', 'bookingId amount service')
       .sort('-createdAt')
-      .skip((page - 1) * limit)
-      .limit(Number(limit)),
+      .skip((safePage - 1) * safeLimit)
+      .limit(safeLimit),
     Refund.countDocuments(filter),
   ]);
 
   res.json({
     success: true,
     data: refunds,
-    pagination: { page: Number(page), limit: Number(limit), total, pages: Math.ceil(total / limit) },
+    pagination: { page: safePage, limit: safeLimit, total, pages: Math.ceil(total / safeLimit) },
   });
 });
