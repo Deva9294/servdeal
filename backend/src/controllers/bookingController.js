@@ -31,7 +31,7 @@ const pushTimeline = (booking, status, note) => {
   booking.timeline.push({ status, note });
 };
 
-const createPayuOrderForBooking = async (booking, user, amount) => {
+const createPayuOrderForBooking = async (booking, user, amount, req) => {
   const payAmount = Math.round(Number(amount ?? booking.advanceAmount ?? booking.estimatedAmount ?? 0) * 100) / 100;
   if (!payAmount || payAmount < 1) throw new AppError('Invalid booking amount', 400);
   if (!isPayuConfigured()) throw new AppError('PayU is not configured', 503);
@@ -58,6 +58,8 @@ const createPayuOrderForBooking = async (booking, user, amount) => {
     purpose: 'booking',
     bookingId: String(booking._id),
     paymentId: String(payment._id),
+    clientIp: req.ip,
+    deviceInfo: req.get('user-agent'),
   });
 
   booking.payuPaymentLink = payu.action || '';
@@ -148,7 +150,7 @@ export const createBooking = catchAsync(async (req, res) => {
       });
     }
     if (onlinePaidAmount > 0) {
-      const { payu } = await createPayuOrderForBooking(booking, req.user, onlinePaidAmount);
+      const { payu } = await createPayuOrderForBooking(booking, req.user, onlinePaidAmount, req);
       return res.status(201).json({
         success: true, data: booking, requiresPayment: true,
         advanceAmount, walletPaidAmount, onlinePaidAmount,
