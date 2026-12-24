@@ -77,7 +77,7 @@ export default function ProviderBookingsPage() {
   }, []);
 
   useEffect(() => {
-    const active = (bookings || []).find((item) => ['on_the_way', 'arrived', 'in_progress'].includes(item.status));
+    const active = (bookings || []).find((item) => item.status === 'on_the_way');
     if (active && activeTrackingId !== active._id) startLocationTracking(active._id);
     if (!active && activeTrackingId) stopTracking();
   }, [bookings, activeTrackingId, startLocationTracking, stopTracking]);
