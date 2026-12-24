@@ -26,6 +26,7 @@ interface ProviderProfile {
   skills: Array<{ _id: string; name: string; certificates?: Array<{ url: string; isPrivate?: boolean }> }>;
   serviceSlugs?: string[];
   currentLocation?: { coordinates?: number[] };
+  verificationStatus?: string;
   shopLocationVerificationStatus?: 'pending' | 'verified' | 'rejected';
   shopLocationVerifiedAt?: string;
   shopLocationChangeRequest?: { coordinates?: number[]; status?: string; reason?: string };
