@@ -8,6 +8,8 @@ import api from '@/lib/api';
 import { Skeleton } from '@/components/ui/Skeleton';
 import Link from 'next/link';
 
+type ApiError = { response?: { data?: { message?: string } } };
+
 export default function AdminBookingsPage() {
   const queryClient = useQueryClient();
   const reconcilePayment = async (bookingId: string) => {
@@ -19,8 +21,9 @@ export default function AdminBookingsPage() {
       });
       window.alert(response.data?.message || 'Payment and booking reconciled successfully.');
       await queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
-    } catch (error: any) {
-      window.alert(error?.response?.data?.message || 'Reconciliation could not be completed. No payment will be marked paid without PayU verification.');
+    } catch (error: unknown) {
+      const message = (error as ApiError)?.response?.data?.message;
+      window.alert(message || 'Reconciliation could not be completed. No payment will be marked paid without PayU verification.');
     }
   };
 
