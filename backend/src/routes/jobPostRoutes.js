@@ -8,6 +8,7 @@ router.get('/', ctrl.listJobPosts);
 router.post('/', protect, restrictTo('employer'), ctrl.createJobPost);
 router.get('/mine', protect, restrictTo('employer'), ctrl.getMyPostedJobs);
 router.post('/:id/apply', protect, restrictTo('worker'), ctrl.applyToJob);
+router.patch('/:id/hire/:workerId', protect, restrictTo('employer'), ctrl.hireWorker);
 
 export default router;
 
