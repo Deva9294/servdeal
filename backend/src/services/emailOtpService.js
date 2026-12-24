@@ -57,7 +57,7 @@ async function sendWithSmtp({ recipient, message }) {
 
 export async function sendOtpEmail(email, otp, purpose = 'verification') {
   const recipient = String(email || '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(recipient)) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
     throw new Error('Customer email address is invalid.');
   }
 
