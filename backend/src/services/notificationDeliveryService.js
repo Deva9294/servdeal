@@ -1,5 +1,5 @@
 import User from '../models/User.js';
-import { sendNotificationEmail } from './emailOtpService.js';
+import { sendNotificationEmail } from './emailService.js';
 import { sendSmsNotification } from './smsService.js';
 
 /**
