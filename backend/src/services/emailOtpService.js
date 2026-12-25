@@ -91,3 +91,27 @@ export async function sendOtpEmail(email, otp, purpose = 'verification') {
   // onboarding test sender is intentionally not treated as customer delivery.
   return sendWithSmtp({ recipient, message });
 }
+
+
+const notificationHtmlEscape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[char]));
+
+export async function sendNotificationEmail(email, title, body) {
+  const recipient = String(email || '').trim().toLowerCase();
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipient)) {
+    const error = new Error('Notification email address is invalid.');
+    error.code = 'INVALID_RECIPIENT';
+    throw error;
+  }
+  const safeTitle = notificationHtmlEscape(title || 'Account notification');
+  const safeBody = notificationHtmlEscape(body || '');
+  return sendWithSmtp({
+    recipient,
+    message: {
+      subject: `ServDeal - ${String(title || 'Notification').slice(0, 120)}`,
+      text: `${String(title || 'ServDeal notification')}\\n\\n${String(body || '')}\\n\\nServDeal - Fixing Problems, Delivering Trust`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#0b1f4d"><h2 style="color:#ff7a00">ServDeal</h2><h3>${safeTitle}</h3><p style="line-height:1.6">${safeBody}</p><hr style="border:0;border-top:1px solid #e5e7eb;margin:24px 0"><small>Fixing Problems, Delivering Trust</small></div>`,
+    },
+  });
+}
