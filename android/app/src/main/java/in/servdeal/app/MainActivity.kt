@@ -962,7 +962,6 @@ class ServViewModel : ViewModel() {
     var state by remember { mutableStateOf("") }
     var language by remember { mutableStateOf("en") }
     var notificationsEnabled by remember { mutableStateOf(false) }
-    var profileLoaded by remember { mutableStateOf(false) }
 
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationsEnabled = granted
@@ -985,9 +984,7 @@ class ServViewModel : ViewModel() {
                     notificationsEnabled = user.notificationsEnabled == true && systemGranted
                 }
             } catch (e: Exception) { vm.message = e.message ?: "Could not load profile settings." }
-            profileLoaded = true
         } else {
-            profileLoaded = false
         }
     }
 
@@ -1080,6 +1077,7 @@ class ServViewModel : ViewModel() {
 
 @Composable private fun EmptyState(text:String,onRetry:()->Unit) { Column(Modifier.fillMaxWidth().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.CloudOff,null,tint=Color.Gray,modifier=Modifier.size(34.dp));Spacer(Modifier.height(10.dp));Text(text,color=Color.Gray);TextButton(onClick=onRetry){Text("Try again",color=Orange)}} }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun LoginDialog(
     onDismiss: () -> Unit,
     onPasswordLogin: (String, String) -> Unit,
