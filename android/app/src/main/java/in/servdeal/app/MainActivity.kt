@@ -919,3 +919,168 @@ class ServViewModel : ViewModel() {
     var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
     AlertDialog(onDismissRequest=onDismiss,title={Text("Login to ServDeal")},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){OutlinedTextField(email,{email=it},label={Text("Email")},singleLine=true);OutlinedTextField(password,{password=it},label={Text("Password")},singleLine=true)}},confirmButton={Button(onClick={onLogin(email,password)},enabled=email.isNotBlank()&&password.isNotBlank()&&!loading,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(loading)"Please wait" else "Login")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancel")}})
 }
+
+
+@Composable private fun OnboardingContent(
+    onEnableNotifications: () -> Unit,
+    onFinish: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().background(Color.White).padding(horizontal = 24.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Spacer(Modifier.height(10.dp))
+        Image(painterResource(R.drawable.servdeal_icon), contentDescription = "ServDeal logo", modifier = Modifier.size(76.dp))
+        Text("Welcome to ServDeal", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
+        Text("Fixing Problems, Delivering Trust", fontSize = 14.sp, color = Orange, fontWeight = FontWeight.SemiBold)
+        Text("Your quick guide to using the app", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Navy)
+        listOf(
+            Triple("1. Explore services", "Browse the live service catalogue and open any service to see details and starting prices.", Icons.Default.Search),
+            Triple("2. Book with confidence", "Sign in, allow location when asked, choose a schedule and address, then select a verified nearby provider.", Icons.Default.LocationOn),
+            Triple("3. Track every booking", "Follow booking updates, provider arrival, service OTPs, payment status and completion from Bookings.", Icons.Default.CalendarMonth),
+            Triple("4. Manage your account", "Check wallet activity, notifications and account details. Providers can manage availability and job requests.", Icons.Default.AccountCircle)
+        ).forEach { item ->
+            Card(colors = CardDefaults.cardColors(containerColor = Canvas), shape = RoundedCornerShape(16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Top) {
+                    Icon(item.third, contentDescription = null, tint = Orange, modifier = Modifier.size(25.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(item.first, fontWeight = FontWeight.Bold, color = Navy)
+                        Text(item.second, color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp)
+                    }
+                }
+            }
+        }
+        Text("Permissions are requested only when needed. Location is used for nearby service matching and booking journeys.", color = Color.Gray, fontSize = 12.sp)
+        OutlinedButton(onClick = onEnableNotifications, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.NotificationsActive, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Enable notifications")
+        }
+        Button(onClick = onFinish, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
+            Text("Get started")
+        }
+    }
+}
+
+@Composable private fun NotificationCenterContent(
+    vm: ServViewModel,
+    onBack: () -> Unit,
+    onMarkRead: () -> Unit,
+    onRefresh: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("‹ Back", Modifier.clickable { onBack() }, color = Orange, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onRefresh) { Text("Refresh", color = Orange) }
+            TextButton(onClick = onMarkRead) { Text("Mark all read", color = Orange) }
+        }
+        Text("Notifications", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy)
+        Text("Booking, payment and account updates from ServDeal", color = Color.Gray, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        if (vm.notifications.isEmpty()) {
+            EmptyState("No notifications yet. New updates will appear here.", onRetry = onRefresh)
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(vm.notifications) { notification ->
+                    Card(colors = CardDefaults.cardColors(containerColor = if (notification.isRead) Color.White else Color(0xFFFFF4EA))) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Top) {
+                            Icon(
+                                when (notification.type) {
+                                    "payment" -> Icons.Default.AccountBalanceWallet
+                                    "booking" -> Icons.Default.EventAvailable
+                                    else -> Icons.Default.Notifications
+                                },
+                                contentDescription = null,
+                                tint = Orange
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(notification.title ?: "ServDeal update", fontWeight = FontWeight.Bold, color = Navy)
+                                Text(notification.message ?: "", color = Color.Gray, fontSize = 13.sp)
+                                Text(notification.createdAt?.take(16)?.replace("T", " ") ?: "", color = Color.Gray, fontSize = 10.sp)
+                            }
+                            if (!notification.isRead) {
+                                Box(Modifier.size(8.dp).background(Orange, CircleShape))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (vm.message.isNotBlank()) Text(vm.message, color = Orange, fontSize = 12.sp)
+    }
+}
+
+@Composable private fun WalletContent(
+    vm: ServViewModel,
+    onRefresh: () -> Unit,
+    onTopUp: (String) -> Unit
+) {
+    var amount by remember { mutableStateOf("500") }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("My wallet", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onRefresh) { Text("Refresh", color = Orange) }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("AVAILABLE BALANCE", color = Color.White.copy(alpha = .7f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("₹${"%.2f".format(vm.wallet?.balance ?: 0.0)}", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Pending: ₹${"%.2f".format(vm.wallet?.pendingBalance ?: 0.0)}", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
+                }
+            }
+        }
+        if (vm.userRole == "customer") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Add money securely", fontWeight = FontWeight.Bold, color = Navy)
+                        OutlinedTextField(
+                            value = amount,
+                            onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(9) },
+                            label = { Text("Amount (₹)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { onTopUp(amount) },
+                            enabled = !vm.loading && (amount.toDoubleOrNull()?.let { it >= 1.0 && it <= 100000.0 } == true),
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Orange)
+                        ) { Text(if (vm.loading) "Please wait…" else "Continue to secure PayU") }
+                        Text("Wallet credits are added only after the verified PayU callback.", color = Color.Gray, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        item { Text("Recent transactions", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy) }
+        if (vm.walletTransactions.isEmpty()) {
+            item { Text("No wallet transactions yet.", color = Color.Gray, fontSize = 13.sp) }
+        } else {
+            items(vm.walletTransactions) { txn ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(txn.description ?: txn.type ?: "Wallet transaction", color = Navy, fontWeight = FontWeight.SemiBold)
+                            Text("${txn.transactionId ?: txn.createdAt?.take(10) ?: ""} · ${txn.status ?: "pending"}", color = Color.Gray, fontSize = 11.sp)
+                        }
+                        Text(
+                            "${if (txn.type == "debit" || txn.type == "payout") "−" else "+"}₹${"%.2f".format(txn.amount)}",
+                            color = if (txn.type == "debit" || txn.type == "payout") Color(0xFFB42318) else Color(0xFF16834A),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+        if (vm.message.isNotBlank()) item { Text(vm.message, color = Orange, fontSize = 12.sp) }
+    }
+}
