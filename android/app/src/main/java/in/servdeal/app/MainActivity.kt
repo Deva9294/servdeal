@@ -2,6 +2,7 @@ package com.servdeal.app
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
@@ -36,6 +37,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -62,6 +66,8 @@ class ServViewModel : ViewModel() {
     var loading by mutableStateOf(false); private set
     var message by mutableStateOf("")
     var providerProfile by mutableStateOf<ProviderProfileDto?>(null); private set
+    var customerLocation by mutableStateOf<Pair<Double, Double>?>(null); private set
+    var nearbyProviders by mutableStateOf<List<ProviderItem>>(emptyList()); private set
     val trackingByBooking = mutableStateMapOf<String, TrackingDto>()
     init { loadServices() }
     fun loadServices() { viewModelScope.launch { loading=true; try { services=Api.client.services().data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Unable to connect to ServDeal"; } finally { loading=false } } }
@@ -129,6 +135,121 @@ class ServViewModel : ViewModel() {
             message = e.message ?: "Unable to read GPS location."
         }
     }
+
+    fun captureCustomerLocation(context: Context) {
+        val fine = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) {
+            message = "Allow location permission to find nearby providers."
+            return
+        }
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val providerName = when {
+            manager.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+            manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+            else -> null
+        }
+        if (providerName == null) {
+            message = "Turn on Location/GPS and try again."
+            return
+        }
+        fun saveLocation(location: Location?) {
+            if (location == null || System.currentTimeMillis() - location.time > 2 * 60 * 1000) {
+                message = "A fresh GPS fix was not available. Please retry."
+                return
+            }
+            customerLocation = location.latitude to location.longitude
+            message = "Your live location is ready."
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                manager.getCurrentLocation(providerName, CancellationSignal(), context.mainExecutor) { location -> saveLocation(location) }
+            } else {
+                @Suppress("DEPRECATION")
+                saveLocation(manager.getLastKnownLocation(providerName))
+            }
+        } catch (e: SecurityException) {
+            message = "Location permission is required."
+        } catch (e: Exception) {
+            message = e.message ?: "Unable to read customer GPS."
+        }
+    }
+
+    fun loadNearbyProviders(serviceSlug: String, date: String, time: String) {
+        val location = customerLocation
+        if (location == null) { message = "Capture your live location first."; return }
+        val scheduledAt = try {
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }
+                .parse("$date $time")?.toInstant()?.toString()
+        } catch (_: Exception) { null }
+        if (scheduledAt == null || !scheduledAt.endsWith("Z") || runCatching { Date.from(java.time.Instant.parse(scheduledAt)).time <= System.currentTimeMillis() }.getOrDefault(true)) {
+            message = "Choose a valid future date and time (YYYY-MM-DD, HH:MM)."
+            return
+        }
+        viewModelScope.launch {
+            loading = true
+            try {
+                nearbyProviders = Api.client.nearbyProviders(location.first, location.second, serviceSlug, scheduledAt, time).data ?: emptyList()
+                message = if (nearbyProviders.isEmpty()) "No verified, online provider is available within 20 km for this time." else "Found ${nearbyProviders.size} available provider(s) within 20 km."
+            } catch (e: Exception) {
+                nearbyProviders = emptyList()
+                message = e.message ?: "Could not find nearby providers."
+            } finally { loading = false }
+        }
+    }
+
+    fun createCustomerBooking(
+        context: Context,
+        service: ServiceItem,
+        providerId: String,
+        date: String,
+        time: String,
+        addressLine: String,
+        city: String,
+        paymentMethod: String
+    ) {
+        val location = customerLocation
+        if (location == null) { message = "Capture your live location before booking."; return }
+        val scheduledAt = try {
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }
+                .parse("$date $time")?.toInstant()?.toString()
+        } catch (_: Exception) { null }
+        if (scheduledAt == null || runCatching { java.time.Instant.parse(scheduledAt).toEpochMilli() <= System.currentTimeMillis() }.getOrDefault(true)) {
+            message = "Choose a valid future date and time."
+            return
+        }
+        if (addressLine.isBlank() || city.isBlank()) { message = "Enter your complete service address and city."; return }
+        viewModelScope.launch {
+            loading = true
+            try {
+                val auth = "Bearer ${token ?: ""}"
+                val response = Api.client.createBooking(
+                    auth,
+                    CreateBookingRequest(
+                        serviceId = service._id ?: service.slug.orEmpty(),
+                        providerId = providerId,
+                        scheduledAt = scheduledAt,
+                        timeSlot = time,
+                        address = ServiceAddress(addressLine.trim(), location.first, location.second, city.trim())
+                        , paymentMethod = paymentMethod
+                    )
+                )
+                if (response.requiresPayment) {
+                    val paymentId = response.payu?.udf3 ?: throw IllegalStateException("PayU payment reference was not returned. Contact support before retrying.")
+                    val ticket = Api.client.createMobilePayuCheckoutTicket(auth, mapOf("paymentId" to paymentId))
+                    val checkoutUrl = ticket.data?.checkoutUrl ?: throw IllegalStateException("Secure PayU checkout link could not be created.")
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(checkoutUrl)))
+                    message = "Secure PayU checkout opened in your browser. Complete payment there, then return and refresh Bookings."
+                } else {
+                    message = "Booking confirmed! Your wallet covered the complete advance."
+                }
+                loadBookings()
+            } catch (e: Exception) {
+                message = e.message ?: "Booking could not be completed."
+            } finally { loading = false }
+        }
+    }
+
     fun toggleProviderOnline() {
         viewModelScope.launch {
             loading = true
@@ -179,11 +300,12 @@ class ServViewModel : ViewModel() {
 @Composable fun ServDealApp(vm: ServViewModel = viewModel()) {
     val context = LocalContext.current
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        if (grants.values.any { it }) vm.captureProviderLocation(context)
+        if (grants.values.any { it }) { if (bookingService != null && vm.userRole == "customer") vm.captureCustomerLocation(context) else vm.captureProviderLocation(context) }
         else vm.message = "Location permission denied. Allow it to share provider GPS."
     }
     var tab by remember { mutableStateOf(0) }
     var selected by remember { mutableStateOf<ServiceItem?>(null) }
+    var bookingService by remember { mutableStateOf<ServiceItem?>(null) }
     var showLogin by remember { mutableStateOf(false) }
     Scaffold(containerColor=Canvas, bottomBar={
         NavigationBar(containerColor=Color.White) {
@@ -199,7 +321,8 @@ class ServViewModel : ViewModel() {
                 IconButton(onClick={ if(vm.token==null) showLogin=true else vm.loadBookings() }) { Icon(Icons.Default.NotificationsNone,null,tint=Navy) }
             }
             when {
-                selected!=null -> ServiceDetail(selected!!, onBack={selected=null}, onLogin={showLogin=true}, loggedIn=vm.token!=null)
+                bookingService!=null -> BookingFlowContent(vm, bookingService!!, context, onBack={bookingService=null}, onRequestLocation={locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))})
+                selected!=null -> ServiceDetail(selected!!, onBack={selected=null}, onLogin={showLogin=true}, loggedIn=vm.token!=null, onBook={ bookingService=selected; selected=null })
                 tab==0 || tab==1 -> HomeContent(vm, onSelect={selected=it})
                 tab==2 -> BookingContent(vm, onLogin={showLogin=true})
                 else -> AccountContent(vm,onLogin={showLogin=true},onCaptureLocation={locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))},onToggleOnline={vm.toggleProviderOnline()})
@@ -235,7 +358,7 @@ class ServViewModel : ViewModel() {
     }
 }
 
-@Composable private fun ServiceDetail(item:ServiceItem,onBack:()->Unit,onLogin:()->Unit,loggedIn:Boolean) {
+@Composable private fun ServiceDetail(item:ServiceItem,onBack:()->Unit,onLogin:()->Unit,loggedIn:Boolean,onBook:()->Unit) {
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         Text("‹  Back",Modifier.clickable{onBack()},color=Orange,fontWeight=FontWeight.Bold)
         Spacer(Modifier.height(22.dp));Box(Modifier.size(76.dp).background(Color(0xFFFFF1E5),RoundedCornerShape(20.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.HomeRepairService,null,tint=Orange,modifier=Modifier.size(38.dp))}
@@ -243,7 +366,7 @@ class ServViewModel : ViewModel() {
         Text(item.description ?: item.shortDescription ?: "Book trusted professionals with ServDeal.",color=Color.Gray)
         Spacer(Modifier.height(12.dp));Text("Starting price: ₹${item.basePrice ?: 0}",fontWeight=FontWeight.Bold,color=Orange)
         Spacer(Modifier.height(22.dp));Text("Booking requires a verified, available provider and your service address. These are validated by the live ServDeal backend.",color=Color.Gray)
-        Spacer(Modifier.height(18.dp));Button(onClick=onLogin,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(loggedIn)"Continue to account" else "Login to continue")}
+        Spacer(Modifier.height(18.dp));Button(onClick=if(loggedIn) onBook else onLogin,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(loggedIn)"Find providers & book" else "Login to book")}
     }
 }
 
