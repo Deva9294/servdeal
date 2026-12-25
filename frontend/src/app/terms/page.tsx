@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Terms & Conditions - ServDeal",
-  description: "Read ServDeal&apos;s Terms & Conditions to understand the rules governing the use of our platform.",
+  title: "Terms & Conditions",
+  description: "Read the terms for using ServDeal, including account responsibilities, bookings and cancellations.",
 };
 
 export default function TermsPage() {
@@ -41,6 +42,17 @@ export default function TermsPage() {
             </div>
           </section>
         </div>
+        <nav aria-label="Related information" className="mt-12 border-t border-gray-200 pt-6 text-sm">
+          <p className="mb-3 font-semibold">Related information</p>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            <Link className="text-brand-orange hover:underline" href="/">Home</Link>
+            <Link className="text-brand-orange hover:underline" href="/contact">Contact</Link>
+            <Link className="text-brand-orange hover:underline" href="/help">Help Center</Link>
+            <Link className="text-brand-orange hover:underline" href="/refund">Refund Policy</Link>
+            <Link className="text-brand-orange hover:underline" href="/terms">Terms &amp; Conditions</Link>
+            <Link className="text-brand-orange hover:underline" href="/privacy">Privacy Policy</Link>
+          </div>
+        </nav>
       </div>
     </main>
   );

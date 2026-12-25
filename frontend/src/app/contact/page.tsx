@@ -35,6 +35,7 @@ export default function ContactPage() {
 
       <section className="pb-20">
         <div className="mx-auto max-w-7xl px-4 lg:px-6">
+          <p className="mb-8 max-w-3xl text-sm leading-6 text-slate-600">For faster assistance, include your booking ID (if you have one), the service name and a short description of the issue. For urgent booking questions, you can call or message the contact channels listed below.</p>
           <div className="grid gap-10 lg:grid-cols-3">
             <div className="space-y-4">
               {[
