@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PublicLayout } from '@/components/layout/PublicLayout';
-import { API_URL } from '@/lib/constants';
+import { API_URL, BRAND } from '@/lib/constants';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -43,8 +43,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const service = await getService(slug);
   if (!service) return { title: 'Service Not Found' };
   return {
-    title: service.name,
-    description: `${service.description}. Book verified ${service.name} professionals on ServDeal from ₹${service.basePrice}.`,
+    title: `${service.name} in ${BRAND.defaultCity} | ServDeal`,
+    alternates: { canonical: `/services/${slug}` },
+    description: `${service.description}. Check nearby ${service.name} provider availability and starting prices on ServDeal in ${BRAND.defaultCity}.`,
   };
 }
 
@@ -108,11 +109,7 @@ export default async function ServiceDetailPage({ params }: Props) {
                 </Badge>
                 <h1 className="text-3xl font-bold md:text-4xl">{service.name}</h1>
                 <p className="mt-2 max-w-xl text-white/80">{service.description}</p>
-                <div className="mt-3 flex items-center gap-2 text-sm">
-                  <Star className="h-4 w-4 fill-brand-orange text-brand-orange" />
-                  <span className="font-semibold">4.8</span>
-                  <span className="text-white/60">(2,400+ bookings)</span>
-                </div>
+                <p className="mt-3 text-sm text-white/70">Check current provider availability and the final service quote before booking.</p>
               </div>
             </div>
             <Link href={`/dashboard/book?service=${service.slug}`}>

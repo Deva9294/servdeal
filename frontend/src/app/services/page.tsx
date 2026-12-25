@@ -5,7 +5,7 @@ import { PageHero } from '@/components/content/PageHero';
 import { API_URL } from '@/lib/constants';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
 import { Badge } from '@/components/ui/Badge';
-import { BRAND } from '@/lib/constants';
+import { BRAND, SITE_URL } from '@/lib/constants';
 
 
 export const revalidate = 60;
@@ -27,7 +27,8 @@ async function getCatalogue() {
 export const metadata: Metadata = {
   title: `All Services | ${BRAND.name}`,
   description: `Browse all active home services in ${BRAND.defaultCity}. Find and book trusted professionals online.`,
-  keywords: ['home services', 'AC repair', 'electrician', 'plumber', 'cleaning', 'construction', 'digital services', 'ServDeal', 'Rehti', 'Sehore'],
+  keywords: ['home services', 'AC repair', 'electrician', 'plumber', 'cleaning', 'construction', 'ServDeal', 'Rehti', 'Sehore'],
+  alternates: { canonical: '/services' },
   openGraph: {
     title: `All Services | ${BRAND.name}`,
     description: `Browse active services in ${BRAND.defaultCity}. Instant booking and transparent pricing.`,
@@ -52,7 +53,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
       '@type': 'ListItem',
       position: index + 1,
       name: service.name,
-      url: `https://servdeal-frontend.onrender.com/services/${service.slug}`,
+      url: `${SITE_URL.replace(/\/$/, '')}/services/${service.slug}`,
     })),
   };
 

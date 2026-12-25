@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "About ServDeal - India's Trusted Home Services Platform",
-  description: "Learn about ServDeal's mission to connect verified professionals with customers. Founded by Ravi Pradhan, trusted by 10,000+ customers across India.",
+  description: "Learn about ServDeal and its mission to make finding local service professionals easier, clearer and more convenient.",
   keywords: "about servdeal, home services platform, verified professionals, ravi pradhan",
 };
 
@@ -26,8 +26,8 @@ export default function AboutPage() {
           <div className="space-y-12">
             <div>
               <h2 className="text-3xl md:text-4xl font-bold text-secondary mb-6">Our Story</h2>
-              <p className="text-lg text-gray-700 leading-relaxed mb-4">ServDeal was founded with a simple belief: finding reliable home service professionals should be easy, transparent, and trustworthy. Founded by Ravi Pradhan, ServDeal has grown from a vision into a platform trusted by over 10,000 customers across India.</p>
-              <p className="text-lg text-gray-700 leading-relaxed">What started as a small initiative to solve a common problem has evolved into a comprehensive marketplace connecting customers with verified, experienced professionals across 20+ service categories.</p>
+              <p className="text-lg text-gray-700 leading-relaxed mb-4">ServDeal was founded with a simple belief: finding reliable home service professionals should be easy, transparent, and trustworthy. Founded by Ravi Pradhan, ServDeal is being built to make finding and booking local service professionals easier, clearer, and more convenient.</p>
+              <p className="text-lg text-gray-700 leading-relaxed">What started as a small initiative to solve a common problem has evolved into a comprehensive marketplace connecting customers with verified, experienced professionals across a growing catalogue of service categories.</p>
             </div>
 
             <div>
