@@ -16,7 +16,7 @@ import { debitWalletForBooking, refundWalletForBooking } from './walletControlle
 import { calculateWalletPaymentSplit } from '../services/walletPaymentService.js';
 import { generateBookingStartOTP, verifyBookingStartOTP, generateBookingCompleteOTP, verifyBookingCompleteOTP } from '../services/otpService.js';
 import { sendOtpEmail } from '../services/emailOtpService.js';
-import { sendSmsNotification } from '../services/smsService.js';
+import { sendSmsOtp } from '../services/smsService.js';
 import BookingOTP from '../models/BookingOTP.js';
 import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
 
@@ -32,7 +32,7 @@ const pushTimeline = (booking, status, note) => {
   booking.timeline.push({ status, note });
 };
 
-// Booking verification codes are delivered only to the customer's registered email via Gmail SMTP.
+// Booking verification codes are delivered through Resend email and MSG91 SMS.
 const maskEmail = (email) => {
   const [local = '', domain = ''] = String(email || '').split('@');
   if (!local || !domain) return '';
@@ -47,11 +47,7 @@ const deliverBookingOtp = async ({ email, phone, otp, purpose, label }) => {
     tasks.push(sendOtpEmail(email, otp, purpose).then(() => 'email'));
   }
   if (phone) {
-    tasks.push(sendSmsNotification(
-      phone,
-      `ServDeal ${purpose === 'service-completion' ? 'completion' : 'service-start'} OTP`,
-      `Your ServDeal verification code is ${otp}. Valid for ${expiryMinutes} minutes. Do not share it.`
-    ).then(() => 'sms'));
+    tasks.push(sendSmsOtp(phone, otp).then(() => 'sms'));
   }
   const results = await Promise.allSettled(tasks);
   const sentVia = results.filter((result) => result.status === 'fulfilled').map((result) => result.value);
@@ -671,7 +667,7 @@ export const sendBookingStartOTP = catchAsync(async (req, res) => {
   });
   if (!delivery.sentVia.length) {
     await BookingOTP.deleteOne({ booking: booking._id });
-    throw new AppError(`Gmail OTP delivery failed (${delivery.errorCode || 'SMTP_ERROR'}). Confirm SMTP_USER is the same Gmail account that created SMTP_PASS, and that SMTP_PASS is its current 16-character Google App Password.`, 503);
+    throw new AppError(`OTP delivery failed (${delivery.errorCode || 'DELIVERY_FAILED'}). Check Resend and MSG91 configuration and provider logs.`, 503);
   }
 
   res.json({ success: true, sentVia: delivery.sentVia, sentTo: delivery.sentTo, message: `Service-start OTP sent via ${delivery.sentVia.join(' and ')}.` });
@@ -771,7 +767,7 @@ export const sendBookingCompletionOTP = catchAsync(async (req, res) => {
       { booking: booking._id },
       { $unset: { completeOTP: 1, completeOTPExpires: 1 }, $set: { completeOTPVerified: false } }
     );
-    throw new AppError(`Gmail OTP delivery failed (${delivery.errorCode || 'SMTP_ERROR'}). Confirm SMTP_USER is the same Gmail account that created SMTP_PASS, and that SMTP_PASS is its current 16-character Google App Password.`, 503);
+    throw new AppError(`OTP delivery failed (${delivery.errorCode || 'DELIVERY_FAILED'}). Check Resend and MSG91 configuration and provider logs.`, 503);
   }
 
   res.json({ success: true, sentVia: delivery.sentVia, sentTo: delivery.sentTo, message: `Service-completion OTP sent via ${delivery.sentVia.join(' and ')}.` });
