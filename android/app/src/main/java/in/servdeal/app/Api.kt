@@ -129,6 +129,7 @@ interface ServDealApi {
     @POST("auth/email-otp/send") suspend fun sendEmailOtp(@Body body: Map<String, String>): ApiResponse<Any>
     @POST("auth/email-otp/verify") suspend fun verifyEmailOtp(@Body body: Map<String, String>): ApiResponse<Any>
     @GET("auth/me") suspend fun me(@Header("Authorization") token: String): ApiResponse<UserDto>
+    @PATCH("users/me") suspend fun updateMe(@Header("Authorization") token: String, @Body body: Map<String, Any>): ApiResponse<UserDto>
     @POST("auth/logout") suspend fun logout(@Header("Authorization") token: String): ApiResponse<Any>
     @GET("notifications") suspend fun getNotifications(@Header("Authorization") token: String): ApiResponse<List<NotificationItem>>
     @PATCH("notifications/read") suspend fun markNotificationsRead(@Header("Authorization") token: String, @Body body: Map<String, List<String>>): ApiResponse<Any>
