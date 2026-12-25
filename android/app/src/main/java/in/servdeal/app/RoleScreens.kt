@@ -440,7 +440,7 @@ fun AdminWorkspace(vm: ServViewModel, tab: Int) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(refund.booking?.bookingId ?: "Refund request", color = RoleNavy, fontWeight = FontWeight.Bold)
                         Text("${refund.user?.name ?: "Customer"} · ₹${"%.2f".format(refund.amount)} · ${refund.status ?: "pending"}", color = RoleOrange, fontWeight = FontWeight.Bold)
-                        Text(refund.booking?.service?.name ?: "", color = Color.Gray, fontSize = 11.sp)
+                        Text(refund.booking?.service ?: "", color = Color.Gray, fontSize = 11.sp)
                         Text(refund.reason ?: "", color = Color.Gray, fontSize = 12.sp)
                         when (refund.status) {
                             "pending" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
