@@ -55,6 +55,7 @@ data class BookingItem(
     val status: String? = null,
     val category: String? = null,
     val service: ServiceItem? = null,
+    val customer: UserDto? = null,
     val scheduledAt: String? = null,
     val timeSlot: String? = null,
     val estimatedAmount: Double? = null,
