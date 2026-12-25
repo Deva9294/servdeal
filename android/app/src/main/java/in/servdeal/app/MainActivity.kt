@@ -79,6 +79,7 @@ class ServViewModel : ViewModel() {
     var services by mutableStateOf<List<ServiceItem>>(emptyList()); private set
     var bookings by mutableStateOf<List<BookingItem>>(emptyList()); private set
     var token by mutableStateOf<String?>(null); private set
+    var userId by mutableStateOf<String?>(null); private set
     var userName by mutableStateOf("Guest"); private set
     var userRole by mutableStateOf("guest"); private set
     var loading by mutableStateOf(false); private set
@@ -100,6 +101,7 @@ class ServViewModel : ViewModel() {
                 val user = response.data ?: response.user ?: throw IllegalStateException("Your saved session has expired. Please sign in again.")
                 token = savedToken
                 userName = user.name ?: "ServDeal User"
+                userId = user.id ?: user._id
                 userRole = user.role ?: "customer"
                 loadBookings()
                 if (userRole == "provider") loadProviderProfile()
@@ -119,6 +121,7 @@ class ServViewModel : ViewModel() {
         SessionStore(context).saveAccessToken(accessToken)
         token = accessToken
         userName = response.user?.name ?: "ServDeal User"
+        userId = response.user?.id ?: response.user?._id
         userRole = response.user?.role ?: "customer"
         loadBookings()
         if (userRole == "provider") loadProviderProfile()
@@ -481,7 +484,7 @@ class ServViewModel : ViewModel() {
             }
         }
     }
-    fun logout(context: Context){ val auth = "Bearer ${token ?: ""}"; viewModelScope.launch { try { if (token != null) Api.client.logout(auth) } catch (_: Exception) {} }; SessionStore(context).clear(); NotificationSyncWorker.cancel(context); token=null; userName="Guest"; userRole="guest"; bookings=emptyList(); providerProfile=null; notifications=emptyList(); wallet=null; walletTransactions=emptyList(); trackingByBooking.clear() }
+    fun logout(context: Context){ val auth = "Bearer ${token ?: ""}"; viewModelScope.launch { try { if (token != null) Api.client.logout(auth) } catch (_: Exception) {} }; SessionStore(context).clear(); NotificationSyncWorker.cancel(context); token=null; userId=null; userName="Guest"; userRole="guest"; bookings=emptyList(); providerProfile=null; notifications=emptyList(); wallet=null; walletTransactions=emptyList(); trackingByBooking.clear() }
 }
 
 @Composable fun ServDealApp(vm: ServViewModel = viewModel()) {
