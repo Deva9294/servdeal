@@ -488,6 +488,108 @@ class ServViewModel : ViewModel() {
     }
 }
 
+
+@Composable private fun BookingFlowContent(
+    vm: ServViewModel,
+    service: ServiceItem,
+    context: Context,
+    onBack: () -> Unit,
+    onRequestLocation: () -> Unit
+) {
+    var date by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() + 24 * 60 * 60 * 1000))) }
+    var time by remember { mutableStateOf("10:00") }
+    var address by remember { mutableStateOf("") }
+    var city by remember { mutableStateOf("") }
+    var paymentMethod by remember { mutableStateOf("payu") }
+    var selectedProvider by remember { mutableStateOf("") }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("‹ Back", Modifier.clickable { onBack() }, color = Orange, fontWeight = FontWeight.Bold)
+            Text("Book ${service.name ?: "Service"}", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy)
+            Text("Verified and online providers within 20 km", color = Color.Gray, fontSize = 13.sp)
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your live location", color = Navy, fontWeight = FontWeight.Bold)
+                    Text(vm.customerLocation?.let { "${"%.5f".format(it.first)}, ${"%.5f".format(it.second)}" } ?: "Location not captured", color = Color.Gray)
+                    OutlinedButton(onClick = {
+                        val fine = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        val coarse = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        if (fine || coarse) vm.captureCustomerLocation(context) else onRequestLocation()
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Use current GPS location") }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Schedule & address", color = Navy, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(time, { time = it }, label = { Text("Time (HH:MM, 24-hour)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(address, { address = it }, label = { Text("House / street / landmark") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(city, { city = it }, label = { Text("City / town") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Button(
+                        onClick = { vm.loadNearbyProviders(service.slug ?: "", date, time); selectedProvider = "" },
+                        enabled = vm.customerLocation != null && !vm.loading,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Orange)
+                    ) { Text("Find nearby providers") }
+                }
+            }
+        }
+        if (vm.nearbyProviders.isNotEmpty()) {
+            item { Text("Available providers", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy) }
+            items(vm.nearbyProviders) { provider ->
+                val id = provider._id.orEmpty()
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { selectedProvider = id },
+                    colors = CardDefaults.cardColors(containerColor = if (selectedProvider == id) Color(0xFFFFF1E5) else Color.White),
+                    border = if (selectedProvider == id) androidx.compose.foundation.BorderStroke(1.dp, Orange) else null
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(provider.shopName ?: provider.fullName ?: "Verified provider", fontWeight = FontWeight.Bold, color = Navy)
+                        Text("${provider.distance ?: 0.0} km away · ★ ${provider.rating ?: 0.0}", color = Color.Gray, fontSize = 12.sp)
+                        provider.pricingQuote?.let { quote ->
+                            Text("Service ₹${quote.serviceFee} · Labour ₹${quote.labourCharge} · Travel ₹${quote.travelCharge}", color = Color.Gray, fontSize = 12.sp)
+                            Text("Estimated total ₹${quote.estimatedTotal}", color = Orange, fontWeight = FontWeight.Bold)
+                        }
+                        Text(if (selectedProvider == id) "Selected" else "Tap to select", color = Orange, fontSize = 12.sp)
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Payment option", fontWeight = FontWeight.Bold, color = Navy)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = paymentMethod == "payu", onClick = { paymentMethod = "payu" })
+                            Text("Pay full advance online")
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = paymentMethod == "cod", onClick = { paymentMethod = "cod" })
+                            Text("COD for parts (travel + labour advance online)")
+                        }
+                        Button(
+                            onClick = { vm.createCustomerBooking(context, service, selectedProvider, date, time, address, city, paymentMethod) },
+                            enabled = selectedProvider.isNotBlank() && address.isNotBlank() && city.isNotBlank() && !vm.loading,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Orange)
+                        ) { Text(if (vm.loading) "Please wait…" else "Confirm booking & continue to payment") }
+                    }
+                }
+            }
+        } else if (vm.customerLocation != null) {
+            item { Text("No providers loaded yet. Enter schedule and tap Find nearby providers.", color = Color.Gray, fontSize = 12.sp) }
+        }
+        if (vm.message.isNotBlank()) item { Text(vm.message, color = Orange, fontSize = 12.sp) }
+    }
+}
+
 @Composable private fun AccountContent(vm:ServViewModel,onLogin:()->Unit,onCaptureLocation:()->Unit,onToggleOnline:()->Unit) {
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         Text("My account",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Navy);Spacer(Modifier.height(16.dp))
