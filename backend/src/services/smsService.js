@@ -6,14 +6,18 @@ const BRAND = 'ServDeal';
  * SMS providers: console (dev) | twilio | msg91
  * Set SMS_PROVIDER in .env
  */
-export async function sendSmsOtp(phone, otp) {
+export async function sendSmsOtp(phone, otp, expiryMinutes = Number(process.env.OTP_EXPIRE_MINUTES || 10)) {
   const normalized = normalizeIndianPhone(phone);
   if (!normalized) {
     throw new Error('Invalid Indian mobile number. Use 10 digits starting with 6-9.');
   }
 
+  const requestedExpiry = Number(expiryMinutes);
+  const validExpiryMinutes = Number.isFinite(requestedExpiry) && requestedExpiry > 0
+    ? Math.max(1, Math.floor(requestedExpiry))
+    : 10;
   const provider = (process.env.SMS_PROVIDER || 'auto').toLowerCase();
-  const message = `Your ${BRAND} OTP is ${otp}. Valid for ${process.env.OTP_EXPIRE_MINUTES || 10} minutes. Do not share with anyone.`;
+  const message = `Your ${BRAND} OTP is ${otp}. Valid for ${validExpiryMinutes} minutes. Do not share with anyone.`;
 
   if (provider === 'console') {
     if (process.env.NODE_ENV === 'production') {
@@ -29,7 +33,7 @@ export async function sendSmsOtp(phone, otp) {
   }
 
   if (provider === 'msg91' || (provider === 'auto' && process.env.MSG91_AUTH_KEY)) {
-    return sendViaMsg91(normalized, otp, message);
+    return sendViaMsg91(normalized, otp, message, validExpiryMinutes);
   }
 
   if (process.env.NODE_ENV === 'production') {
@@ -71,7 +75,7 @@ async function sendViaTwilio(phone10, body) {
   return { success: true, provider: 'twilio' };
 }
 
-async function sendViaMsg91(phone10, otp, message) {
+async function sendViaMsg91(phone10, otp, message, expiryMinutes) {
   const authKey = process.env.MSG91_AUTH_KEY;
   const templateId = process.env.MSG91_OTP_TEMPLATE_ID;
   const sender = process.env.MSG91_SENDER_ID || 'SRVDEA';
@@ -84,6 +88,7 @@ async function sendViaMsg91(phone10, otp, message) {
   if (templateId) {
     const url = new URL('https://control.msg91.com/api/v5/otp');
     url.searchParams.set('otp', otp);
+    url.searchParams.set('otp_expiry', String(expiryMinutes));
     url.searchParams.set('mobile', `91${phone10}`);
     url.searchParams.set('authkey', authKey);
     url.searchParams.set('template_id', templateId);
