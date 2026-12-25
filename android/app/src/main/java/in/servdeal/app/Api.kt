@@ -28,7 +28,7 @@ data class ApiResponse<T>(
     val skills: List<SkillDto>? = null
 )
 data class MobileCheckoutTicket(val checkoutUrl: String? = null, val expiresInSeconds: Int? = null)
-data class RefundBookingDto(val bookingId: String? = null, val amount: Double? = null, val service: ServiceItem? = null, val status: String? = null)
+data class RefundBookingDto(val bookingId: String? = null, val amount: Double? = null, val service: String? = null, val status: String? = null)
 data class RefundDto(
     val _id: String? = null,
     val amount: Double = 0.0,
