@@ -82,7 +82,9 @@ data class TrackingDto(
     val status: String? = null,
     val providerLocation: Map<String, Any>? = null,
     val locationFresh: Boolean = false,
-    val etaMinutes: Int? = null
+    val etaMinutes: Int? = null,
+    val address: ServiceAddress? = null,
+    val provider: ProviderItem? = null
 )
 data class ProviderProfileDto(
     val _id: String? = null,
