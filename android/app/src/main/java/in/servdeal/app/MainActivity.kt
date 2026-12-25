@@ -1170,14 +1170,14 @@ class ServViewModel : ViewModel() {
     ) {
         Spacer(Modifier.height(10.dp))
         Image(painterResource(R.drawable.servdeal_icon), contentDescription = "ServDeal logo", modifier = Modifier.size(76.dp))
-        Text("Welcome to ServDeal", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
+        Text("ServDeal में आपका स्वागत है · Welcome to ServDeal", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
         Text("Fixing Problems, Delivering Trust", fontSize = 14.sp, color = Orange, fontWeight = FontWeight.SemiBold)
-        Text("Your quick guide to using the app", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Navy)
+        Text("ऐप चलाने का आसान तरीका · Quick start guide", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Navy)
         listOf(
-            Triple("1. Explore services", "Browse the live service catalogue and open any service to see details and starting prices.", Icons.Default.Search),
-            Triple("2. Book with confidence", "Sign in, allow location when asked, choose a schedule and address, then select a verified nearby provider.", Icons.Default.LocationOn),
-            Triple("3. Track every booking", "Follow booking updates, provider arrival, service OTPs, payment status and completion from Bookings.", Icons.Default.CalendarMonth),
-            Triple("4. Manage your account", "Check wallet activity, notifications and account details. Providers can manage availability and job requests.", Icons.Default.AccountCircle)
+            Triple("1. सेवाएँ देखें · Explore services", "लाइव सर्विस कैटलॉग से सेवा चुनें और उसकी जानकारी व शुरुआती कीमत देखें. Browse the catalogue and compare details.", Icons.Default.Search),
+            Triple("2. आसानी से बुक करें · Book a service", "लॉगिन करें, पूछे जाने पर लोकेशन दें, तारीख और पता चुनें और नज़दीकी verified provider चुनें. Choose a verified nearby provider.", Icons.Default.LocationOn),
+            Triple("3. बुकिंग ट्रैक करें · Track bookings", "Bookings में provider की स्थिति, OTP, payment और service completion देखें. Follow arrival and payment updates.", Icons.Default.CalendarMonth),
+            Triple("4. अकाउंट संभालें · Manage account", "Wallet, notifications और account details देखें. Providers अपनी availability और booking requests संभाल सकते हैं.", Icons.Default.AccountCircle)
         ).forEach { item ->
             Card(colors = CardDefaults.cardColors(containerColor = Canvas), shape = RoundedCornerShape(16.dp)) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Top) {
@@ -1190,14 +1190,14 @@ class ServViewModel : ViewModel() {
                 }
             }
         }
-        Text("Permissions are requested only when needed. Location is used for nearby service matching and booking journeys.", color = Color.Gray, fontSize = 12.sp)
+        Text("जरूरी अनुमति ही माँगी जाती है. Location का उपयोग नज़दीकी provider खोजने और booking के लिए होता है. Permissions are requested only when needed.", color = Color.Gray, fontSize = 12.sp)
         OutlinedButton(onClick = onEnableNotifications, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.NotificationsActive, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Enable notifications")
+            Text("सूचनाएँ चालू करें · Enable notifications")
         }
         Button(onClick = onFinish, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
-            Text("Get started")
+            Text("शुरू करें · Get started")
         }
     }
 }
