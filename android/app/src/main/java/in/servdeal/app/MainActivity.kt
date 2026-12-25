@@ -61,6 +61,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(246,247,249)
         window.navigationBarColor = android.graphics.Color.WHITE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel("servdeal_updates", "ServDeal updates", NotificationManager.IMPORTANCE_DEFAULT)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
         setContent { MaterialTheme(colorScheme = lightColorScheme(primary=Orange, secondary=Navy, background=Canvas)) { ServDealApp() } }
     }
 }
@@ -448,34 +452,128 @@ class ServViewModel : ViewModel() {
     var bookingService by remember { mutableStateOf<ServiceItem?>(null) }
     var tab by remember { mutableStateOf(0) }
     var selected by remember { mutableStateOf<ServiceItem?>(null) }
-    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        if (grants.values.any { it }) { if (bookingService != null && vm.userRole == "customer") vm.captureCustomerLocation(context) else vm.captureProviderLocation(context) }
-        else vm.message = "Location permission denied. Allow it to share provider GPS."
-    }
     var showLogin by remember { mutableStateOf(false) }
-    Scaffold(containerColor=Canvas, bottomBar={
-        NavigationBar(containerColor=Color.White) {
-            listOf("Home","Services","Bookings","Account").forEachIndexed { i, label ->
-                NavigationBarItem(selected=tab==i,onClick={tab=i;selected=null},icon={ Icon(when(i){0->Icons.Default.Home;1->Icons.Default.Search;2->Icons.Default.CalendarMonth;else->Icons.Default.Person},null) },label={Text(label)})
+    var notificationsOpen by remember { mutableStateOf(false) }
+    var showOnboarding by remember { mutableStateOf(!context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).getBoolean("onboarding_complete", false)) }
+
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants.values.any { it }) {
+            if (bookingService != null && vm.userRole == "customer") vm.captureCustomerLocation(context)
+            else vm.captureProviderLocation(context)
+        } else vm.message = "Location permission denied. You can allow it later from Android Settings."
+    }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).edit().putBoolean("notifications_enabled", granted).apply()
+        if (vm.token != null) vm.setNotificationsEnabled(granted)
+        vm.message = if (granted) "ServDeal notifications enabled." else "Notifications are off. You can enable them later in Android Settings."
+    }
+
+    LaunchedEffect(Unit) { vm.restoreSession(context) }
+    LaunchedEffect(vm.token) {
+        if (vm.token != null) {
+            vm.loadNotifications()
+            vm.loadWallet()
+            NotificationSyncWorker.schedule(context)
+            val preference = context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).getBoolean("notifications_enabled", false)
+            if (preference) vm.setNotificationsEnabled(true)
+        } else {
+            NotificationSyncWorker.cancel(context)
+        }
+    }
+
+    if (showOnboarding) {
+        OnboardingContent(
+            onEnableNotifications = {
+                if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else {
+                    context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).edit().putBoolean("notifications_enabled", true).apply()
+                    if (vm.token != null) vm.setNotificationsEnabled(true)
+                    vm.message = "ServDeal notifications are enabled."
+                }
+            },
+            onFinish = {
+                context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).edit().putBoolean("onboarding_complete", true).apply()
+                showOnboarding = false
+            }
+        )
+        return
+    }
+
+    Scaffold(containerColor = Canvas, bottomBar = {
+        NavigationBar(containerColor = Color.White) {
+            listOf("Home", "Services", "Bookings", "Wallet", "Account").forEachIndexed { i, label ->
+                NavigationBarItem(
+                    selected = tab == i,
+                    onClick = { tab = i; selected = null; notificationsOpen = false },
+                    icon = {
+                        Icon(when (i) {
+                            0 -> Icons.Default.Home
+                            1 -> Icons.Default.Search
+                            2 -> Icons.Default.CalendarMonth
+                            3 -> Icons.Default.AccountBalanceWallet
+                            else -> Icons.Default.Person
+                        }, null)
+                    },
+                    label = { Text(label) }
+                )
             }
         }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=20.dp, vertical=16.dp),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).background(Orange,CircleShape),contentAlignment=Alignment.Center){Text("S",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Black)}
-                Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)){Text("ServDeal",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=Navy);Text("FIXING PROBLEMS, DELIVERING TRUST",fontSize=8.sp,color=Color.Gray,letterSpacing=1.sp)}
-                IconButton(onClick={ if(vm.token==null) showLogin=true else vm.loadBookings() }) { Icon(Icons.Default.NotificationsNone,null,tint=Navy) }
+            Row(
+                Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(painterResource(R.drawable.servdeal_icon), contentDescription = "ServDeal logo", modifier = Modifier.size(42.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("ServDeal", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
+                    Text("FIXING PROBLEMS, DELIVERING TRUST", fontSize = 8.sp, color = Color.Gray, letterSpacing = 1.sp)
+                }
+                IconButton(onClick = {
+                    if (vm.token == null) showLogin = true
+                    else { notificationsOpen = true; vm.loadNotifications() }
+                }) {
+                    Icon(Icons.Default.NotificationsNone, contentDescription = "Notifications", tint = Navy)
+                }
             }
             when {
-                bookingService!=null -> BookingFlowContent(vm, bookingService!!, context, onBack={bookingService=null}, onRequestLocation={locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))})
-                selected!=null -> ServiceDetail(selected!!, onBack={selected=null}, onLogin={showLogin=true}, loggedIn=vm.token!=null, canBook=vm.token!=null && vm.userRole=="customer", onBook={ bookingService=selected; selected=null })
-                tab==0 || tab==1 -> HomeContent(vm, onSelect={selected=it})
-                tab==2 -> BookingContent(vm, onLogin={showLogin=true})
-                else -> AccountContent(vm,onLogin={showLogin=true},onCaptureLocation={locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))},onToggleOnline={vm.toggleProviderOnline()})
+                notificationsOpen -> NotificationCenterContent(
+                    vm = vm,
+                    onBack = { notificationsOpen = false },
+                    onMarkRead = { vm.markNotificationsRead() },
+                    onRefresh = { vm.loadNotifications() }
+                )
+                bookingService != null -> BookingFlowContent(
+                    vm, bookingService!!, context,
+                    onBack = { bookingService = null },
+                    onRequestLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
+                )
+                selected != null -> ServiceDetail(
+                    selected!!,
+                    onBack = { selected = null },
+                    onLogin = { showLogin = true },
+                    loggedIn = vm.token != null,
+                    canBook = vm.token != null && vm.userRole == "customer",
+                    onBook = { bookingService = selected; selected = null }
+                )
+                tab == 0 || tab == 1 -> HomeContent(vm, onSelect = { selected = it })
+                tab == 2 -> BookingContent(vm, onLogin = { showLogin = true })
+                tab == 3 -> WalletContent(vm, onRefresh = { vm.loadWallet() }, onTopUp = { amount -> vm.topUpWallet(context, amount) })
+                else -> AccountContent(
+                    vm, context,
+                    onLogin = { showLogin = true },
+                    onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
+                    onToggleOnline = { vm.toggleProviderOnline() }
+                )
             }
         }
     }
-    if(showLogin) LoginDialog(onDismiss={showLogin=false},onLogin={e,p->vm.login(e,p);showLogin=false},loading=vm.loading)
+    if (showLogin) LoginDialog(
+        onDismiss = { showLogin = false },
+        onLogin = { email, password -> vm.login(context, email, password); showLogin = false },
+        loading = vm.loading
+    )
 }
 
 @Composable private fun HomeContent(vm:ServViewModel,onSelect:(ServiceItem)->Unit) {
@@ -788,10 +886,10 @@ class ServViewModel : ViewModel() {
     }
 }
 
-@Composable private fun AccountContent(vm:ServViewModel,onLogin:()->Unit,onCaptureLocation:()->Unit,onToggleOnline:()->Unit) {
+@Composable private fun AccountContent(vm:ServViewModel, context: Context, onLogin:()->Unit,onCaptureLocation:()->Unit,onToggleOnline:()->Unit) {
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         Text("My account",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Navy);Spacer(Modifier.height(16.dp))
-        Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.AccountCircle,null,tint=Orange,modifier=Modifier.size(42.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(vm.userName,fontWeight=FontWeight.Bold,color=Navy);Text(if(vm.token==null)"Sign in to sync your account" else "Connected to ServDeal",color=Color.Gray,fontSize=12.sp)};if(vm.token==null)Button(onClick=onLogin,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Login")}else TextButton(onClick={vm.logout()}){Text("Logout",color=Orange)}}}
+        Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.AccountCircle,null,tint=Orange,modifier=Modifier.size(42.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(vm.userName,fontWeight=FontWeight.Bold,color=Navy);Text(if(vm.token==null)"Sign in to sync your account" else "Connected to ServDeal",color=Color.Gray,fontSize=12.sp)};if(vm.token==null)Button(onClick=onLogin,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Login")}else TextButton(onClick={vm.logout(context)}){Text("Logout",color=Orange)}}}
         if (vm.token != null && vm.userRole == "provider") {
             Spacer(Modifier.height(16.dp))
             Card(colors=CardDefaults.cardColors(containerColor=Color.White)) {
