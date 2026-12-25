@@ -135,7 +135,7 @@ fun ProviderServicesWorkspace(vm: ServViewModel) {
             Button(
                 onClick = { scope.launch {
                     try {
-                        val selected = vm.services.filter { it._id in selectedIds }
+                        val selected = vm.services.filter { it._id != null && it._id in selectedIds }
                         val pricing = selected.map { service ->
                             val id = service._id.orEmpty()
                             mapOf(
