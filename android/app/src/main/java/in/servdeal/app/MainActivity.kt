@@ -362,7 +362,7 @@ class ServViewModel : ViewModel() {
             }
             when {
                 bookingService!=null -> BookingFlowContent(vm, bookingService!!, context, onBack={bookingService=null}, onRequestLocation={locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))})
-                selected!=null -> ServiceDetail(selected!!, onBack={selected=null}, onLogin={showLogin=true}, loggedIn=vm.token!=null, onBook={ bookingService=selected; selected=null })
+                selected!=null -> ServiceDetail(selected!!, onBack={selected=null}, onLogin={showLogin=true}, loggedIn=vm.token!=null, canBook=vm.token!=null && vm.userRole=="customer", onBook={ bookingService=selected; selected=null })
                 tab==0 || tab==1 -> HomeContent(vm, onSelect={selected=it})
                 tab==2 -> BookingContent(vm, onLogin={showLogin=true})
                 else -> AccountContent(vm,onLogin={showLogin=true},onCaptureLocation={locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))},onToggleOnline={vm.toggleProviderOnline()})
@@ -398,7 +398,7 @@ class ServViewModel : ViewModel() {
     }
 }
 
-@Composable private fun ServiceDetail(item:ServiceItem,onBack:()->Unit,onLogin:()->Unit,loggedIn:Boolean,onBook:()->Unit) {
+@Composable private fun ServiceDetail(item:ServiceItem,onBack:()->Unit,onLogin:()->Unit,loggedIn:Boolean,canBook:Boolean,onBook:()->Unit) {
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         Text("‹  Back",Modifier.clickable{onBack()},color=Orange,fontWeight=FontWeight.Bold)
         Spacer(Modifier.height(22.dp));Box(Modifier.size(76.dp).background(Color(0xFFFFF1E5),RoundedCornerShape(20.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.HomeRepairService,null,tint=Orange,modifier=Modifier.size(38.dp))}
@@ -406,7 +406,7 @@ class ServViewModel : ViewModel() {
         Text(item.description ?: item.shortDescription ?: "Book trusted professionals with ServDeal.",color=Color.Gray)
         Spacer(Modifier.height(12.dp));Text("Starting price: ₹${item.basePrice ?: 0}",fontWeight=FontWeight.Bold,color=Orange)
         Spacer(Modifier.height(22.dp));Text("Booking requires a verified, available provider and your service address. These are validated by the live ServDeal backend.",color=Color.Gray)
-        Spacer(Modifier.height(18.dp));Button(onClick=if(loggedIn) onBook else onLogin,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(loggedIn)"Find providers & book" else "Login to book")}
+        Spacer(Modifier.height(18.dp));Button(onClick=if(canBook) onBook else onLogin,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(canBook)"Find providers & book" else if(loggedIn)"Customer account required" else "Login to book")}
     }
 }
 
