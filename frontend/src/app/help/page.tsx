@@ -53,6 +53,7 @@ export default function HelpPage() {
 
       <section className="pb-20">
         <div className="mx-auto max-w-7xl px-4 lg:px-6">
+          <p className="mb-8 max-w-3xl text-sm leading-6 text-slate-600">Use these guides to find information about booking a service, payment and refund policies, account access, and provider registration. If the guide does not answer your question, contact the ServDeal support team.</p>
           <div className="grid gap-6 md:grid-cols-2">
             {guides.map((g) => (
               <Card key={g.title} className="p-6">
