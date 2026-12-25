@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy - ServDeal",
-  description: "Read ServDeal&apos;s privacy policy to understand how we protect your personal information.",
+  title: "Privacy Policy",
+  description: "Learn what information ServDeal collects, how it is used, and how to contact us about privacy questions.",
 };
 
 export default function PrivacyPage() {
@@ -46,6 +47,17 @@ export default function PrivacyPage() {
             </div>
           </section>
         </div>
+        <nav aria-label="Related information" className="mt-12 border-t border-gray-200 pt-6 text-sm">
+          <p className="mb-3 font-semibold">Related information</p>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            <Link className="text-brand-orange hover:underline" href="/">Home</Link>
+            <Link className="text-brand-orange hover:underline" href="/contact">Contact</Link>
+            <Link className="text-brand-orange hover:underline" href="/help">Help Center</Link>
+            <Link className="text-brand-orange hover:underline" href="/refund">Refund Policy</Link>
+            <Link className="text-brand-orange hover:underline" href="/terms">Terms &amp; Conditions</Link>
+            <Link className="text-brand-orange hover:underline" href="/privacy">Privacy Policy</Link>
+          </div>
+        </nav>
       </div>
     </main>
   );
