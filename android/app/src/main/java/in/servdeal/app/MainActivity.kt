@@ -268,8 +268,9 @@ class ServViewModel : ViewModel() {
     }
     fun loadBookings() { viewModelScope.launch { try { val auth="Bearer ${token ?: ""}"; bookings=if(userRole=="provider") Api.client.providerBookings(auth).data ?: emptyList() else Api.client.myBookings(auth).data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Could not load bookings" } } }
     fun loadTracking(bookingId:String) { viewModelScope.launch { try { val r=Api.client.bookingTracking("Bearer ${token ?: ""}",bookingId); r.data?.let { trackingByBooking[bookingId]=it }; message="" } catch(e:Exception) { message=e.message ?: "Tracking is not available yet" } } }
-    fun providerAction(bookingId:String, action:String) { viewModelScope.launch { loading=true; try { val auth="Bearer ${token ?: ""}"; when(action) { "accept" -> Api.client.acceptBooking(auth,bookingId); "reject" -> Api.client.rejectBooking(auth,bookingId); "start" -> Api.client.startBooking(auth,bookingId, emptyMap()); "arrived" -> Api.client.markArrived(auth,bookingId); "work" -> Api.client.startWork(auth,bookingId); "complete" -> Api.client.completeBooking(auth,bookingId); "cash" -> Api.client.confirmCashPayment(auth,bookingId) }; message="Booking updated"; loadBookings() } catch(e:Exception) { message=e.message ?: "Booking update failed" } finally { loading=false } } }
-    fun completeWithPhoto(context: Context, bookingId: String, uri: Uri) {
+    fun providerAction(bookingId:String, action:String, otp:String = "") { viewModelScope.launch { loading=true; try { val auth="Bearer ${token ?: ""}"; when(action) { "accept" -> Api.client.acceptBooking(auth,bookingId); "reject" -> Api.client.rejectBooking(auth,bookingId); "start" -> Api.client.startBooking(auth,bookingId, emptyMap()); "arrived" -> Api.client.markArrived(auth,bookingId); "work" -> Api.client.startWork(auth,bookingId, mapOf("otp" to otp)); "complete" -> Api.client.completeBooking(auth,bookingId, mapOf("otp" to otp)); "cash" -> Api.client.confirmCashPayment(auth,bookingId) }; message="Booking updated"; loadBookings() } catch(e:Exception) { message=e.message ?: "Booking update failed" } finally { loading=false } } }
+    fun requestCustomerOtp(bookingId:String, purpose:String) { viewModelScope.launch { loading=true; try { val auth="Bearer ${token ?: ""}"; val result=if(purpose=="start") Api.client.requestStartOtp(auth,bookingId) else Api.client.requestCompletionOtp(auth,bookingId); message=result.message ?: "OTP sent to your registered email." } catch(e:Exception) { message=e.message ?: "Could not send OTP." } finally { loading=false } } }
+    fun completeWithPhoto(context: Context, bookingId: String, uri: Uri, otp: String) {
         viewModelScope.launch {
             loading = true
             try {
@@ -285,7 +286,7 @@ class ServViewModel : ViewModel() {
                 )
                 val auth = "Bearer ${token ?: ""}"
                 Api.client.uploadWorkPhoto(auth, bookingId, photo)
-                Api.client.completeBooking(auth, bookingId)
+                Api.client.completeBooking(auth, bookingId, mapOf("otp" to otp))
                 message = "Work photo uploaded and job completed."
                 loadBookings()
             } catch (e: Exception) {
@@ -374,10 +375,15 @@ class ServViewModel : ViewModel() {
 @Composable private fun BookingContent(vm: ServViewModel, onLogin: () -> Unit) {
     val context = LocalContext.current
     var pendingProofBookingId by remember { mutableStateOf<String?>(null) }
+    var pendingCompletionOtp by remember { mutableStateOf("") }
+    var otpDialogBookingId by remember { mutableStateOf<String?>(null) }
+    var otpDialogAction by remember { mutableStateOf("") }
+    var otpInput by remember { mutableStateOf("") }
     val proofPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         val bookingId = pendingProofBookingId
         pendingProofBookingId = null
-        if (uri != null && bookingId != null) vm.completeWithPhoto(context, bookingId, uri)
+        if (uri != null && bookingId != null) vm.completeWithPhoto(context, bookingId, uri, pendingCompletionOtp)
+        pendingCompletionOtp = ""
     }
     if (vm.token == null) {
         EmptyState("Login to view your real bookings.", onRetry = onLogin)
@@ -413,6 +419,12 @@ class ServViewModel : ViewModel() {
                                     }
                                 }
                             }
+                            if (vm.userRole != "provider" && booking.status == "arrived" && booking._id != null) {
+                                TextButton(onClick = { booking._id?.let { vm.requestCustomerOtp(it, "start") } }) { Text("Email service-start OTP", color = Orange) }
+                            }
+                            if (vm.userRole != "provider" && booking.status == "in_progress" && booking._id != null) {
+                                TextButton(onClick = { booking._id?.let { vm.requestCustomerOtp(it, "complete") } }) { Text("Email completion OTP", color = Orange) }
+                            }
                             if (vm.userRole == "provider") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     when (booking.status) {
@@ -422,11 +434,11 @@ class ServViewModel : ViewModel() {
                                         }
                                         "upcoming" -> TextButton(onClick = { booking._id?.let { vm.providerAction(it, "start") } }) { Text("On the way", color = Orange) }
                                         "on_the_way" -> TextButton(onClick = { booking._id?.let { vm.providerAction(it, "arrived") } }) { Text("Mark arrived", color = Orange) }
-                                        "arrived" -> TextButton(onClick = { booking._id?.let { vm.providerAction(it, "work") } }) { Text("Start work", color = Orange) }
+                                        "arrived" -> TextButton(onClick = { booking._id?.let { otpDialogBookingId = it; otpDialogAction = "work"; otpInput = "" } }) { Text("Enter customer OTP & start work", color = Orange) }
                                         "in_progress" -> {
                                             val id = booking._id
-                                            if (id != null) TextButton(onClick = { pendingProofBookingId = id; proofPicker.launch("image/*") }) {
-                                                Text("Upload photo & complete", color = Orange)
+                                            if (id != null) TextButton(onClick = { otpDialogBookingId = id; otpDialogAction = "complete"; otpInput = "" }) {
+                                                Text("Enter completion OTP", color = Orange)
                                             }
                                         }
                                         "completed" -> {
@@ -444,6 +456,35 @@ class ServViewModel : ViewModel() {
                 }
             }
         }
+    }
+    if (otpDialogBookingId != null) {
+        AlertDialog(
+            onDismissRequest = { otpDialogBookingId = null },
+            title = { Text(if (otpDialogAction == "work") "Verify service-start OTP" else "Verify completion OTP") },
+            text = {
+                OutlinedTextField(
+                    value = otpInput,
+                    onValueChange = { otpInput = it.filter(Char::isDigit).take(6) },
+                    label = { Text("6-digit code from customer's email") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val id = otpDialogBookingId ?: return@Button
+                        val otp = otpInput
+                        if (otp.length != 6) return@Button
+                        otpDialogBookingId = null
+                        if (otpDialogAction == "work") vm.providerAction(id, "work", otp)
+                        else { pendingProofBookingId = id; pendingCompletionOtp = otp; proofPicker.launch("image/*") }
+                    },
+                    enabled = otpInput.length == 6,
+                    colors = ButtonDefaults.buttonColors(containerColor = Orange)
+                ) { Text(if (otpDialogAction == "work") "Verify & start" else "Verify & choose photo") }
+            },
+            dismissButton = { TextButton(onClick = { otpDialogBookingId = null }) { Text("Cancel") } }
+        )
     }
 }
 
