@@ -190,6 +190,17 @@ data class TrackingDto(
     val address: ServiceAddress? = null,
     val provider: ProviderItem? = null
 )
+data class ProviderServicePricingDto(
+    val service: String? = null,
+    val serviceFee: Double = 0.0,
+    val labourCharge: Double = 0.0
+)
+data class ProviderBankDetailsDto(
+    val accountName: String? = null,
+    val accountNumber: String? = null,
+    val ifsc: String? = null,
+    val upiId: String? = null
+)
 data class ProviderProfileDto(
     val _id: String? = null,
     val fullName: String? = null,
@@ -197,7 +208,13 @@ data class ProviderProfileDto(
     val verificationStatus: String? = null,
     val rejectionReason: String? = null,
     val isOnline: Boolean = false,
-    val categories: List<String>? = null
+    val categories: List<String>? = null,
+    val services: List<ServiceItem>? = null,
+    val servicePricing: List<ProviderServicePricingDto>? = null,
+    val travelRatePerKm: Double? = null,
+    val labourCharge: Double? = null,
+    val serviceRadiusKm: Double? = null,
+    val bankDetails: ProviderBankDetailsDto? = null
 )
 
 interface ServDealApi {
