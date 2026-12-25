@@ -126,3 +126,53 @@ async function sendViaMsg91(phone10, otp, message) {
 
   return { success: true, provider: 'msg91-flow' };
 }
+
+
+/**
+ * Send a transactional notification (not an OTP).
+ * MSG91 requires an approved Flow template with var1=title and var2=body.
+ */
+export async function sendSmsNotification(phone, title, body) {
+  const normalized = normalizeIndianPhone(phone);
+  if (!normalized) throw new Error('Invalid Indian mobile number for notification.');
+
+  const provider = (process.env.SMS_PROVIDER || 'auto').toLowerCase();
+  const message = `${String(title || 'ServDeal notification').slice(0, 80)}: ${String(body || '').slice(0, 300)}`;
+
+  if (provider === 'console') {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Console SMS delivery is disabled in production.');
+    }
+    console.log('[SMS notification:console] Notification queued.');
+    return { success: true, provider: 'console' };
+  }
+
+  if (provider === 'twilio' || (provider === 'auto' && process.env.TWILIO_ACCOUNT_SID)) {
+    return sendViaTwilio(normalized, message);
+  }
+
+  if (provider === 'msg91' || (provider === 'auto' && process.env.MSG91_AUTH_KEY)) {
+    const authKey = process.env.MSG91_AUTH_KEY;
+    const templateId = process.env.MSG91_FLOW_TEMPLATE_ID;
+    if (!authKey || !templateId) {
+      throw new Error('MSG91 transactional SMS requires MSG91_AUTH_KEY and an approved MSG91_FLOW_TEMPLATE_ID.');
+    }
+    const response = await fetch('https://control.msg91.com/api/v5/flow/', {
+      method: 'POST',
+      headers: { authkey: authKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        template_id: templateId,
+        short_url: '0',
+        recipients: [{ mobiles: `91${normalized}`, var1: String(title || 'ServDeal'), var2: String(body || '') }],
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.type === 'error') {
+      throw new Error('MSG91 transactional SMS delivery failed.');
+    }
+    return { success: true, provider: 'msg91-flow' };
+  }
+
+  throw new Error('No production SMS provider configured. Set SMS_PROVIDER to twilio or msg91 and add its credentials.');
+}
