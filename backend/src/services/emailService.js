@@ -145,3 +145,23 @@ export const sendWalletRechargeEmail = async (to, name, amount, balance, txnId) 
   if (error) console.error('Wallet recharge email failed:', error.message);
   return !error;
 };
+
+
+const escapeNotificationHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[char]));
+
+export const sendNotificationEmail = async (to, title, body) => {
+  if (!resend) throw new Error('Resend is not configured. Set RESEND_API_KEY.');
+  const safeTitle = escapeNotificationHtml(title || 'ServDeal notification');
+  const safeBody = escapeNotificationHtml(body || '');
+  const { error } = await resend.emails.send({
+    from: `ServDeal <${fromEmail}>`,
+    to: String(to || '').trim().toLowerCase(),
+    subject: `ServDeal - ${String(title || 'Notification').slice(0, 120)}`,
+    text: `${String(title || 'ServDeal notification')}\\n\\n${String(body || '')}\\n\\nServDeal - Fixing Problems, Delivering Trust`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#0b1f4d"><h2 style="color:#ff7a00">ServDeal</h2><h3>${safeTitle}</h3><p style="line-height:1.6">${safeBody}</p><hr style="border:0;border-top:1px solid #e5e7eb;margin:24px 0"><small>Fixing Problems, Delivering Trust</small></div>`,
+  });
+  if (error) throw new Error(error.message);
+  return true;
+};

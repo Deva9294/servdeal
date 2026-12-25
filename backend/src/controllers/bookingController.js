@@ -16,6 +16,7 @@ import { debitWalletForBooking, refundWalletForBooking } from './walletControlle
 import { calculateWalletPaymentSplit } from '../services/walletPaymentService.js';
 import { generateBookingStartOTP, verifyBookingStartOTP, generateBookingCompleteOTP, verifyBookingCompleteOTP } from '../services/otpService.js';
 import { sendOtpEmail } from '../services/emailOtpService.js';
+import { sendSmsNotification } from '../services/smsService.js';
 import BookingOTP from '../models/BookingOTP.js';
 import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
 
@@ -39,20 +40,27 @@ const maskEmail = (email) => {
   return `${visible}${'*'.repeat(Math.max(2, local.length - visible.length))}@${domain}`;
 };
 
-const deliverBookingOtp = async ({ email, otp, purpose, label }) => {
-  if (!email) {
-    console.error(`[${label}] OTP email delivery skipped: customer email is missing.`);
-    return { sentVia: null, errorCode: 'EMAIL_MISSING' };
+const deliverBookingOtp = async ({ email, phone, otp, purpose, label }) => {
+  const expiryMinutes = purpose === 'service-completion' ? 60 : 30;
+  const tasks = [];
+  if (email) {
+    tasks.push(sendOtpEmail(email, otp, purpose).then(() => 'email'));
   }
-  try {
-    await sendOtpEmail(email, otp, purpose);
-    return { sentVia: 'email', sentTo: maskEmail(email) };
-  } catch (error) {
-    // Never log the OTP, recipient address, or SMTP credentials.
-    const errorCode = String(error?.code || 'SMTP_ERROR').slice(0, 40);
-    console.error(`[${label}] Gmail SMTP delivery failed (${errorCode}).`);
-    return { sentVia: null, errorCode };
+  if (phone) {
+    tasks.push(sendSmsNotification(
+      phone,
+      `ServDeal ${purpose === 'service-completion' ? 'completion' : 'service-start'} OTP`,
+      `Your ServDeal verification code is ${otp}. Valid for ${expiryMinutes} minutes. Do not share it.`
+    ).then(() => 'sms'));
   }
+  const results = await Promise.allSettled(tasks);
+  const sentVia = results.filter((result) => result.status === 'fulfilled').map((result) => result.value);
+  if (sentVia.length) return { sentVia, sentTo: maskEmail(email) };
+  const failure = results.find((result) => result.status === 'rejected')?.reason;
+  // Never log the OTP, recipient address, or SMTP/SMS credentials.
+  const errorCode = String(failure?.code || 'DELIVERY_FAILED').slice(0, 40);
+  console.error(`[${label}] OTP delivery failed (${errorCode}).`);
+  return { sentVia: [], errorCode };
 };
 
 const createPayuOrderForBooking = async (booking, user, amount, req) => {
@@ -187,6 +195,12 @@ export const createBooking = catchAsync(async (req, res) => {
     await Notification.create({
       user: provider.user, title: 'New Paid Booking Request',
       message: `New booking ${booking.bookingId} for ${booking.category}`, type: 'booking',
+      metadata: { bookingId: String(booking._id) },
+    });
+    await Notification.create({
+      user: req.user._id, title: 'Service booked successfully',
+      message: `Your ServDeal booking ${booking.bookingId} is confirmed. Your selected provider has received the request.`,
+      type: 'booking', metadata: { bookingId: String(booking._id) },
     });
     const io = req.app.get('io');
     io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
@@ -611,6 +625,7 @@ export const startJob = catchAsync(async (req, res) => {
   const startedPayload = { bookingId: booking._id, status: 'on_the_way' };
   io?.to(`user:${booking.customer}`).emit('booking:started', startedPayload);
   io?.to(`booking:${booking._id}`).emit('booking:started', startedPayload);
+  await Notification.create({ user: booking.customer, title: 'Provider on the way', message: `Your ServDeal provider is on the way for booking ${booking.bookingId}.`, type: 'booking', metadata: { bookingId: String(booking._id) } });
 
   res.json({ success: true, data: booking });
 });
@@ -634,6 +649,7 @@ export const markArrived = catchAsync(async (req, res) => {
   const payload = { bookingId: booking._id, status: 'arrived' };
   io?.to(`user:${booking.customer}`).emit('booking:arrived', payload);
   io?.to(`booking:${booking._id}`).emit('booking:arrived', payload);
+  await Notification.create({ user: booking.customer, title: 'Provider has arrived', message: `Your ServDeal provider has arrived for booking ${booking.bookingId}.`, type: 'booking', metadata: { bookingId: String(booking._id) } });
   res.json({ success: true, data: booking });
 });
 
@@ -646,19 +662,19 @@ export const sendBookingStartOTP = catchAsync(async (req, res) => {
   if (!booking) throw new AppError('OTP can be requested only for your booking after the provider arrives.', 404);
 
   const customer = await User.findById(req.user._id).select('phone email');
-  if (!customer?.email) throw new AppError('Add a valid email address to your account before requesting the service-start OTP.', 400);
+  if (!customer?.email && !customer?.phone) throw new AppError('Add an email address or mobile number to your account before requesting the service-start OTP.', 400);
 
   const otp = await generateBookingStartOTP(booking._id);
   const delivery = await deliverBookingOtp({
-    email: customer.email, otp, purpose: 'service-start',
+    email: customer.email, phone: customer.phone, otp, purpose: 'service-start',
     label: 'Booking start OTP',
   });
-  if (!delivery.sentVia) {
+  if (!delivery.sentVia.length) {
     await BookingOTP.deleteOne({ booking: booking._id });
     throw new AppError(`Gmail OTP delivery failed (${delivery.errorCode || 'SMTP_ERROR'}). Confirm SMTP_USER is the same Gmail account that created SMTP_PASS, and that SMTP_PASS is its current 16-character Google App Password.`, 503);
   }
 
-  res.json({ success: true, sentVia: [delivery.sentVia], sentTo: delivery.sentTo, message: `Service-start OTP sent to ${delivery.sentTo}.` });
+  res.json({ success: true, sentVia: delivery.sentVia, sentTo: delivery.sentTo, message: `Service-start OTP sent via ${delivery.sentVia.join(' and ')}.` });
 });
 
 export const startWork = catchAsync(async (req, res) => {
@@ -676,6 +692,7 @@ export const startWork = catchAsync(async (req, res) => {
   const payload = { bookingId: booking._id, status: 'in_progress' };
   io?.to(`user:${booking.customer}`).emit('booking:work_started', payload);
   io?.to(`booking:${booking._id}`).emit('booking:work_started', payload);
+  await Notification.create({ user: booking.customer, title: 'Service work started', message: `Work has started for your ServDeal booking ${booking.bookingId}.`, type: 'booking', metadata: { bookingId: String(booking._id) } });
   res.json({ success: true, data: booking });
 });
 
@@ -742,14 +759,14 @@ export const sendBookingCompletionOTP = catchAsync(async (req, res) => {
   if (!booking) throw new AppError('Completion OTP can be requested only for your active booking.', 404);
 
   const customer = await User.findById(req.user._id).select('phone email');
-  if (!customer?.email) throw new AppError('Add a valid email address to your account before requesting the completion OTP.', 400);
+  if (!customer?.email && !customer?.phone) throw new AppError('Add an email address or mobile number to your account before requesting the completion OTP.', 400);
 
   const otp = await generateBookingCompleteOTP(booking._id);
   const delivery = await deliverBookingOtp({
-    email: customer.email, otp, purpose: 'service-completion',
+    email: customer.email, phone: customer.phone, otp, purpose: 'service-completion',
     label: 'Booking completion OTP',
   });
-  if (!delivery.sentVia) {
+  if (!delivery.sentVia.length) {
     await BookingOTP.updateOne(
       { booking: booking._id },
       { $unset: { completeOTP: 1, completeOTPExpires: 1 }, $set: { completeOTPVerified: false } }
@@ -757,7 +774,7 @@ export const sendBookingCompletionOTP = catchAsync(async (req, res) => {
     throw new AppError(`Gmail OTP delivery failed (${delivery.errorCode || 'SMTP_ERROR'}). Confirm SMTP_USER is the same Gmail account that created SMTP_PASS, and that SMTP_PASS is its current 16-character Google App Password.`, 503);
   }
 
-  res.json({ success: true, sentVia: [delivery.sentVia], sentTo: delivery.sentTo, message: `Service-completion OTP sent to ${delivery.sentTo}.` });
+  res.json({ success: true, sentVia: delivery.sentVia, sentTo: delivery.sentTo, message: `Service-completion OTP sent via ${delivery.sentVia.join(' and ')}.` });
 });
 
 export const completeJob = catchAsync(async (req, res) => {
@@ -787,6 +804,7 @@ export const completeJob = catchAsync(async (req, res) => {
   const io = req.app.get('io');
   io?.to(`user:${booking.customer}`).emit('booking:completed', { bookingId: booking._id });
   io?.to(`booking:${booking._id}`).emit('booking:completed', { bookingId: booking._id });
+  await Notification.create({ user: booking.customer, title: 'Service completed', message: `Your ServDeal booking ${booking.bookingId} has been completed. Please review the service and settle any remaining balance.`, type: 'booking', metadata: { bookingId: String(booking._id) } });
 
   res.json({ success: true, data: booking });
 });

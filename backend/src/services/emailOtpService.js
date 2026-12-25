@@ -91,3 +91,4 @@ export async function sendOtpEmail(email, otp, purpose = 'verification') {
   // onboarding test sender is intentionally not treated as customer delivery.
   return sendWithSmtp({ recipient, message });
 }
+
