@@ -692,9 +692,19 @@ class ServViewModel : ViewModel() {
     var reviewBookingId by remember { mutableStateOf<String?>(null) }
     var reviewRating by remember { mutableIntStateOf(5) }
     var reviewComment by remember { mutableStateOf("") }
+    var activeChat by remember { mutableStateOf<ChatDto?>(null) }
+    var chatMessage by remember { mutableStateOf("") }
     LaunchedEffect(vm.token) {
         if (!vm.token.isNullOrBlank()) {
             try { refunds = Api.client.getMyRefunds(auth).data ?: emptyList() } catch (e: Exception) { vm.message = e.message ?: "Could not load refund history" }
+        }
+    }
+    LaunchedEffect(activeChat?._id) {
+        val chatId = activeChat?._id ?: return@LaunchedEffect
+        while (true) {
+            delay(7000)
+            try { activeChat = Api.client.getChats(auth).data?.firstOrNull { it._id == chatId } ?: activeChat }
+            catch (_: Exception) { }
         }
     }
     var pendingProofBookingId by remember { mutableStateOf<String?>(null) }
@@ -760,6 +770,17 @@ class ServViewModel : ViewModel() {
                             Text(booking.bookingId ?: "ServDeal booking", fontWeight = FontWeight.Bold, color = Navy)
                             Text(booking.status ?: "pending", color = Orange)
                             Text(booking.category ?: booking.service?.name ?: "Home service", color = Color.Gray)
+                            if (vm.userRole == "customer" || vm.userRole == "provider") {
+                                val chatParticipantId = if (vm.userRole == "customer") booking.provider?.user?._id ?: booking.provider?.user?.id else booking.customer?._id ?: booking.customer?.id
+                                if (!booking._id.isNullOrBlank() && !chatParticipantId.isNullOrBlank()) {
+                                    TextButton(onClick = { scope.launch {
+                                        try {
+                                            activeChat = Api.client.getOrCreateChat(auth, mapOf("bookingId" to booking._id, "participantId" to chatParticipantId)).data
+                                            chatMessage = ""
+                                        } catch (e: Exception) { vm.message = e.message ?: "Could not open booking chat" }
+                                    } }) { Text("Chat with ${if (vm.userRole == "customer") "provider" else "customer"}", color = Orange) }
+                                }
+                            }
                             if (vm.userRole == "customer" && booking.status == "completed" && booking.customerRating == null && !booking._id.isNullOrBlank()) {
                                 TextButton(onClick = { reviewBookingId = booking._id; reviewRating = 5; reviewComment = "" }) { Text("Rate this service", color = Orange) }
                             }
@@ -852,6 +873,45 @@ class ServViewModel : ViewModel() {
                 }
             }
         }
+    }
+    if (activeChat != null) {
+        AlertDialog(
+            onDismissRequest = { activeChat = null },
+            title = { Text("Booking chat", color = Navy) },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Booking: ${activeChat?.booking ?: ""}", color = Color.Gray, fontSize = 10.sp)
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        activeChat?.messages.orEmpty().takeLast(60).forEach { msg ->
+                            val senderId = msg.sender?.id ?: msg.sender?._id
+                            val mine = senderId != null && senderId == vm.userId
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+                                Card(colors = CardDefaults.cardColors(containerColor = if (mine) Color(0xFFFFF0E3) else Color(0xFFF2F4F7))) {
+                                    Column(Modifier.widthIn(max = 250.dp).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(if (mine) "You" else msg.sender?.name ?: "ServDeal user", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Navy)
+                                        Text(msg.text ?: "", color = Navy, fontSize = 13.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(chatMessage, { chatMessage = it.take(4000) }, label = { Text("Write a message") }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val id = activeChat?._id ?: return@Button
+                    val textToSend = chatMessage.trim()
+                    if (textToSend.isNotEmpty()) scope.launch {
+                        try {
+                            activeChat = Api.client.sendChatMessage(auth, id, mapOf("text" to textToSend)).data ?: activeChat
+                            chatMessage = ""
+                        } catch (e: Exception) { vm.message = e.message ?: "Message could not be sent." }
+                    }
+                }, enabled = chatMessage.trim().isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Send") }
+            },
+            dismissButton = { TextButton(onClick = { activeChat = null }) { Text("Close") } }
+        )
     }
     if (refundBookingId != null) {
         AlertDialog(
