@@ -2,7 +2,8 @@ import { Resend } from 'resend';
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 
-const fromEmail = process.env.EMAIL_FROM || 'noreply@servdeal.in';
+const configuredFromEmail = String(process.env.EMAIL_FROM || 'noreply@servdeal.in').trim();
+const formatFromEmail = () => /<[^<>]+>/.test(configuredFromEmail) ? configuredFromEmail : `ServDeal <${configuredFromEmail}>`;
 
 export const isEmailConfigured = () => Boolean(resend && fromEmail);
 
@@ -72,7 +73,7 @@ const passwordResetTemplate = (name, otp) => `<!DOCTYPE html>
 export const sendEmailOtp = async (to, name, otp) => {
   if (!resend) throw new Error('Resend not configured. Set RESEND_API_KEY env var.');
   const { error } = await resend.emails.send({
-    from: `ServDeal <${fromEmail}>`,
+    from: formatFromEmail(),
     to,
     subject: 'Your ServDeal Verification Code',
     html: otpEmailTemplate(name, otp),
@@ -84,7 +85,7 @@ export const sendEmailOtp = async (to, name, otp) => {
 export const sendPasswordResetEmail = async (to, name, otp) => {
   if (!resend) throw new Error('Resend not configured. Set RESEND_API_KEY env var.');
   const { error } = await resend.emails.send({
-    from: `ServDeal <${fromEmail}>`,
+    from: formatFromEmail(),
     to,
     subject: 'Reset Your ServDeal Password',
     html: passwordResetTemplate(name, otp),
@@ -137,7 +138,7 @@ const walletRechargeTemplate = (name, amount, balance, txnId) => `<!DOCTYPE html
 export const sendWalletRechargeEmail = async (to, name, amount, balance, txnId) => {
   if (!resend) return false;
   const { error } = await resend.emails.send({
-    from: `ServDeal <${fromEmail}>`,
+    from: formatFromEmail(),
     to,
     subject: `Wallet Recharge Successful - ₹${amount.toLocaleString('en-IN')} added`,
     html: walletRechargeTemplate(name, amount, balance, txnId),
@@ -156,7 +157,7 @@ export const sendNotificationEmail = async (to, title, body) => {
   const safeTitle = escapeNotificationHtml(title || 'ServDeal notification');
   const safeBody = escapeNotificationHtml(body || '');
   const { error } = await resend.emails.send({
-    from: `ServDeal <${fromEmail}>`,
+    from: formatFromEmail(),
     to: String(to || '').trim().toLowerCase(),
     subject: `ServDeal - ${String(title || 'Notification').slice(0, 120)}`,
     text: `${String(title || 'ServDeal notification')}\\n\\n${String(body || '')}\\n\\nServDeal - Fixing Problems, Delivering Trust`,
