@@ -53,7 +53,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
       '@type': 'ListItem',
       position: index + 1,
       name: service.name,
-      url: `${SITE_URL.replace(/\\/$/, '')}/services/${service.slug}`,
+      url: `${SITE_URL.replace(/\/$/, '')}/services/${service.slug}`,
     })),
   };
 
