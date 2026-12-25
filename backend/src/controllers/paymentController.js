@@ -130,6 +130,19 @@ const applyBookingPaymentFailure = async (payment) => {
     booking.timeline.push({ status: booking.status, note });
   }
   await booking.save();
+  const failureTitle = paymentStage === 'final' ? 'Final payment failed' : 'Booking payment failed';
+  const failureMessage = paymentStage === 'final'
+    ? `The remaining payment for ServDeal booking ${booking.bookingId} could not be confirmed. Please retry from your booking page.`
+    : `Payment for ServDeal booking ${booking.bookingId} failed. Any wallet contribution was refunded where applicable.`;
+  const failureNoticeExists = await Notification.exists({
+    user: booking.customer, title: failureTitle, message: failureMessage,
+  });
+  if (!failureNoticeExists) {
+    await Notification.create({
+      user: booking.customer, title: failureTitle, message: failureMessage,
+      type: 'payment', metadata: { bookingId: String(booking._id) },
+    });
+  }
   return booking;
 };
 
