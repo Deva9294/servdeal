@@ -189,6 +189,7 @@ data class ProviderProfileDto(
 )
 
 interface ServDealApi {
+    @POST("auth/register") suspend fun register(@Body body: Map<String, String>): ApiResponse<Any>
     @POST("auth/login") suspend fun login(@Body body: Map<String, String>): ApiResponse<Any>
     @POST("auth/otp/send") suspend fun sendPhoneOtp(@Body body: Map<String, String>): ApiResponse<Any>
     @POST("auth/otp/verify") suspend fun verifyPhoneOtp(@Body body: Map<String, String>): ApiResponse<Any>
