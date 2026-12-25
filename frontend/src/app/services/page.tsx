@@ -25,7 +25,7 @@ async function getCatalogue() {
 }
 
 export const metadata: Metadata = {
-  title: `All Services | ${BRAND.name}`,
+  title: 'All Services',
   description: `Browse all active home services in ${BRAND.defaultCity}. Find and book trusted professionals online.`,
   keywords: ['home services', 'AC repair', 'electrician', 'plumber', 'cleaning', 'construction', 'ServDeal', 'Rehti', 'Sehore'],
   alternates: { canonical: '/services' },
