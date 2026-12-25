@@ -174,7 +174,8 @@ data class ProviderItem(
     val serviceRadiusKm: Double? = null,
     val isOnline: Boolean = false,
     val verificationStatus: String? = null,
-    val pricingQuote: ProviderPriceQuote? = null
+    val pricingQuote: ProviderPriceQuote? = null,
+    val user: UserDto? = null
 )
 data class ProviderPriceQuote(
     val serviceFee: Double = 0.0,
