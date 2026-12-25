@@ -424,6 +424,14 @@ class ServViewModel : ViewModel() {
         if (grants.values.any { it } && id != null) vm.captureBookingLocation(context, id)
         else vm.message = "Location permission denied."
     }
+    LaunchedEffect(vm.userRole, vm.token) {
+        if (vm.token != null) {
+            while (true) {
+                vm.loadBookings()
+                delay(20_000)
+            }
+        }
+    }
     LaunchedEffect(vm.userRole, vm.bookings) {
         while (true) {
             if (vm.userRole == "provider") {
