@@ -435,7 +435,7 @@ fun AdminWorkspace(vm: ServViewModel, tab: Int) {
                             vm.message = "Payout request rejected and reservation returned."
                             selectedPayout = null
                         } catch (e: Exception) { vm.message = e.message ?: "Could not reject payout" }
-                    } }, enabled = reason.trim().length >= 4) { Text("Confirm rejection") }
+                    } }, enabled = reason.trim().length >= 5) { Text("Confirm rejection") }
                 },
                 dismissButton = { TextButton(onClick = { selectedPayout = null }) { Text("Cancel") } }
             )
