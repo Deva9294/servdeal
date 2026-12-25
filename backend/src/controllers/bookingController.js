@@ -16,7 +16,7 @@ import { debitWalletForBooking, refundWalletForBooking } from './walletControlle
 import { calculateWalletPaymentSplit } from '../services/walletPaymentService.js';
 import { generateBookingStartOTP, verifyBookingStartOTP, generateBookingCompleteOTP, verifyBookingCompleteOTP } from '../services/otpService.js';
 import { sendOtpEmail } from '../services/emailOtpService.js';
-import { sendSmsNotification } from '../services/smsService.js';
+import { sendSmsOtp } from '../services/smsService.js';
 import BookingOTP from '../models/BookingOTP.js';
 import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
 
@@ -47,11 +47,7 @@ const deliverBookingOtp = async ({ email, phone, otp, purpose, label }) => {
     tasks.push(sendOtpEmail(email, otp, purpose).then(() => 'email'));
   }
   if (phone) {
-    tasks.push(sendSmsNotification(
-      phone,
-      `ServDeal ${purpose === 'service-completion' ? 'completion' : 'service-start'} OTP`,
-      `Your ServDeal verification code is ${otp}. Valid for ${expiryMinutes} minutes. Do not share it.`
-    ).then(() => 'sms'));
+    tasks.push(sendSmsOtp(phone, otp, expiryMinutes).then(() => 'sms'));
   }
   const results = await Promise.allSettled(tasks);
   const sentVia = results.filter((result) => result.status === 'fulfilled').map((result) => result.value);
