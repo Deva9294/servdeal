@@ -860,6 +860,18 @@ class ServViewModel : ViewModel() {
     var city by remember { mutableStateOf("") }
     var paymentMethod by remember { mutableStateOf("payu") }
     var selectedProvider by remember { mutableStateOf("") }
+    var savedAddresses by remember { mutableStateOf<List<SavedAddress>>(emptyList()) }
+    LaunchedEffect(vm.token) {
+        if (!vm.token.isNullOrBlank()) {
+            try {
+                savedAddresses = Api.client.getAddresses("Bearer ${vm.token}").data ?: emptyList()
+                savedAddresses.firstOrNull { it.isDefault }?.let { saved ->
+                    if (address.isBlank()) address = listOfNotNull(saved.line1, saved.line2).filter { it.isNotBlank() }.joinToString(", ")
+                    if (city.isBlank()) city = saved.city.orEmpty()
+                }
+            } catch (_: Exception) { }
+        }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(18.dp),
@@ -887,6 +899,16 @@ class ServViewModel : ViewModel() {
             Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Schedule & address", color = Navy, fontWeight = FontWeight.Bold)
+                    if (savedAddresses.isNotEmpty()) {
+                        Text("Choose a saved address", color = Color.Gray, fontSize = 12.sp)
+                        savedAddresses.forEach { saved ->
+                            FilterChip(
+                                selected = address == listOfNotNull(saved.line1, saved.line2).filter { it.isNotBlank() }.joinToString(", "),
+                                onClick = { address = listOfNotNull(saved.line1, saved.line2).filter { it.isNotBlank() }.joinToString(", "); city = saved.city.orEmpty() },
+                                label = { Text("${saved.label ?: "Address"} · ${saved.city ?: ""}") }
+                            )
+                        }
+                    }
                     OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(time, { time = it }, label = { Text("Time (HH:MM, 24-hour)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(address, { address = it }, label = { Text("House / street / landmark") }, modifier = Modifier.fillMaxWidth())
