@@ -465,7 +465,7 @@ class ServViewModel : ViewModel() {
         if (grants.values.any { it }) {
             when {
                 bookingService != null && vm.userRole == "customer" -> vm.captureCustomerLocation(context)
-                vm.userRole == "worker" -> vm.captureCustomerLocation(context)
+                vm.userRole == "worker" || vm.userRole == "employer" -> vm.captureCustomerLocation(context)
                 vm.userRole == "provider" -> vm.captureProviderLocation(context)
                 else -> vm.message = "Location permission is not needed for this account action."
             }
