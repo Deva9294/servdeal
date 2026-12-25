@@ -9,7 +9,7 @@
         android:icon="@drawable/servdeal_icon"
         android:roundIcon="@drawable/servdeal_icon"
         android:label="ServDeal"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:theme="@style/Theme.ServDeal.Splash"
         android:usesCleartextTraffic="false">
         <activity android:name="com.servdeal.app.MainActivity" android:exported="true">
             <intent-filter>
