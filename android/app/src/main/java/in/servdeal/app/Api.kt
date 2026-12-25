@@ -63,7 +63,7 @@ data class JobPostDto(
     val workerCount: Int? = null,
     val city: String? = null,
     val status: String? = null,
-    val applicants: List<String>? = null,
+    val applicants: List<Any>? = null,
     val employer: EmployerProfileDto? = null
 )
 data class WorkerProfileDto(
