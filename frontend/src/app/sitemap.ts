@@ -3,7 +3,7 @@ import { SERVICES } from '@/data/services';
 import { API_URL, SITE_URL } from '@/lib/constants';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = SITE_URL.replace(/\\/$/, '');
+  const base = SITE_URL.replace(/\/$/, '');
   const staticPages = [
     '', 'about', 'services', 'how-it-works', 'become-provider', 'contact',
     'faqs', 'blog', 'careers', 'terms', 'privacy', 'refund', 'safety', 'help', 'support',
@@ -12,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Prefer the live active catalogue so removed/inactive services are not advertised to crawlers.
   let liveServices: Array<{ slug?: string }> = [];
   try {
-    const response = await fetch(`${API_URL.replace(/\\/$/, '')}/services`, { next: { revalidate: 3600 } });
+    const response = await fetch(`${API_URL.replace(/\/$/, '')}/services`, { next: { revalidate: 3600 } });
     if (response.ok) {
       const payload = await response.json();
       if (Array.isArray(payload.data)) liveServices = payload.data;
