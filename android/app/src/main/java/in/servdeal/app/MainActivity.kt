@@ -416,6 +416,13 @@ class ServViewModel : ViewModel() {
     var otpDialogBookingId by remember { mutableStateOf<String?>(null) }
     var otpDialogAction by remember { mutableStateOf("") }
     var otpInput by remember { mutableStateOf("") }
+    var pendingGpsBookingId by remember { mutableStateOf<String?>(null) }
+    val journeyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        val id = pendingGpsBookingId
+        pendingGpsBookingId = null
+        if (grants.values.any { it } && id != null) vm.captureBookingLocation(context, id)
+        else vm.message = "Location permission denied."
+    }
     val proofPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         val bookingId = pendingProofBookingId
         pendingProofBookingId = null
@@ -473,7 +480,12 @@ class ServViewModel : ViewModel() {
                                         "on_the_way" -> {
                                             val id = booking._id
                                             if (id != null) {
-                                                TextButton(onClick = { vm.captureBookingLocation(context, id) }) { Text("Send live GPS", color = Orange) }
+                                                TextButton(onClick = {
+                                                    val fine = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                                    val coarse = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                                    if (fine || coarse) vm.captureBookingLocation(context, id)
+                                                    else { pendingGpsBookingId = id; journeyPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
+                                                }) { Text("Send live GPS", color = Orange) }
                                                 TextButton(onClick = { vm.providerAction(id, "arrived") }) { Text("Mark arrived", color = Orange) }
                                             }
                                         }
