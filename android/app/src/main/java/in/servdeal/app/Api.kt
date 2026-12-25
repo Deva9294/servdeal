@@ -18,9 +18,34 @@ data class ApiResponse<T>(
     val requiresPayment: Boolean = false,
     val advanceAmount: Double? = null,
     val payu: PayuDto? = null,
-    val count: Int? = null
+    val count: Int? = null,
+    val paymentId: String? = null,
+    val amount: Double? = null
 )
 data class MobileCheckoutTicket(val checkoutUrl: String? = null, val expiresInSeconds: Int? = null)
+data class NotificationItem(
+    val _id: String? = null,
+    val title: String? = null,
+    val message: String? = null,
+    val type: String? = null,
+    val isRead: Boolean = false,
+    val createdAt: String? = null
+)
+data class WalletDto(
+    val balance: Double = 0.0,
+    val pendingBalance: Double = 0.0,
+    val totalCredited: Double = 0.0,
+    val totalDebited: Double = 0.0
+)
+data class WalletTxnDto(
+    val _id: String? = null,
+    val transactionId: String? = null,
+    val amount: Double = 0.0,
+    val type: String? = null,
+    val status: String? = null,
+    val description: String? = null,
+    val createdAt: String? = null
+)
 data class PayuDto(val action: String? = null, val udf3: String? = null)
 data class UserDto(val id: String? = null, val _id: String? = null, val name: String? = null, val email: String? = null, val phone: String? = null, val role: String? = null)
 data class ServiceItem(val _id: String? = null, val name: String? = null, val slug: String? = null, val icon: String? = null, val description: String? = null, val shortDescription: String? = null, val basePrice: Double? = null)
@@ -99,8 +124,17 @@ data class ProviderProfileDto(
 
 interface ServDealApi {
     @POST("auth/login") suspend fun login(@Body body: Map<String, String>): ApiResponse<Any>
+    @POST("auth/otp/send") suspend fun sendPhoneOtp(@Body body: Map<String, String>): ApiResponse<Any>
+    @POST("auth/otp/verify") suspend fun verifyPhoneOtp(@Body body: Map<String, String>): ApiResponse<Any>
+    @POST("auth/email-otp/send") suspend fun sendEmailOtp(@Body body: Map<String, String>): ApiResponse<Any>
+    @POST("auth/email-otp/verify") suspend fun verifyEmailOtp(@Body body: Map<String, String>): ApiResponse<Any>
     @GET("auth/me") suspend fun me(@Header("Authorization") token: String): ApiResponse<UserDto>
     @POST("auth/logout") suspend fun logout(@Header("Authorization") token: String): ApiResponse<Any>
+    @GET("notifications") suspend fun getNotifications(@Header("Authorization") token: String): ApiResponse<List<NotificationItem>>
+    @PATCH("notifications/read") suspend fun markNotificationsRead(@Header("Authorization") token: String, @Body body: Map<String, List<String>>): ApiResponse<Any>
+    @GET("payments/wallet") suspend fun getWallet(@Header("Authorization") token: String): ApiResponse<WalletDto>
+    @GET("payments/wallet/transactions") suspend fun getWalletTransactions(@Header("Authorization") token: String): ApiResponse<List<WalletTxnDto>>
+    @POST("payments/order") suspend fun createPaymentOrder(@Header("Authorization") token: String, @Body body: Map<String, String>): ApiResponse<Any>
     @GET("services") suspend fun services(): ApiResponse<List<ServiceItem>>
     @GET("services/categories") suspend fun categories(): ApiResponse<List<Map<String, Any>>>
     @GET("providers/nearby") suspend fun nearbyProviders(@Query("lat") lat: Double, @Query("lng") lng: Double, @Query("category") category: String, @Query("scheduledAt") scheduledAt: String, @Query("timeSlot") timeSlot: String): ApiResponse<List<ProviderItem>>
