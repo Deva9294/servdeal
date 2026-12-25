@@ -28,6 +28,19 @@ data class ApiResponse<T>(
     val skills: List<SkillDto>? = null
 )
 data class MobileCheckoutTicket(val checkoutUrl: String? = null, val expiresInSeconds: Int? = null)
+data class ChatMessageDto(
+    val _id: String? = null,
+    val sender: UserDto? = null,
+    val text: String? = null,
+    val createdAt: String? = null
+)
+data class ChatDto(
+    val _id: String? = null,
+    val booking: String? = null,
+    val participants: List<UserDto>? = null,
+    val messages: List<ChatMessageDto>? = null,
+    val lastMessageAt: String? = null
+)
 data class RefundBookingDto(val bookingId: String? = null, val amount: Double? = null, val service: String? = null, val status: String? = null)
 data class RefundDto(
     val _id: String? = null,
@@ -250,7 +263,10 @@ interface ServDealApi {
     @POST("users/addresses") suspend fun addAddress(@Header("Authorization") token: String, @Body body: Map<String, Any>): ApiResponse<List<SavedAddress>>
     @DELETE("users/addresses/{id}") suspend fun deleteAddress(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<List<SavedAddress>>
     @PATCH("users/addresses/{id}/default") suspend fun setDefaultAddress(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<List<SavedAddress>>
-    @GET("refunds/my") suspend fun getMyRefunds(@Header("Authorization") token: String): ApiResponse<List<RefundDto>>
+    @GET("chats") suspend fun getChats(@Header("Authorization") token: String): ApiResponse<List<ChatDto>>
+    @POST("chats") suspend fun getOrCreateChat(@Header("Authorization") token: String, @Body body: Map<String, String>): ApiResponse<ChatDto>
+    @POST("chats/{id}/messages") suspend fun sendChatMessage(@Header("Authorization") token: String, @Path("id") id: String, @Body body: Map<String, String>): ApiResponse<ChatDto>
+    @GET("refunds/my") suspend fun getMyRefunds((@Header("Authorization") token: String): ApiResponse<List<RefundDto>>
     @POST("refunds/request") suspend fun requestRefund(@Header("Authorization") token: String, @Body body: Map<String, Any>): ApiResponse<RefundDto>
     @GET("refunds/admin/all") suspend fun getAdminRefunds(@Header("Authorization") token: String, @Query("status") status: String = "all"): ApiResponse<List<RefundDto>>
     @PATCH("refunds/admin/{id}/approve") suspend fun approveRefund(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<RefundDto>
