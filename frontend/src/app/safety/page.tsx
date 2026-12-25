@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '@/components/content/LegalPage';
 
-export const metadata: Metadata = { title: 'Safety Guidelines' };
+export const metadata: Metadata = { title: 'Safety Guidelines', description: 'Read ServDeal safety guidance for customers and service professionals before a home service visit.' };
 
 export default function SafetyPage() {
   return (
