@@ -463,8 +463,12 @@ class ServViewModel : ViewModel() {
 
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants.values.any { it }) {
-            if (bookingService != null && vm.userRole == "customer") vm.captureCustomerLocation(context)
-            else vm.captureProviderLocation(context)
+            when {
+                bookingService != null && vm.userRole == "customer" -> vm.captureCustomerLocation(context)
+                vm.userRole == "worker" || vm.userRole == "employer" -> vm.captureCustomerLocation(context)
+                vm.userRole == "provider" -> vm.captureProviderLocation(context)
+                else -> vm.message = "Location permission is not needed for this account action."
+            }
         } else vm.message = "Location permission denied. You can allow it later from Android Settings."
     }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -504,18 +508,27 @@ class ServViewModel : ViewModel() {
         return
     }
 
+    val navItems = when (vm.userRole) {
+        "provider" -> listOf("Bookings", "Payouts", "Wallet", "Account")
+        "worker" -> listOf("Find Jobs", "Applications", "Profile", "Account")
+        "employer" -> listOf("My Jobs", "Post Job", "Profile", "Account")
+        "admin", "superadmin" -> listOf("Overview", "Payouts", "Account")
+        else -> listOf("Home", "Services", "Bookings", "Wallet", "Account")
+    }
+
     Scaffold(containerColor = Canvas, bottomBar = {
         NavigationBar(containerColor = Color.White) {
-            listOf("Home", "Services", "Bookings", "Wallet", "Account").forEachIndexed { i, label ->
+            navItems.forEachIndexed { i, label ->
                 NavigationBarItem(
                     selected = tab == i,
                     onClick = { tab = i; selected = null; notificationsOpen = false },
                     icon = {
-                        Icon(when (i) {
-                            0 -> Icons.Default.Home
-                            1 -> Icons.Default.Search
-                            2 -> Icons.Default.CalendarMonth
-                            3 -> Icons.Default.AccountBalanceWallet
+                        Icon(when (label) {
+                            "Home", "Overview" -> Icons.Default.Home
+                            "Services", "Find Jobs" -> Icons.Default.Search
+                            "Bookings", "Applications" -> Icons.Default.CalendarMonth
+                            "Wallet", "Payouts" -> Icons.Default.AccountBalanceWallet
+                            "My Jobs", "Post Job" -> Icons.Default.Work
                             else -> Icons.Default.Person
                         }, null)
                     },
@@ -562,15 +575,21 @@ class ServViewModel : ViewModel() {
                     canBook = vm.token != null && vm.userRole == "customer",
                     onBook = { bookingService = selected; selected = null }
                 )
-                tab == 0 || tab == 1 -> HomeContent(vm, onSelect = { selected = it })
-                tab == 2 -> BookingContent(vm, onLogin = { showLogin = true })
-                tab == 3 -> WalletContent(vm, onRefresh = { vm.loadWallet() }, onTopUp = { amount -> vm.topUpWallet(context, amount) })
-                else -> AccountContent(
-                    vm, context,
-                    onLogin = { showLogin = true },
-                    onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
-                    onToggleOnline = { vm.toggleProviderOnline() }
-                )
+                vm.userRole == "provider" -> when (tab) {
+                    0 -> BookingContent(vm, onLogin = { showLogin = true })
+                    1 -> ProviderPayoutWorkspace(vm)
+                    2 -> WalletContent(vm, onRefresh = { vm.loadWallet() }, onTopUp = { amount -> vm.topUpWallet(context, amount) })
+                    else -> AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() })
+                }
+                vm.userRole == "worker" -> if (tab == 3) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else WorkerWorkspace(vm, context, tab, onRequestLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) })
+                vm.userRole == "employer" -> if (tab == 3) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else EmployerWorkspace(vm, context, tab, onRequestLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) })
+                vm.userRole == "admin" || vm.userRole == "superadmin" -> if (tab == 2) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else AdminWorkspace(vm, tab)
+                else -> when (tab) {
+                    0, 1 -> HomeContent(vm, onSelect = { selected = it })
+                    2 -> BookingContent(vm, onLogin = { showLogin = true })
+                    3 -> WalletContent(vm, onRefresh = { vm.loadWallet() }, onTopUp = { amount -> vm.topUpWallet(context, amount) })
+                    else -> AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() })
+                }
             }
         }
     }

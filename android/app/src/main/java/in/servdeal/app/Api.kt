@@ -20,7 +20,12 @@ data class ApiResponse<T>(
     val payu: PayuDto? = null,
     val count: Int? = null,
     val paymentId: String? = null,
-    val amount: Double? = null
+    val amount: Double? = null,
+    val jobs: List<JobPostDto>? = null,
+    val applications: List<JobPostDto>? = null,
+    val worker: WorkerProfileDto? = null,
+    val employer: EmployerProfileDto? = null,
+    val skills: List<SkillDto>? = null
 )
 data class MobileCheckoutTicket(val checkoutUrl: String? = null, val expiresInSeconds: Int? = null)
 data class NotificationItem(
@@ -45,6 +50,67 @@ data class WalletTxnDto(
     val status: String? = null,
     val description: String? = null,
     val createdAt: String? = null
+)
+data class SkillDto(val _id: String? = null, val name: String? = null, val slug: String? = null, val category: String? = null)
+data class JobPostDto(
+    val _id: String? = null,
+    val title: String? = null,
+    val description: String? = null,
+    val workType: String? = null,
+    val paymentType: String? = null,
+    val budgetMin: Double? = null,
+    val budgetMax: Double? = null,
+    val workerCount: Int? = null,
+    val city: String? = null,
+    val status: String? = null,
+    val applicants: List<Any>? = null,
+    val employer: EmployerProfileDto? = null
+)
+data class WorkerProfileDto(
+    val _id: String? = null,
+    val skills: List<SkillDto>? = null,
+    val experienceYears: Int? = null,
+    val expectedDailyWage: Double? = null,
+    val expectedMonthlySalary: Double? = null,
+    val availabilityType: String? = null,
+    val availableForWork: Boolean = false,
+    val workingRadiusKm: Int? = null,
+    val verificationStatus: String? = null
+)
+data class EmployerProfileDto(
+    val _id: String? = null,
+    val companyName: String? = null,
+    val employerType: String? = null,
+    val verificationStatus: String? = null
+)
+data class ProviderPayoutDto(
+    val _id: String? = null,
+    val payoutId: String? = null,
+    val amount: Double = 0.0,
+    val status: String? = null,
+    val payoutMethod: String? = null,
+    val requestedAt: String? = null,
+    val payoutReference: String? = null,
+    val rejectionReason: String? = null,
+    val user: UserDto? = null,
+    val provider: ProviderItem? = null,
+    val destination: Map<String, String>? = null
+)
+data class MyPayoutsDto(
+    val payouts: List<ProviderPayoutDto> = emptyList(),
+    val wallet: WalletDto? = null
+)
+data class AdminDashboardDto(
+    val totalUsers: Int = 0,
+    val totalProviders: Int = 0,
+    val totalBookings: Int = 0,
+    val totalEarnings: Double = 0.0,
+    val monthlyRevenue: Double = 0.0,
+    val pendingBookings: Int = 0,
+    val pendingVerifications: Int = 0,
+    val completed: Int = 0,
+    val cancelled: Int = 0,
+    val failedPaymentsToday: Int = 0
 )
 data class PayuDto(val action: String? = null, val udf3: String? = null)
 data class UserDto(val id: String? = null, val _id: String? = null, val name: String? = null, val email: String? = null, val phone: String? = null, val role: String? = null)
@@ -136,6 +202,23 @@ interface ServDealApi {
     @GET("payments/wallet") suspend fun getWallet(@Header("Authorization") token: String): ApiResponse<WalletDto>
     @GET("payments/wallet/transactions") suspend fun getWalletTransactions(@Header("Authorization") token: String): ApiResponse<List<WalletTxnDto>>
     @POST("payments/order") suspend fun createPaymentOrder(@Header("Authorization") token: String, @Body body: Map<String, String>): ApiResponse<Any>
+    @GET("skills") suspend fun skills(): ApiResponse<List<SkillDto>>
+    @GET("jobs") suspend fun listJobs(@Query("lat") lat: Double? = null, @Query("lng") lng: Double? = null, @Query("radiusKm") radiusKm: Int = 20): ApiResponse<Any>
+    @GET("jobs/mine") suspend fun myJobs(@Header("Authorization") token: String): ApiResponse<Any>
+    @POST("jobs") suspend fun createJob(@Header("Authorization") token: String, @Body body: Map<String, Any>): ApiResponse<Any>
+    @POST("jobs/{id}/apply") suspend fun applyToJob(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<Any>
+    @GET("workers/me") suspend fun workerProfile(@Header("Authorization") token: String): ApiResponse<Any>
+    @GET("workers/applications") suspend fun workerApplications(@Header("Authorization") token: String): ApiResponse<Any>
+    @POST("workers/register") suspend fun registerWorker(@Header("Authorization") token: String, @Body body: Map<String, Any>): ApiResponse<Any>
+    @PATCH("workers/availability") suspend fun toggleWorkerAvailability(@Header("Authorization") token: String): ApiResponse<Any>
+    @GET("employers/me") suspend fun employerProfile(@Header("Authorization") token: String): ApiResponse<Any>
+    @POST("employers/register") suspend fun registerEmployer(@Header("Authorization") token: String, @Body body: Map<String, Any>): ApiResponse<Any>
+    @GET("admin/dashboard") suspend fun adminDashboard(@Header("Authorization") token: String): ApiResponse<AdminDashboardDto>
+    @GET("admin/provider-payouts") suspend fun adminProviderPayouts(@Header("Authorization") token: String, @Query("status") status: String = "pending"): ApiResponse<List<ProviderPayoutDto>>
+    @PATCH("admin/provider-payouts/{id}/release") suspend fun releaseProviderPayout(@Header("Authorization") token: String, @Path("id") id: String, @Body body: Map<String, String>): ApiResponse<Any>
+    @PATCH("admin/provider-payouts/{id}/reject") suspend fun rejectProviderPayout(@Header("Authorization") token: String, @Path("id") id: String, @Body body: Map<String, String>): ApiResponse<Any>
+    @GET("providers/me/payouts") suspend fun myProviderPayouts(@Header("Authorization") token: String): ApiResponse<MyPayoutsDto>
+    @POST("providers/me/payouts") suspend fun requestProviderPayout(@Header("Authorization") token: String, @Body body: Map<String, Any>): ApiResponse<Any>
     @GET("services") suspend fun services(): ApiResponse<List<ServiceItem>>
     @GET("services/categories") suspend fun categories(): ApiResponse<List<Map<String, Any>>>
     @GET("providers/nearby") suspend fun nearbyProviders(@Query("lat") lat: Double, @Query("lng") lng: Double, @Query("category") category: String, @Query("scheduledAt") scheduledAt: String, @Query("timeSlot") timeSlot: String): ApiResponse<List<ProviderItem>>
