@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 const FAQ_ITEMS = [
   {
     q: 'What cities does ServDeal operate in?',
-    a: 'We are live in Patna, Danapur, and nearby areas in Bihar, with expansion to more tier-2 cities underway. Enter your pincode during booking to confirm availability.',
+    a: 'ServDeal is currently focused on Rehti, Sehore, Madhya Pradesh and nearby areas. Enter your pincode during booking to confirm whether a service is available.',
   },
   {
     q: 'How are service professionals verified?',
@@ -37,7 +37,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Who do I contact for payment disputes?',
-    a: 'Email support@servdeal.com or use Help & Support in your dashboard. We investigate within 48 hours and resolve per our refund policy.',
+    a: 'Email support@servdeal.in or use Help & Support in your dashboard. We review payment concerns and respond through the support channel.',
   },
 ];
 
