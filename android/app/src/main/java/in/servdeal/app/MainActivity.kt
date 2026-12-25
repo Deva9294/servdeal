@@ -231,8 +231,8 @@ class ServViewModel : ViewModel() {
                         providerId = providerId,
                         scheduledAt = scheduledAt,
                         timeSlot = time,
-                        address = ServiceAddress(addressLine.trim(), location.first, location.second, city.trim())
-                        , paymentMethod = paymentMethod
+                        address = ServiceAddress(addressLine.trim(), location.first, location.second, city.trim()),
+                        paymentMethod = paymentMethod
                     )
                 )
                 if (response.requiresPayment) {
@@ -300,13 +300,13 @@ class ServViewModel : ViewModel() {
 
 @Composable fun ServDealApp(vm: ServViewModel = viewModel()) {
     val context = LocalContext.current
+    var bookingService by remember { mutableStateOf<ServiceItem?>(null) }
+    var tab by remember { mutableStateOf(0) }
+    var selected by remember { mutableStateOf<ServiceItem?>(null) }
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants.values.any { it }) { if (bookingService != null && vm.userRole == "customer") vm.captureCustomerLocation(context) else vm.captureProviderLocation(context) }
         else vm.message = "Location permission denied. Allow it to share provider GPS."
     }
-    var tab by remember { mutableStateOf(0) }
-    var selected by remember { mutableStateOf<ServiceItem?>(null) }
-    var bookingService by remember { mutableStateOf<ServiceItem?>(null) }
     var showLogin by remember { mutableStateOf(false) }
     Scaffold(containerColor=Canvas, bottomBar={
         NavigationBar(containerColor=Color.White) {
