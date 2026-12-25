@@ -5,7 +5,7 @@ import { PageHero } from '@/components/content/PageHero';
 import { Card } from '@/components/ui/Card';
 import { BookOpen, CreditCard, User, Wrench } from 'lucide-react';
 
-export const metadata: Metadata = { title: 'Help Center' };
+export const metadata: Metadata = { title: 'Help Center', description: 'Find ServDeal guides for booking local services, managing payments, using your account and joining as a provider in Rehti and Sehore.' };
 
 const guides = [
   {
