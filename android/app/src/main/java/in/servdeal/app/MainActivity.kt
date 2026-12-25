@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
@@ -113,20 +114,49 @@ class ServViewModel : ViewModel() {
         }
     }
     fun loadServices() { viewModelScope.launch { loading=true; try { services=Api.client.services().data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Unable to connect to ServDeal"; } finally { loading=false } } }
+    private fun establishSession(context: Context, response: ApiResponse<Any>) {
+        val accessToken = response.token ?: throw IllegalStateException("Authentication response did not include a secure access token.")
+        SessionStore(context).saveAccessToken(accessToken)
+        token = accessToken
+        userName = response.user?.name ?: "ServDeal User"
+        userRole = response.user?.role ?: "customer"
+        loadBookings()
+        if (userRole == "provider") loadProviderProfile()
+        loadNotifications()
+        if (userRole == "customer" || userRole == "provider") loadWallet()
+        NotificationSyncWorker.schedule(context)
+        message = "Welcome to ServDeal."
+    }
+
     fun login(context: Context, email:String,password:String) { viewModelScope.launch { loading=true; try {
         val r=Api.client.login(mapOf("email" to email,"password" to password))
-        val accessToken = r.token ?: throw IllegalStateException("Login response did not include a secure access token.")
-        SessionStore(context).saveAccessToken(accessToken)
-        token=accessToken
-        userName=r.user?.name ?: "ServDeal User"
-        userRole=r.user?.role ?: "customer"
-        loadBookings()
-        if(userRole=="provider") loadProviderProfile()
-        loadNotifications()
-        loadWallet()
-        NotificationSyncWorker.schedule(context)
-        message="Login successful"
+        establishSession(context, r)
     } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
+
+    fun sendPhoneOtp(phone: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.sendPhoneOtp(mapOf("phone" to phone.trim()))
+        message = r.message ?: "If the number is eligible, an OTP has been sent."
+    } catch(e:Exception) { message = e.message ?: "Could not send mobile OTP." } finally { loading=false } } }
+
+    fun verifyPhoneOtp(context: Context, phone: String, otp: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.verifyPhoneOtp(mapOf("phone" to phone.trim(), "otp" to otp.trim()))
+        establishSession(context, r)
+    } catch(e:Exception) { message = e.message ?: "Mobile OTP verification failed." } finally { loading=false } } }
+
+    fun sendEmailOtp(email: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.sendEmailOtp(mapOf("email" to email.trim()))
+        message = r.message ?: "If an account exists, an OTP has been sent to the email."
+    } catch(e:Exception) { message = e.message ?: "Could not send email OTP." } finally { loading=false } } }
+
+    fun verifyEmailOtp(context: Context, email: String, otp: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.verifyEmailOtp(mapOf("email" to email.trim(), "otp" to otp.trim()))
+        establishSession(context, r)
+    } catch(e:Exception) { message = e.message ?: "Email OTP verification failed." } finally { loading=false } } }
+
+    fun register(context: Context, name: String, email: String, phone: String, password: String, role: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.register(mapOf("name" to name.trim(), "email" to email.trim(), "phone" to phone.trim(), "password" to password, "role" to role))
+        establishSession(context, r)
+    } catch(e:Exception) { message = e.message ?: "Registration failed." } finally { loading=false } } }
 
     fun loadNotifications() {
         val auth = "Bearer ${token ?: ""}"
@@ -180,6 +210,8 @@ class ServViewModel : ViewModel() {
             finally { loading = false }
         }
     }
+
+    fun updateDisplayName(value: String) { userName = value }
 
     fun setNotificationsEnabled(enabled: Boolean) {
         val auth = "Bearer ${token ?: ""}"
@@ -464,7 +496,7 @@ class ServViewModel : ViewModel() {
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants.values.any { it }) {
             when {
-                bookingService != null && vm.userRole == "customer" -> vm.captureCustomerLocation(context)
+                vm.userRole == "customer" -> vm.captureCustomerLocation(context)
                 vm.userRole == "worker" || vm.userRole == "employer" -> vm.captureCustomerLocation(context)
                 vm.userRole == "provider" -> vm.captureProviderLocation(context)
                 else -> vm.message = "Location permission is not needed for this account action."
@@ -595,8 +627,14 @@ class ServViewModel : ViewModel() {
     }
     if (showLogin) LoginDialog(
         onDismiss = { showLogin = false },
-        onLogin = { email, password -> vm.login(context, email, password); showLogin = false },
-        loading = vm.loading
+        onPasswordLogin = { email, password -> vm.login(context, email, password); showLogin = false },
+        onSendPhoneOtp = { phone -> vm.sendPhoneOtp(phone) },
+        onVerifyPhoneOtp = { phone, otp -> vm.verifyPhoneOtp(context, phone, otp); showLogin = false },
+        onSendEmailOtp = { email -> vm.sendEmailOtp(email) },
+        onVerifyEmailOtp = { email, otp -> vm.verifyEmailOtp(context, email, otp); showLogin = false },
+        onRegister = { name, email, phone, password, role -> vm.register(context, name, email, phone, password, role); showLogin = false },
+        loading = vm.loading,
+        message = vm.message
     )
 }
 
@@ -822,6 +860,18 @@ class ServViewModel : ViewModel() {
     var city by remember { mutableStateOf("") }
     var paymentMethod by remember { mutableStateOf("payu") }
     var selectedProvider by remember { mutableStateOf("") }
+    var savedAddresses by remember { mutableStateOf<List<SavedAddress>>(emptyList()) }
+    LaunchedEffect(vm.token) {
+        if (!vm.token.isNullOrBlank()) {
+            try {
+                savedAddresses = Api.client.getAddresses("Bearer ${vm.token}").data ?: emptyList()
+                savedAddresses.firstOrNull { it.isDefault }?.let { saved ->
+                    if (address.isBlank()) address = listOfNotNull(saved.line1, saved.line2).filter { it.isNotBlank() }.joinToString(", ")
+                    if (city.isBlank()) city = saved.city.orEmpty()
+                }
+            } catch (_: Exception) { }
+        }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(18.dp),
@@ -849,6 +899,16 @@ class ServViewModel : ViewModel() {
             Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Schedule & address", color = Navy, fontWeight = FontWeight.Bold)
+                    if (savedAddresses.isNotEmpty()) {
+                        Text("Choose a saved address", color = Color.Gray, fontSize = 12.sp)
+                        savedAddresses.forEach { saved ->
+                            FilterChip(
+                                selected = address == listOfNotNull(saved.line1, saved.line2).filter { it.isNotBlank() }.joinToString(", "),
+                                onClick = { address = listOfNotNull(saved.line1, saved.line2).filter { it.isNotBlank() }.joinToString(", "); city = saved.city.orEmpty() },
+                                label = { Text("${saved.label ?: "Address"} · ${saved.city ?: ""}") }
+                            )
+                        }
+                    }
                     OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(time, { time = it }, label = { Text("Time (HH:MM, 24-hour)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(address, { address = it }, label = { Text("House / street / landmark") }, modifier = Modifier.fillMaxWidth())
@@ -910,38 +970,272 @@ class ServViewModel : ViewModel() {
     }
 }
 
-@Composable private fun AccountContent(vm:ServViewModel, context: Context, onLogin:()->Unit,onCaptureLocation:()->Unit,onToggleOnline:()->Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp)) {
-        Text("My account",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Navy);Spacer(Modifier.height(16.dp))
-        Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.AccountCircle,null,tint=Orange,modifier=Modifier.size(42.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(vm.userName,fontWeight=FontWeight.Bold,color=Navy);Text(if(vm.token==null)"Sign in to sync your account" else "Connected to ServDeal",color=Color.Gray,fontSize=12.sp)};if(vm.token==null)Button(onClick=onLogin,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Login")}else TextButton(onClick={vm.logout(context)}){Text("Logout",color=Orange)}}}
-        if (vm.token != null && vm.userRole == "provider") {
-            Spacer(Modifier.height(16.dp))
-            Card(colors=CardDefaults.cardColors(containerColor=Color.White)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Text("Provider availability",fontWeight=FontWeight.Bold,color=Navy)
-                    Text("Verification: ${vm.providerProfile?.verificationStatus ?: "Loading"}",color=Color.Gray,fontSize=13.sp)
-                    Text(if(vm.providerProfile?.isOnline == true) "Status: Online" else "Status: Offline",color=if(vm.providerProfile?.isOnline == true) Color(0xFF16834A) else Color.Gray,fontWeight=FontWeight.SemiBold)
-                    OutlinedButton(onClick=onCaptureLocation,modifier=Modifier.fillMaxWidth()) { Text("Capture & update GPS location") }
-                    Button(onClick=onToggleOnline,enabled=vm.providerProfile?.verificationStatus=="verified" && !vm.loading,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=if(vm.providerProfile?.isOnline==true) Navy else Orange)) {
-                        Text(if(vm.providerProfile?.isOnline==true) "Go offline" else "Go online")
+@Composable private fun AccountContent(
+    vm: ServViewModel,
+    context: Context,
+    onLogin: () -> Unit,
+    onCaptureLocation: () -> Unit,
+    onToggleOnline: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val auth = "Bearer ${vm.token ?: ""}"
+    var name by remember { mutableStateOf(vm.userName) }
+    var city by remember { mutableStateOf("") }
+    var state by remember { mutableStateOf("") }
+    var language by remember { mutableStateOf("en") }
+    var notificationsEnabled by remember { mutableStateOf(false) }
+    var addresses by remember { mutableStateOf<List<SavedAddress>>(emptyList()) }
+    var addressLabel by remember { mutableStateOf("Home") }
+    var addressLine1 by remember { mutableStateOf("") }
+    var addressLine2 by remember { mutableStateOf("") }
+    var addressCity by remember { mutableStateOf("") }
+    var addressState by remember { mutableStateOf("") }
+    var addressPincode by remember { mutableStateOf("") }
+
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationsEnabled = granted
+        context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).edit().putBoolean("notifications_enabled", granted).apply()
+        vm.setNotificationsEnabled(granted)
+        vm.message = if (granted) "Native notifications enabled." else "Notifications are disabled. You can enable them in Android Settings."
+    }
+
+    LaunchedEffect(vm.token) {
+        if (!vm.token.isNullOrBlank()) {
+            try {
+                val response = Api.client.me(auth)
+                val user = response.data ?: response.user
+                if (user != null) {
+                    name = user.name ?: vm.userName
+                    city = user.city.orEmpty()
+                    state = user.state.orEmpty()
+                    language = user.preferredLanguage ?: "en"
+                    val systemGranted = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    notificationsEnabled = user.notificationsEnabled == true && systemGranted
+                }
+                addresses = Api.client.getAddresses(auth).data ?: emptyList()
+            } catch (e: Exception) { vm.message = e.message ?: "Could not load profile settings." }
+        } else {
+        }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("My account", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy)
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.AccountCircle, null, tint = Orange, modifier = Modifier.size(42.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(vm.userName, fontWeight = FontWeight.Bold, color = Navy)
+                    Text(if (vm.token == null) "Sign in to sync your account" else "Connected · ${vm.userRole}", color = Color.Gray, fontSize = 12.sp)
+                }
+                if (vm.token == null) Button(onClick = onLogin, colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Login") }
+                else TextButton(onClick = { vm.logout(context) }) { Text("Logout", color = Orange) }
+            }
+        }
+
+        if (vm.token != null) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Profile details", fontWeight = FontWeight.Bold, color = Navy)
+                    OutlinedTextField(name, { name = it }, label = { Text("Full name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(city, { city = it }, label = { Text("City") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(state, { state = it }, label = { Text("State") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("App language", color = Navy, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = language == "en", onClick = { language = "en" }, label = { Text("English") })
+                        FilterChip(selected = language == "hi", onClick = { language = "hi" }, label = { Text("हिन्दी") })
                     }
-                    Text("A verified profile and a fresh GPS location are required to go online.",color=Color.Gray,fontSize=11.sp)
+                    Button(
+                        onClick = { scope.launch {
+                            try {
+                                Api.client.updateMe(auth, mapOf("name" to name.trim(), "city" to city.trim(), "state" to state.trim(), "preferredLanguage" to language))
+                                vm.updateDisplayName(name.trim())
+                                vm.message = "Profile settings saved."
+                            } catch (e: Exception) { vm.message = e.message ?: "Could not save profile." }
+                        } },
+                        enabled = name.isNotBlank() && !vm.loading,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Orange)
+                    ) { Text("Save profile") }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("Saved addresses", fontWeight = FontWeight.Bold, color = Navy)
+                    addresses.forEach { address ->
+                        Card(colors = CardDefaults.cardColors(containerColor = Canvas)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(address.label ?: "Address", color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    if (address.isDefault) Text("DEFAULT", color = Color(0xFF16834A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Text(listOfNotNull(address.line1, address.line2, address.city, address.state, address.pincode).filter { it.isNotBlank() }.joinToString(", "), color = Color.Gray, fontSize = 12.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (!address.isDefault && !address._id.isNullOrBlank()) TextButton(onClick = { scope.launch { try { addresses = Api.client.setDefaultAddress(auth, address._id).data ?: addresses } catch (e: Exception) { vm.message = e.message ?: "Could not set default address" } } }) { Text("Set default", color = Orange) }
+                                    if (!address._id.isNullOrBlank()) TextButton(onClick = { scope.launch { try { addresses = Api.client.deleteAddress(auth, address._id).data ?: addresses } catch (e: Exception) { vm.message = e.message ?: "Could not delete address" } } }) { Text("Delete", color = Color(0xFFB42318)) }
+                                }
+                            }
+                        }
+                    }
+                    Text("Add a new address", color = Navy, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Home", "Work", "Other").forEach { label -> FilterChip(selected = addressLabel == label, onClick = { addressLabel = label }, label = { Text(label) }) }
+                    }
+                    OutlinedTextField(addressLine1, { addressLine1 = it }, label = { Text("House / street / area") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(addressLine2, { addressLine2 = it }, label = { Text("Landmark (optional)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(addressCity, { addressCity = it }, label = { Text("City") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(addressState, { addressState = it }, label = { Text("State") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(addressPincode, { addressPincode = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit PIN code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(onClick = onCaptureLocation, modifier = Modifier.fillMaxWidth()) { Text(if (vm.customerLocation == null) "Add current GPS location (optional)" else "GPS location captured") }
+                    Button(
+                        onClick = { scope.launch {
+                            try {
+                                val body = mutableMapOf<String, Any>(
+                                    "label" to addressLabel, "line1" to addressLine1.trim(), "line2" to addressLine2.trim(),
+                                    "city" to addressCity.trim(), "state" to addressState.trim(), "pincode" to addressPincode.trim(),
+                                    "isDefault" to addresses.isEmpty()
+                                )
+                                vm.customerLocation?.let { body["lat"] = it.first; body["lng"] = it.second }
+                                addresses = Api.client.addAddress(auth, body).data ?: addresses
+                                addressLine1 = ""; addressLine2 = ""; addressCity = ""; addressState = ""; addressPincode = ""
+                                vm.message = "Address saved."
+                            } catch (e: Exception) { vm.message = e.message ?: "Could not save address." }
+                        } },
+                        enabled = addressLine1.isNotBlank() && addressCity.isNotBlank() && addressState.isNotBlank() && addressPincode.length == 6,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Orange)
+                    ) { Text("Save address") }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Notifications", fontWeight = FontWeight.Bold, color = Navy)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Booking and account alerts", color = Navy)
+                            Text("Native Android notifications and background sync", color = Color.Gray, fontSize = 11.sp)
+                        }
+                        Switch(checked = notificationsEnabled, onCheckedChange = { enabled ->
+                            if (!enabled) {
+                                notificationsEnabled = false
+                                context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).edit().putBoolean("notifications_enabled", false).apply()
+                                vm.setNotificationsEnabled(false)
+                            } else if (Build.VERSION.SDK_INT >= 33) {
+                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                notificationsEnabled = true
+                                context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).edit().putBoolean("notifications_enabled", true).apply()
+                                vm.setNotificationsEnabled(true)
+                            }
+                        })
+                    }
                 }
             }
         }
-        if (vm.message.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(vm.message,color=Orange,fontSize=12.sp)
+
+        if (vm.token != null && vm.userRole == "provider") {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Provider availability", fontWeight = FontWeight.Bold, color = Navy)
+                    Text("Verification: ${vm.providerProfile?.verificationStatus ?: "Loading"}", color = Color.Gray, fontSize = 13.sp)
+                    Text(if (vm.providerProfile?.isOnline == true) "Status: Online" else "Status: Offline", color = if (vm.providerProfile?.isOnline == true) Color(0xFF16834A) else Color.Gray, fontWeight = FontWeight.SemiBold)
+                    OutlinedButton(onClick = onCaptureLocation, modifier = Modifier.fillMaxWidth()) { Text("Capture & update GPS location") }
+                    Button(onClick = onToggleOnline, enabled = vm.providerProfile?.verificationStatus == "verified" && !vm.loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = if (vm.providerProfile?.isOnline == true) Navy else Orange)) {
+                        Text(if (vm.providerProfile?.isOnline == true) "Go offline" else "Go online")
+                    }
+                    Text("A verified profile and a fresh GPS location are required to go online.", color = Color.Gray, fontSize = 11.sp)
+                }
+            }
         }
-        Spacer(Modifier.height(14.dp));Text("ServDeal • Powered by your existing account and database",color=Color.Gray,fontSize=12.sp)
+        if (vm.message.isNotBlank()) Text(vm.message, color = Orange, fontSize = 12.sp)
+        Text("ServDeal · Securely connected to your existing account", color = Color.Gray, fontSize = 12.sp)
     }
 }
 
 @Composable private fun EmptyState(text:String,onRetry:()->Unit) { Column(Modifier.fillMaxWidth().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.CloudOff,null,tint=Color.Gray,modifier=Modifier.size(34.dp));Spacer(Modifier.height(10.dp));Text(text,color=Color.Gray);TextButton(onClick=onRetry){Text("Try again",color=Orange)}} }
 
-@Composable private fun LoginDialog(onDismiss:()->Unit,onLogin:(String,String)->Unit,loading:Boolean) {
-    var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
-    AlertDialog(onDismissRequest=onDismiss,title={Text("Login to ServDeal")},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){OutlinedTextField(email,{email=it},label={Text("Email")},singleLine=true);OutlinedTextField(password,{password=it},label={Text("Password")},singleLine=true)}},confirmButton={Button(onClick={onLogin(email,password)},enabled=email.isNotBlank()&&password.isNotBlank()&&!loading,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(loading)"Please wait" else "Login")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancel")}})
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun LoginDialog(
+    onDismiss: () -> Unit,
+    onPasswordLogin: (String, String) -> Unit,
+    onSendPhoneOtp: (String) -> Unit,
+    onVerifyPhoneOtp: (String, String) -> Unit,
+    onSendEmailOtp: (String) -> Unit,
+    onVerifyEmailOtp: (String, String) -> Unit,
+    onRegister: (String, String, String, String, String) -> Unit,
+    loading: Boolean,
+    message: String
+) {
+    var tab by remember { mutableIntStateOf(0) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var otp by remember { mutableStateOf("") }
+    var phoneOtpSent by remember { mutableStateOf(false) }
+    var emailOtpSent by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var role by remember { mutableStateOf("customer") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sign in to ServDeal", color = Navy, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
+                    listOf("Password", "Mobile OTP", "Email OTP", "Register").forEachIndexed { index, label ->
+                        Tab(selected = tab == index, onClick = { tab = index }, text = { Text(label, fontSize = 11.sp) })
+                    }
+                }
+                when (tab) {
+                    0 -> {
+                        OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                        Button(onClick = { onPasswordLogin(email.trim(), password) }, enabled = email.isNotBlank() && password.isNotBlank() && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Login") }
+                    }
+                    1 -> {
+                        OutlinedTextField(phone, { phone = it.filter(Char::isDigit).take(10); phoneOtpSent = false }, label = { Text("10-digit mobile number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { onSendPhoneOtp(phone); phoneOtpSent = true }, enabled = phone.length == 10 && !loading, modifier = Modifier.fillMaxWidth()) { Text("Send mobile OTP") }
+                        if (phoneOtpSent) {
+                            OutlinedTextField(otp, { otp = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit OTP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Button(onClick = { onVerifyPhoneOtp(phone, otp) }, enabled = otp.length == 6 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Verify and continue") }
+                        }
+                    }
+                    2 -> {
+                        OutlinedTextField(email, { email = it; emailOtpSent = false }, label = { Text("Registered email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { onSendEmailOtp(email); emailOtpSent = true }, enabled = email.contains("@") && !loading, modifier = Modifier.fillMaxWidth()) { Text("Send email OTP") }
+                        if (emailOtpSent) {
+                            OutlinedTextField(otp, { otp = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit OTP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Button(onClick = { onVerifyEmailOtp(email.trim(), otp) }, enabled = otp.length == 6 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Verify and continue") }
+                        }
+                    }
+                    else -> {
+                        OutlinedTextField(name, { name = it }, label = { Text("Full name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(phone, { phone = it.filter(Char::isDigit).take(10) }, label = { Text("10-digit mobile number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(password, { password = it }, label = { Text("Password (8+ characters)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                        Text("Account type", color = Navy, fontWeight = FontWeight.SemiBold)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            listOf("customer", "provider", "worker", "employer").chunked(2).forEach { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    row.forEach { value -> FilterChip(selected = role == value, onClick = { role = value }, label = { Text(value.replaceFirstChar { it.uppercase() }) }) }
+                                }
+                            }
+                        }
+                        Button(onClick = { onRegister(name, email, phone, password, role) }, enabled = name.isNotBlank() && email.contains("@") && phone.length == 10 && password.length >= 8 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Create account") }
+                    }
+                }
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Orange)
+                if (message.isNotBlank()) Text(message, color = Orange, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+    )
 }
 
 
@@ -955,14 +1249,14 @@ class ServViewModel : ViewModel() {
     ) {
         Spacer(Modifier.height(10.dp))
         Image(painterResource(R.drawable.servdeal_icon), contentDescription = "ServDeal logo", modifier = Modifier.size(76.dp))
-        Text("Welcome to ServDeal", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
+        Text("ServDeal में आपका स्वागत है · Welcome to ServDeal", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
         Text("Fixing Problems, Delivering Trust", fontSize = 14.sp, color = Orange, fontWeight = FontWeight.SemiBold)
-        Text("Your quick guide to using the app", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Navy)
+        Text("ऐप चलाने का आसान तरीका · Quick start guide", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Navy)
         listOf(
-            Triple("1. Explore services", "Browse the live service catalogue and open any service to see details and starting prices.", Icons.Default.Search),
-            Triple("2. Book with confidence", "Sign in, allow location when asked, choose a schedule and address, then select a verified nearby provider.", Icons.Default.LocationOn),
-            Triple("3. Track every booking", "Follow booking updates, provider arrival, service OTPs, payment status and completion from Bookings.", Icons.Default.CalendarMonth),
-            Triple("4. Manage your account", "Check wallet activity, notifications and account details. Providers can manage availability and job requests.", Icons.Default.AccountCircle)
+            Triple("1. सेवाएँ देखें · Explore services", "लाइव सर्विस कैटलॉग से सेवा चुनें और उसकी जानकारी व शुरुआती कीमत देखें. Browse the catalogue and compare details.", Icons.Default.Search),
+            Triple("2. आसानी से बुक करें · Book a service", "लॉगिन करें, पूछे जाने पर लोकेशन दें, तारीख और पता चुनें और नज़दीकी verified provider चुनें. Choose a verified nearby provider.", Icons.Default.LocationOn),
+            Triple("3. बुकिंग ट्रैक करें · Track bookings", "Bookings में provider की स्थिति, OTP, payment और service completion देखें. Follow arrival and payment updates.", Icons.Default.CalendarMonth),
+            Triple("4. अकाउंट संभालें · Manage account", "Wallet, notifications और account details देखें. Providers अपनी availability और booking requests संभाल सकते हैं.", Icons.Default.AccountCircle)
         ).forEach { item ->
             Card(colors = CardDefaults.cardColors(containerColor = Canvas), shape = RoundedCornerShape(16.dp)) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Top) {
@@ -975,14 +1269,14 @@ class ServViewModel : ViewModel() {
                 }
             }
         }
-        Text("Permissions are requested only when needed. Location is used for nearby service matching and booking journeys.", color = Color.Gray, fontSize = 12.sp)
+        Text("जरूरी अनुमति ही माँगी जाती है. Location का उपयोग नज़दीकी provider खोजने और booking के लिए होता है. Permissions are requested only when needed.", color = Color.Gray, fontSize = 12.sp)
         OutlinedButton(onClick = onEnableNotifications, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.NotificationsActive, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Enable notifications")
+            Text("सूचनाएँ चालू करें · Enable notifications")
         }
         Button(onClick = onFinish, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
-            Text("Get started")
+            Text("शुरू करें · Get started")
         }
     }
 }

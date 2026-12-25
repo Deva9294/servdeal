@@ -28,6 +28,18 @@ data class ApiResponse<T>(
     val skills: List<SkillDto>? = null
 )
 data class MobileCheckoutTicket(val checkoutUrl: String? = null, val expiresInSeconds: Int? = null)
+data class SavedAddress(
+    val _id: String? = null,
+    val label: String? = null,
+    val line1: String? = null,
+    val line2: String? = null,
+    val city: String? = null,
+    val state: String? = null,
+    val pincode: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val isDefault: Boolean = false
+)
 data class NotificationItem(
     val _id: String? = null,
     val title: String? = null,
@@ -113,7 +125,7 @@ data class AdminDashboardDto(
     val failedPaymentsToday: Int = 0
 )
 data class PayuDto(val action: String? = null, val udf3: String? = null)
-data class UserDto(val id: String? = null, val _id: String? = null, val name: String? = null, val email: String? = null, val phone: String? = null, val role: String? = null)
+data class UserDto(val id: String? = null, val _id: String? = null, val name: String? = null, val email: String? = null, val phone: String? = null, val role: String? = null, val city: String? = null, val state: String? = null, val preferredLanguage: String? = null, val notificationsEnabled: Boolean? = null)
 data class ServiceItem(val _id: String? = null, val name: String? = null, val slug: String? = null, val icon: String? = null, val description: String? = null, val shortDescription: String? = null, val basePrice: Double? = null)
 data class ProviderItem(
     val _id: String? = null,
@@ -189,6 +201,7 @@ data class ProviderProfileDto(
 )
 
 interface ServDealApi {
+    @POST("auth/register") suspend fun register(@Body body: Map<String, String>): ApiResponse<Any>
     @POST("auth/login") suspend fun login(@Body body: Map<String, String>): ApiResponse<Any>
     @POST("auth/otp/send") suspend fun sendPhoneOtp(@Body body: Map<String, String>): ApiResponse<Any>
     @POST("auth/otp/verify") suspend fun verifyPhoneOtp(@Body body: Map<String, String>): ApiResponse<Any>
@@ -197,6 +210,10 @@ interface ServDealApi {
     @GET("auth/me") suspend fun me(@Header("Authorization") token: String): ApiResponse<UserDto>
     @PATCH("users/me") suspend fun updateMe(@Header("Authorization") token: String, @Body body: Map<String, Any>): ApiResponse<UserDto>
     @POST("auth/logout") suspend fun logout(@Header("Authorization") token: String): ApiResponse<Any>
+    @GET("users/addresses") suspend fun getAddresses(@Header("Authorization") token: String): ApiResponse<List<SavedAddress>>
+    @POST("users/addresses") suspend fun addAddress(@Header("Authorization") token: String, @Body body: Map<String, Any>): ApiResponse<List<SavedAddress>>
+    @DELETE("users/addresses/{id}") suspend fun deleteAddress(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<List<SavedAddress>>
+    @PATCH("users/addresses/{id}/default") suspend fun setDefaultAddress(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<List<SavedAddress>>
     @GET("notifications") suspend fun getNotifications(@Header("Authorization") token: String): ApiResponse<List<NotificationItem>>
     @PATCH("notifications/read") suspend fun markNotificationsRead(@Header("Authorization") token: String, @Body body: Map<String, List<String>>): ApiResponse<Any>
     @GET("payments/wallet") suspend fun getWallet(@Header("Authorization") token: String): ApiResponse<WalletDto>
