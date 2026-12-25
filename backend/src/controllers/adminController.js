@@ -138,6 +138,136 @@ export const deleteUser = catchAsync(async (req, res) => {
   res.json({ success: true, message: 'User account deleted and personal login details anonymized. Financial and booking history has been retained.' });
 });
 
+
+const TEST_USER_RESET_CONFIRMATION = 'RESET CUSTOMER PROVIDER TEST USERS';
+
+const getTestUserResetCandidates = async () => {
+  const users = await User.find({ role: { $in: ['customer', 'provider'] }, deletedAt: null })
+    .select('_id role walletBalance')
+    .lean();
+  const userIds = users.map((user) => user._id);
+  if (!userIds.length) return { users, providers: [], blocked: new Map() };
+
+  const providers = await Provider.find({ user: { $in: userIds } }).select('_id user').lean();
+  const providerIds = providers.map((provider) => provider._id);
+  const activeStatuses = ['pending', 'upcoming', 'on_the_way', 'arrived', 'in_progress'];
+  const [activeBookings, wallets, pendingPayments] = await Promise.all([
+    Booking.find({
+      status: { $in: activeStatuses },
+      $or: [{ customer: { $in: userIds } }, { provider: { $in: providerIds } }],
+    }).select('customer provider').lean(),
+    Wallet.find({ user: { $in: userIds } }).select('user balance pendingBalance').lean(),
+    Payment.find({ user: { $in: userIds }, status: 'created' }).distinct('user'),
+  ]);
+
+  const blocked = new Map();
+  const mark = (id, reason) => {
+    const key = String(id);
+    if (!blocked.has(key)) blocked.set(key, new Set());
+    blocked.get(key).add(reason);
+  };
+  for (const booking of activeBookings) {
+    if (booking.customer) mark(booking.customer, 'active_booking');
+    const provider = booking.provider ? providers.find((item) => String(item._id) === String(booking.provider)) : null;
+    if (provider?.user) mark(provider.user, 'active_booking');
+  }
+  const walletByUser = new Map(wallets.map((wallet) => [String(wallet.user), wallet]));
+  for (const user of users) {
+    const wallet = walletByUser.get(String(user._id));
+    if (Math.max(Number(user.walletBalance || 0), Number(wallet?.balance || 0)) > 0.009
+      || Number(wallet?.pendingBalance || 0) > 0.009) mark(user._id, 'wallet_balance');
+  }
+  for (const id of pendingPayments) mark(id, 'pending_payment');
+  return { users, providers, blocked };
+};
+
+const anonymizeTestUser = async (user, adminId) => {
+  user.name = 'Deleted User';
+  user.email = `deleted-${user._id}@deleted.servdeal.invalid`;
+  user.phone = `deleted-${user._id}`;
+  user.avatar = '';
+  user.googleId = undefined;
+  user.password = undefined;
+  user.refreshToken = undefined;
+  user.otp = undefined;
+  user.otpExpires = undefined;
+  user.addresses = [];
+  user.location = undefined;
+  user.fcmToken = undefined;
+  user.isBlocked = true;
+  user.deletedAt = new Date();
+  user.deletedBy = adminId;
+  await user.save();
+
+  if (user.role === 'provider') {
+    await Provider.updateOne({ user: user._id }, { $set: {
+      isOnline: false,
+      verificationStatus: 'suspended',
+      fullName: 'Deleted Provider',
+      shopName: 'Inactive provider',
+      phone: '',
+      profilePicture: '',
+      shopPhoto: '',
+      kycDocuments: [],
+      bankDetails: {},
+    } });
+    await ProviderProfile.deleteOne({ user: user._id });
+  }
+};
+
+export const previewTestUserReset = catchAsync(async (req, res) => {
+  if (req.user.role !== 'superadmin') throw new AppError('Only a superadmin can reset test users.', 403);
+  const { users, blocked } = await getTestUserResetCandidates();
+  const eligible = users.filter((user) => !blocked.has(String(user._id)));
+  const skippedByReason = {};
+  for (const reasons of blocked.values()) {
+    for (const reason of reasons) skippedByReason[reason] = (skippedByReason[reason] || 0) + 1;
+  }
+  res.json({
+    success: true,
+    data: {
+      total: users.length,
+      eligible: eligible.length,
+      skipped: users.length - eligible.length,
+      skippedByReason,
+      confirmationRequired: TEST_USER_RESET_CONFIRMATION,
+      note: 'Admin and superadmin accounts are excluded. Booking, payment and audit history is retained.',
+    },
+  });
+});
+
+export const executeTestUserReset = catchAsync(async (req, res) => {
+  if (req.user.role !== 'superadmin') throw new AppError('Only a superadmin can reset test users.', 403);
+  if (req.body.confirmation !== TEST_USER_RESET_CONFIRMATION) {
+    throw new AppError('Exact reset confirmation phrase is required.', 400);
+  }
+
+  const { users, blocked } = await getTestUserResetCandidates();
+  let anonymized = 0;
+  let failed = 0;
+  const skippedByReason = {};
+  for (const user of users) {
+    const reasons = blocked.get(String(user._id));
+    if (reasons) {
+      for (const reason of reasons) skippedByReason[reason] = (skippedByReason[reason] || 0) + 1;
+      continue;
+    }
+    try {
+      await anonymizeTestUser(await User.findById(user._id).select('+password'), req.user._id);
+      anonymized += 1;
+    } catch {
+      failed += 1;
+      // Keep processing independent accounts; never expose PII or raw errors.
+    }
+  }
+
+  res.json({
+    success: true,
+    message: 'Test-user reset finished. Eligible accounts were blocked and anonymized; financial and booking history was retained.',
+    data: { anonymized, skipped: users.length - anonymized - failed, failed, skippedByReason },
+  });
+});
+
 export const updateUser = catchAsync(async (req, res) => {
   const allowedFields = ['name', 'phone', 'isBlocked'];
   const update = {};
