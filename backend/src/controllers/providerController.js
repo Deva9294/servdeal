@@ -191,7 +191,7 @@ export const updateProvider = catchAsync(async (req, res) => {
   if (req.body.bankDetails !== undefined) {
     const bank = req.body.bankDetails || {};
     const accountName = String(bank.accountName || '').trim();
-    const accountNumber = String(bank.accountNumber || '').replace(/\\s/g, '');
+    const accountNumber = String(bank.accountNumber || '').replace(/\s/g, '');
     const ifsc = String(bank.ifsc || '').trim().toUpperCase();
     const upiId = String(bank.upiId || '').trim();
     const isMasked = accountNumber.includes('•');
@@ -201,9 +201,9 @@ export const updateProvider = catchAsync(async (req, res) => {
     const existingAccount = String(provider.bankDetails?.accountNumber || '');
     const finalAccount = (!accountNumber || isMasked) ? existingAccount : accountNumber;
     if (!accountName || accountName.length > 100) throw new AppError('Enter the bank account holder name.', 400);
-    if (!/^\\d{9,18}$/.test(finalAccount)) throw new AppError('Bank account number must contain 9 to 18 digits.', 400);
+    if (!/^\d{9,18}$/.test(finalAccount)) throw new AppError('Bank account number must contain 9 to 18 digits.', 400);
     if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw new AppError('Enter a valid 11-character IFSC code.', 400);
-    if (upiId && !/^[\\w.\\-]{2,256}@[\\w.-]{2,64}$/.test(upiId)) throw new AppError('Enter a valid UPI ID or leave it blank.', 400);
+    if (upiId && !/^[\w.\-]{2,256}@[\w.-]{2,64}$/.test(upiId)) throw new AppError('Enter a valid UPI ID or leave it blank.', 400);
     update.bankDetails = { accountName, accountNumber: finalAccount, ifsc, upiId };
   }
 
