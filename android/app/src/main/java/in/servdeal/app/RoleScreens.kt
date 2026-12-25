@@ -356,11 +356,14 @@ fun AdminWorkspace(vm: ServViewModel, tab: Int) {
     var stats by remember { mutableStateOf<AdminDashboardDto?>(null) }
     var payouts by remember { mutableStateOf<List<ProviderPayoutDto>>(emptyList()) }
     var selectedPayout by remember { mutableStateOf<String?>(null) }
+    var refunds by remember { mutableStateOf<List<RefundDto>>(emptyList()) }
+    var selectedRefund by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(vm.token, tab) {
         if (vm.token.isNullOrBlank()) return@LaunchedEffect
         if (tab == 0) try { stats = Api.client.adminDashboard(auth).data } catch (e: Exception) { vm.message = e.message ?: "Could not load admin dashboard" }
         if (tab == 1) try { payouts = Api.client.adminProviderPayouts(auth, "pending").data ?: emptyList() } catch (e: Exception) { vm.message = e.message ?: "Could not load payout queue" }
+        if (tab == 2) try { refunds = Api.client.getAdminRefunds(auth, "all").data ?: emptyList() } catch (e: Exception) { vm.message = e.message ?: "Could not load refund queue" }
     }
     if (tab == 0) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -387,7 +390,7 @@ fun AdminWorkspace(vm: ServViewModel, tab: Int) {
             }
             item { TextButton(onClick = { scope.launch { try { stats = Api.client.adminDashboard(auth).data } catch (e: Exception) { vm.message = e.message ?: "Refresh failed" } } }) { Text("Refresh dashboard", color = RoleOrange) } }
         }
-    } else {
+    } else if (tab == 1) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Text("Pending provider payouts", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = RoleNavy)
@@ -426,6 +429,64 @@ fun AdminWorkspace(vm: ServViewModel, tab: Int) {
             }
             item { if (vm.message.isNotBlank()) Text(vm.message, color = RoleOrange, fontSize = 12.sp) }
         }
+    } else {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Text("Customer refund requests", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = RoleNavy)
+                Text("Approve or reject pending requests. Process only approved requests; processing credits the customer ServDeal wallet.", color = Color.Gray, fontSize = 12.sp)
+            }
+            items(refunds) { refund ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(refund.booking?.bookingId ?: "Refund request", color = RoleNavy, fontWeight = FontWeight.Bold)
+                        Text("${refund.user?.name ?: "Customer"} · ₹${"%.2f".format(refund.amount)} · ${refund.status ?: "pending"}", color = RoleOrange, fontWeight = FontWeight.Bold)
+                        Text(refund.booking?.service?.name ?: "", color = Color.Gray, fontSize = 11.sp)
+                        Text(refund.reason ?: "", color = Color.Gray, fontSize = 12.sp)
+                        when (refund.status) {
+                            "pending" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { scope.launch {
+                                    try {
+                                        Api.client.approveRefund(auth, refund._id.orEmpty())
+                                        refunds = Api.client.getAdminRefunds(auth, "all").data ?: refunds
+                                        vm.message = "Refund approved. Process it after review."
+                                    } catch (e: Exception) { vm.message = e.message ?: "Could not approve refund" }
+                                } }, enabled = !refund._id.isNullOrBlank(), colors = ButtonDefaults.buttonColors(containerColor = RoleOrange)) { Text("Approve") }
+                                OutlinedButton(onClick = { selectedRefund = refund._id }, enabled = !refund._id.isNullOrBlank()) { Text("Reject") }
+                            }
+                            "approved" -> Button(onClick = { scope.launch {
+                                try {
+                                    Api.client.processRefund(auth, refund._id.orEmpty())
+                                    refunds = Api.client.getAdminRefunds(auth, "all").data ?: refunds
+                                    vm.message = "Refund processed and credited to customer wallet."
+                                } catch (e: Exception) { vm.message = e.message ?: "Could not process refund" }
+                            } }, enabled = !refund._id.isNullOrBlank(), colors = ButtonDefaults.buttonColors(containerColor = RoleOrange)) { Text("Process wallet credit") }
+                        }
+                    }
+                }
+            }
+            item { if (vm.message.isNotBlank()) Text(vm.message, color = RoleOrange, fontSize = 12.sp) }
+        }
+        if (selectedRefund != null) {
+            var notes by remember(selectedRefund) { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { selectedRefund = null },
+                title = { Text("Reject refund request") },
+                text = { OutlinedTextField(notes, { notes = it }, label = { Text("Reason / notes") }, minLines = 2) },
+                confirmButton = {
+                    Button(onClick = { scope.launch {
+                        try {
+                            Api.client.rejectRefund(auth, selectedRefund.orEmpty(), mapOf("notes" to notes.trim()))
+                            refunds = Api.client.getAdminRefunds(auth, "all").data ?: refunds
+                            vm.message = "Refund rejected and reserved amount released."
+                            selectedRefund = null
+                        } catch (e: Exception) { vm.message = e.message ?: "Could not reject refund" }
+                    } }, enabled = notes.trim().length >= 5) { Text("Confirm rejection") }
+                },
+                dismissButton = { TextButton(onClick = { selectedRefund = null }) { Text("Cancel") } }
+            )
+        }
+    }
+
         if (selectedPayout != null) {
             var reason by remember(selectedPayout) { mutableStateOf("") }
             AlertDialog(
