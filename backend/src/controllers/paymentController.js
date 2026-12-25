@@ -3,6 +3,7 @@ import Payment from '../models/Payment.js';
 import Booking from '../models/Booking.js';
 import Provider from '../models/Provider.js';
 import Notification from '../models/Notification.js';
+import User from '../models/User.js';
 import { creditWallet, refundWalletForBooking } from './walletController.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
@@ -236,6 +237,123 @@ export const createOrder = catchAsync(async (req, res) => {
     amount: payAmount,
     payu: payuPayload,
   });
+});
+
+
+const mobileCheckoutSecret = () => process.env.JWT_SECRET || process.env.PAYU_MERCHANT_SALT || process.env.PAYU_SALT || '';
+
+const signMobileCheckoutTicket = (encoded) => crypto
+  .createHmac('sha256', mobileCheckoutSecret())
+  .update(encoded)
+  .digest('hex');
+
+export const createMobilePayuCheckoutTicket = catchAsync(async (req, res) => {
+  const paymentId = String(req.body?.paymentId || '').trim();
+  if (!paymentId) throw new AppError('paymentId is required', 400);
+  if (!mobileCheckoutSecret()) throw new AppError('Secure mobile checkout is not configured.', 503);
+
+  const payment = await Payment.findOne({
+    _id: paymentId,
+    user: req.user._id,
+    gateway: 'payu',
+    status: 'created',
+  });
+  if (!payment || payment.metadata?.purpose !== 'booking') {
+    throw new AppError('An active PayU booking payment was not found.', 404);
+  }
+  const bookingId = payment.metadata?.bookingId || payment.booking;
+  const booking = bookingId ? await Booking.findById(bookingId) : null;
+  if (!booking || String(booking.customer) !== String(req.user._id)) {
+    throw new AppError('Booking payment does not belong to this customer.', 403);
+  }
+  const user = await User.findById(req.user._id).select('name email phone');
+  if (!user) throw new AppError('Customer account not found.', 404);
+
+  const payu = buildPayuPayload({
+    amount: payment.amount,
+    txnid: payment.gatewayOrderId,
+    productinfo: payment.metadata?.paymentStage === 'final'
+      ? `Final balance for booking ${booking.bookingId}`
+      : `Booking ${booking.bookingId}`,
+    firstname: user.name || 'Customer',
+    email: user.email || '',
+    phone: user.phone || '',
+    purpose: payment.metadata?.paymentStage === 'final' ? 'booking_final' : 'booking',
+    bookingId: String(booking._id),
+    paymentId: String(payment._id),
+    clientIp: req.ip,
+    deviceInfo: req.get('user-agent'),
+  });
+
+  const ticketData = {
+    paymentId: String(payment._id),
+    userId: String(req.user._id),
+    expiresAt: Date.now() + 5 * 60 * 1000,
+    payu,
+  };
+  const encoded = Buffer.from(JSON.stringify(ticketData)).toString('base64url');
+  const ticket = `${encoded}.${signMobileCheckoutTicket(encoded)}`;
+  const baseUrl = String(process.env.SERVER_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+  res.json({
+    success: true,
+    data: {
+      checkoutUrl: `${baseUrl}/api/v1/payments/payu/mobile-checkout?ticket=${encodeURIComponent(ticket)}`,
+      expiresInSeconds: 300,
+    },
+  });
+});
+
+export const mobilePayuCheckoutPage = catchAsync(async (req, res) => {
+  const ticket = String(req.query.ticket || '');
+  const [encoded, signature, extra] = ticket.split('.');
+  if (!encoded || !signature || extra || !mobileCheckoutSecret()) {
+    throw new AppError('Invalid or expired mobile checkout link.', 400);
+  }
+  const expected = signMobileCheckoutTicket(encoded);
+  const receivedBuffer = Buffer.from(signature, 'hex');
+  const expectedBuffer = Buffer.from(expected, 'hex');
+  if (receivedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(receivedBuffer, expectedBuffer)) {
+    throw new AppError('Invalid or expired mobile checkout link.', 400);
+  }
+
+  let data;
+  try {
+    data = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+  } catch {
+    throw new AppError('Invalid mobile checkout ticket.', 400);
+  }
+  if (!data.expiresAt || data.expiresAt < Date.now() || data.expiresAt > Date.now() + 5 * 60 * 1000 + 5000) {
+    throw new AppError('This checkout link has expired. Return to ServDeal and retry payment.', 410);
+  }
+  const payment = await Payment.findOne({
+    _id: data.paymentId,
+    user: data.userId,
+    gateway: 'payu',
+    status: 'created',
+  }).select('_id amount gatewayOrderId');
+  if (!payment || Number(payment.amount).toFixed(2) !== Number(data.payu?.amount).toFixed(2)
+    || String(payment.gatewayOrderId) !== String(data.payu?.txnid)) {
+    throw new AppError('This payment is no longer available. Refresh your booking and retry.', 409);
+  }
+
+  const action = String(data.payu?.action || '');
+  if (!/^https:\/\/[^/]+\/_payment$/i.test(action)) {
+    throw new AppError('PayU checkout URL is invalid.', 503);
+  }
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[char]));
+  const fields = Object.entries(data.payu)
+    .filter(([key, value]) => key !== 'action' && value !== undefined && value !== null)
+    .map(([key, value]) => `<input type="hidden" name="${escapeHtml(key)}" value="${escapeHtml(value)}">`)
+    .join('');
+  res.set({
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': `default-src 'none'; form-action ${new URL(action).origin}; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'`,
+  });
+  res.type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Secure ServDeal Payment</title><style>body{font-family:system-ui,sans-serif;background:#f6f7f9;color:#10264a;display:grid;min-height:100vh;place-items:center;margin:0}.card{background:white;padding:28px;border-radius:18px;max-width:360px;text-align:center;box-shadow:0 8px 30px #10264a18}button{background:#ff7a00;color:white;border:0;border-radius:10px;padding:13px 22px;font-weight:700}</style></head><body><main class="card"><h2>Secure ServDeal Payment</h2><p>Connecting to PayU securely. Do not close this page.</p><form id="payu-form" method="post" action="${escapeHtml(action)}">${fields}<button type="submit">Continue to PayU</button></form></main><script>document.getElementById('payu-form').submit();</script></body></html>`);
 });
 
 // Verify PayU payment (API endpoint after redirect)
