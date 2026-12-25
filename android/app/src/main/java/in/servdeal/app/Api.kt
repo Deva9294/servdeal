@@ -24,7 +24,8 @@ data class ApiResponse<T>(
     val jobs: List<JobPostDto>? = null,
     val applications: List<JobPostDto>? = null,
     val worker: WorkerProfileDto? = null,
-    val employer: EmployerProfileDto? = null
+    val employer: EmployerProfileDto? = null,
+    val skills: List<SkillDto>? = null
 )
 data class MobileCheckoutTicket(val checkoutUrl: String? = null, val expiresInSeconds: Int? = null)
 data class NotificationItem(
