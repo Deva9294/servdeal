@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import androidx.activity.ComponentActivity
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,6 +62,7 @@ private val Canvas = Color(0xFFF6F7F9)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(246,247,249)
         window.navigationBarColor = android.graphics.Color.WHITE
