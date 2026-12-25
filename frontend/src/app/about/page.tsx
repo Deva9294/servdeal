@@ -24,7 +24,7 @@ export default function AboutPage() {
             <div>
               <h2 className="text-3xl md:text-4xl font-bold text-secondary mb-6">Our Story</h2>
               <p className="text-lg text-gray-700 leading-relaxed mb-4">ServDeal was founded with a simple belief: finding reliable service professionals should be easy, transparent, and trustworthy. Founded by Ravi Pradhan, ServDeal is being built to make finding and booking local service professionals easier, clearer, and more convenient.</p>
-              <p className="text-lg text-gray-700 leading-relaxed">The platform brings customers and service professionals together across a growing catalogue of service categories, with availability checked for each customer's area.</p>
+              <p className="text-lg text-gray-700 leading-relaxed">The platform brings customers and service professionals together across a growing catalogue of service categories, with availability checked for each customer&apos;s area.</p>
             </div>
             <div>
               <h2 className="text-3xl md:text-4xl font-bold text-secondary mb-6">Our Mission</h2>
