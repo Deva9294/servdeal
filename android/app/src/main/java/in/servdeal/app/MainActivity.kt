@@ -37,6 +37,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -422,6 +423,23 @@ class ServViewModel : ViewModel() {
         pendingGpsBookingId = null
         if (grants.values.any { it } && id != null) vm.captureBookingLocation(context, id)
         else vm.message = "Location permission denied."
+    }
+    LaunchedEffect(vm.userRole, vm.bookings) {
+        while (true) {
+            if (vm.userRole == "provider") {
+                val hasLocationPermission =
+                    context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (hasLocationPermission) {
+                    vm.bookings.filter { it.status == "on_the_way" }.mapNotNull { it._id }
+                        .forEach { vm.captureBookingLocation(context, it) }
+                }
+            } else if (vm.userRole == "customer") {
+                vm.bookings.filter { it.status in listOf("upcoming", "on_the_way", "arrived", "in_progress") }
+                    .mapNotNull { it._id }.forEach { vm.loadTracking(it) }
+            }
+            delay(15_000)
+        }
     }
     val proofPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         val bookingId = pendingProofBookingId
