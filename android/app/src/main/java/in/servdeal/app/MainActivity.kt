@@ -1,6 +1,14 @@
 package com.servdeal.app
 
 import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,11 +19,13 @@ import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import androidx.activity.ComponentActivity
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,9 +62,14 @@ private val Canvas = Color(0xFFF6F7F9)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(246,247,249)
         window.navigationBarColor = android.graphics.Color.WHITE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel("servdeal_updates", "ServDeal updates", NotificationManager.IMPORTANCE_DEFAULT)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
         setContent { MaterialTheme(colorScheme = lightColorScheme(primary=Orange, secondary=Navy, background=Canvas)) { ServDealApp() } }
     }
 }
@@ -70,10 +85,110 @@ class ServViewModel : ViewModel() {
     var providerProfile by mutableStateOf<ProviderProfileDto?>(null); private set
     var customerLocation by mutableStateOf<Pair<Double, Double>?>(null); private set
     var nearbyProviders by mutableStateOf<List<ProviderItem>>(emptyList()); private set
+    var notifications by mutableStateOf<List<NotificationItem>>(emptyList()); private set
+    var wallet by mutableStateOf<WalletDto?>(null); private set
+    var walletTransactions by mutableStateOf<List<WalletTxnDto>>(emptyList()); private set
     val trackingByBooking = mutableStateMapOf<String, TrackingDto>()
     init { loadServices() }
+
+    fun restoreSession(context: Context) {
+        val savedToken = SessionStore(context).readAccessToken() ?: return
+        viewModelScope.launch {
+            try {
+                val response = Api.client.me("Bearer $savedToken")
+                val user = response.data ?: response.user ?: throw IllegalStateException("Your saved session has expired. Please sign in again.")
+                token = savedToken
+                userName = user.name ?: "ServDeal User"
+                userRole = user.role ?: "customer"
+                loadBookings()
+                if (userRole == "provider") loadProviderProfile()
+                loadNotifications()
+                loadWallet()
+            } catch (_: Exception) {
+                SessionStore(context).clear()
+                token = null
+                userRole = "guest"
+                userName = "Guest"
+            }
+        }
+    }
     fun loadServices() { viewModelScope.launch { loading=true; try { services=Api.client.services().data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Unable to connect to ServDeal"; } finally { loading=false } } }
-    fun login(email:String,password:String) { viewModelScope.launch { loading=true; try { val r=Api.client.login(mapOf("email" to email,"password" to password)); token=r.token; userName=r.user?.name ?: "ServDeal User"; userRole=r.user?.role ?: "customer"; loadBookings(); if(userRole=="provider") loadProviderProfile(); message="Login successful" } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
+    fun login(context: Context, email:String,password:String) { viewModelScope.launch { loading=true; try {
+        val r=Api.client.login(mapOf("email" to email,"password" to password))
+        val accessToken = r.token ?: throw IllegalStateException("Login response did not include a secure access token.")
+        SessionStore(context).saveAccessToken(accessToken)
+        token=accessToken
+        userName=r.user?.name ?: "ServDeal User"
+        userRole=r.user?.role ?: "customer"
+        loadBookings()
+        if(userRole=="provider") loadProviderProfile()
+        loadNotifications()
+        loadWallet()
+        NotificationSyncWorker.schedule(context)
+        message="Login successful"
+    } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
+
+    fun loadNotifications() {
+        val auth = "Bearer ${token ?: ""}"
+        if (token.isNullOrBlank()) return
+        viewModelScope.launch {
+            try { notifications = Api.client.getNotifications(auth).data ?: emptyList() }
+            catch (e: Exception) { message = e.message ?: "Could not load notifications" }
+        }
+    }
+
+    fun markNotificationsRead() {
+        val auth = "Bearer ${token ?: ""}"
+        val ids = notifications.filter { !it.isRead }.mapNotNull { it._id }
+        if (token.isNullOrBlank() || ids.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                Api.client.markNotificationsRead(auth, mapOf("ids" to ids))
+                notifications = notifications.map { if (it._id in ids) it.copy(isRead = true) else it }
+            } catch (e: Exception) { message = e.message ?: "Could not update notifications" }
+        }
+    }
+
+    fun loadWallet() {
+        val auth = "Bearer ${token ?: ""}"
+        if (token.isNullOrBlank()) return
+        viewModelScope.launch {
+            try {
+                wallet = Api.client.getWallet(auth).data
+                walletTransactions = Api.client.getWalletTransactions(auth).data ?: emptyList()
+            } catch (e: Exception) { message = e.message ?: "Could not load wallet" }
+        }
+    }
+
+    fun topUpWallet(context: Context, amountText: String) {
+        val amount = amountText.toDoubleOrNull()
+        if (amount == null || amount < 1.0 || amount > 100000.0) {
+            message = "Enter a wallet top-up amount between ₹1 and ₹1,00,000."
+            return
+        }
+        viewModelScope.launch {
+            loading = true
+            try {
+                val auth = "Bearer ${token ?: ""}"
+                val order = Api.client.createPaymentOrder(auth, mapOf("purpose" to "wallet", "amount" to amount.toString()))
+                val paymentId = order.paymentId ?: throw IllegalStateException("Secure payment reference was not returned.")
+                val ticket = Api.client.createMobilePayuCheckoutTicket(auth, mapOf("paymentId" to paymentId))
+                val checkoutUrl = ticket.data?.checkoutUrl ?: throw IllegalStateException("Secure PayU checkout could not be created.")
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(checkoutUrl)))
+                message = "Secure PayU checkout opened. Complete payment and return to refresh your wallet."
+            } catch (e: Exception) { message = e.message ?: "Wallet top-up could not be started." }
+            finally { loading = false }
+        }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        val auth = "Bearer ${token ?: ""}"
+        if (token.isNullOrBlank()) return
+        viewModelScope.launch {
+            try { Api.client.updateMe(auth, mapOf("notificationsEnabled" to enabled)) }
+            catch (e: Exception) { message = e.message ?: "Could not save notification preference" }
+        }
+    }
     fun loadProviderProfile() {
         viewModelScope.launch {
             try {
@@ -334,7 +449,7 @@ class ServViewModel : ViewModel() {
             }
         }
     }
-    fun logout(){ token=null; userName="Guest"; userRole="guest"; bookings=emptyList(); providerProfile=null; trackingByBooking.clear() }
+    fun logout(context: Context){ val auth = "Bearer ${token ?: ""}"; viewModelScope.launch { try { if (token != null) Api.client.logout(auth) } catch (_: Exception) {} }; SessionStore(context).clear(); NotificationSyncWorker.cancel(context); token=null; userName="Guest"; userRole="guest"; bookings=emptyList(); providerProfile=null; notifications=emptyList(); wallet=null; walletTransactions=emptyList(); trackingByBooking.clear() }
 }
 
 @Composable fun ServDealApp(vm: ServViewModel = viewModel()) {
@@ -342,34 +457,128 @@ class ServViewModel : ViewModel() {
     var bookingService by remember { mutableStateOf<ServiceItem?>(null) }
     var tab by remember { mutableStateOf(0) }
     var selected by remember { mutableStateOf<ServiceItem?>(null) }
-    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        if (grants.values.any { it }) { if (bookingService != null && vm.userRole == "customer") vm.captureCustomerLocation(context) else vm.captureProviderLocation(context) }
-        else vm.message = "Location permission denied. Allow it to share provider GPS."
-    }
     var showLogin by remember { mutableStateOf(false) }
-    Scaffold(containerColor=Canvas, bottomBar={
-        NavigationBar(containerColor=Color.White) {
-            listOf("Home","Services","Bookings","Account").forEachIndexed { i, label ->
-                NavigationBarItem(selected=tab==i,onClick={tab=i;selected=null},icon={ Icon(when(i){0->Icons.Default.Home;1->Icons.Default.Search;2->Icons.Default.CalendarMonth;else->Icons.Default.Person},null) },label={Text(label)})
+    var notificationsOpen by remember { mutableStateOf(false) }
+    var showOnboarding by remember { mutableStateOf(!context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).getBoolean("onboarding_complete", false)) }
+
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants.values.any { it }) {
+            if (bookingService != null && vm.userRole == "customer") vm.captureCustomerLocation(context)
+            else vm.captureProviderLocation(context)
+        } else vm.message = "Location permission denied. You can allow it later from Android Settings."
+    }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).edit().putBoolean("notifications_enabled", granted).apply()
+        if (vm.token != null) vm.setNotificationsEnabled(granted)
+        vm.message = if (granted) "ServDeal notifications enabled." else "Notifications are off. You can enable them later in Android Settings."
+    }
+
+    LaunchedEffect(Unit) { vm.restoreSession(context) }
+    LaunchedEffect(vm.token) {
+        if (vm.token != null) {
+            vm.loadNotifications()
+            vm.loadWallet()
+            NotificationSyncWorker.schedule(context)
+            val preference = context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).getBoolean("notifications_enabled", false)
+            if (preference) vm.setNotificationsEnabled(true)
+        } else {
+            NotificationSyncWorker.cancel(context)
+        }
+    }
+
+    if (showOnboarding) {
+        OnboardingContent(
+            onEnableNotifications = {
+                if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else {
+                    context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).edit().putBoolean("notifications_enabled", true).apply()
+                    if (vm.token != null) vm.setNotificationsEnabled(true)
+                    vm.message = "ServDeal notifications are enabled."
+                }
+            },
+            onFinish = {
+                context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).edit().putBoolean("onboarding_complete", true).apply()
+                showOnboarding = false
+            }
+        )
+        return
+    }
+
+    Scaffold(containerColor = Canvas, bottomBar = {
+        NavigationBar(containerColor = Color.White) {
+            listOf("Home", "Services", "Bookings", "Wallet", "Account").forEachIndexed { i, label ->
+                NavigationBarItem(
+                    selected = tab == i,
+                    onClick = { tab = i; selected = null; notificationsOpen = false },
+                    icon = {
+                        Icon(when (i) {
+                            0 -> Icons.Default.Home
+                            1 -> Icons.Default.Search
+                            2 -> Icons.Default.CalendarMonth
+                            3 -> Icons.Default.AccountBalanceWallet
+                            else -> Icons.Default.Person
+                        }, null)
+                    },
+                    label = { Text(label) }
+                )
             }
         }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=20.dp, vertical=16.dp),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).background(Orange,CircleShape),contentAlignment=Alignment.Center){Text("S",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Black)}
-                Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)){Text("ServDeal",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=Navy);Text("FIXING PROBLEMS, DELIVERING TRUST",fontSize=8.sp,color=Color.Gray,letterSpacing=1.sp)}
-                IconButton(onClick={ if(vm.token==null) showLogin=true else vm.loadBookings() }) { Icon(Icons.Default.NotificationsNone,null,tint=Navy) }
+            Row(
+                Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(painterResource(R.drawable.servdeal_icon), contentDescription = "ServDeal logo", modifier = Modifier.size(42.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("ServDeal", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
+                    Text("FIXING PROBLEMS, DELIVERING TRUST", fontSize = 8.sp, color = Color.Gray, letterSpacing = 1.sp)
+                }
+                IconButton(onClick = {
+                    if (vm.token == null) showLogin = true
+                    else { notificationsOpen = true; vm.loadNotifications() }
+                }) {
+                    Icon(Icons.Default.NotificationsNone, contentDescription = "Notifications", tint = Navy)
+                }
             }
             when {
-                bookingService!=null -> BookingFlowContent(vm, bookingService!!, context, onBack={bookingService=null}, onRequestLocation={locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))})
-                selected!=null -> ServiceDetail(selected!!, onBack={selected=null}, onLogin={showLogin=true}, loggedIn=vm.token!=null, canBook=vm.token!=null && vm.userRole=="customer", onBook={ bookingService=selected; selected=null })
-                tab==0 || tab==1 -> HomeContent(vm, onSelect={selected=it})
-                tab==2 -> BookingContent(vm, onLogin={showLogin=true})
-                else -> AccountContent(vm,onLogin={showLogin=true},onCaptureLocation={locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))},onToggleOnline={vm.toggleProviderOnline()})
+                notificationsOpen -> NotificationCenterContent(
+                    vm = vm,
+                    onBack = { notificationsOpen = false },
+                    onMarkRead = { vm.markNotificationsRead() },
+                    onRefresh = { vm.loadNotifications() }
+                )
+                bookingService != null -> BookingFlowContent(
+                    vm, bookingService!!, context,
+                    onBack = { bookingService = null },
+                    onRequestLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
+                )
+                selected != null -> ServiceDetail(
+                    selected!!,
+                    onBack = { selected = null },
+                    onLogin = { showLogin = true },
+                    loggedIn = vm.token != null,
+                    canBook = vm.token != null && vm.userRole == "customer",
+                    onBook = { bookingService = selected; selected = null }
+                )
+                tab == 0 || tab == 1 -> HomeContent(vm, onSelect = { selected = it })
+                tab == 2 -> BookingContent(vm, onLogin = { showLogin = true })
+                tab == 3 -> WalletContent(vm, onRefresh = { vm.loadWallet() }, onTopUp = { amount -> vm.topUpWallet(context, amount) })
+                else -> AccountContent(
+                    vm, context,
+                    onLogin = { showLogin = true },
+                    onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
+                    onToggleOnline = { vm.toggleProviderOnline() }
+                )
             }
         }
     }
-    if(showLogin) LoginDialog(onDismiss={showLogin=false},onLogin={e,p->vm.login(e,p);showLogin=false},loading=vm.loading)
+    if (showLogin) LoginDialog(
+        onDismiss = { showLogin = false },
+        onLogin = { email, password -> vm.login(context, email, password); showLogin = false },
+        loading = vm.loading
+    )
 }
 
 @Composable private fun HomeContent(vm:ServViewModel,onSelect:(ServiceItem)->Unit) {
@@ -682,10 +891,10 @@ class ServViewModel : ViewModel() {
     }
 }
 
-@Composable private fun AccountContent(vm:ServViewModel,onLogin:()->Unit,onCaptureLocation:()->Unit,onToggleOnline:()->Unit) {
+@Composable private fun AccountContent(vm:ServViewModel, context: Context, onLogin:()->Unit,onCaptureLocation:()->Unit,onToggleOnline:()->Unit) {
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         Text("My account",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Navy);Spacer(Modifier.height(16.dp))
-        Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.AccountCircle,null,tint=Orange,modifier=Modifier.size(42.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(vm.userName,fontWeight=FontWeight.Bold,color=Navy);Text(if(vm.token==null)"Sign in to sync your account" else "Connected to ServDeal",color=Color.Gray,fontSize=12.sp)};if(vm.token==null)Button(onClick=onLogin,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Login")}else TextButton(onClick={vm.logout()}){Text("Logout",color=Orange)}}}
+        Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.AccountCircle,null,tint=Orange,modifier=Modifier.size(42.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(vm.userName,fontWeight=FontWeight.Bold,color=Navy);Text(if(vm.token==null)"Sign in to sync your account" else "Connected to ServDeal",color=Color.Gray,fontSize=12.sp)};if(vm.token==null)Button(onClick=onLogin,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Login")}else TextButton(onClick={vm.logout(context)}){Text("Logout",color=Orange)}}}
         if (vm.token != null && vm.userRole == "provider") {
             Spacer(Modifier.height(16.dp))
             Card(colors=CardDefaults.cardColors(containerColor=Color.White)) {
@@ -714,4 +923,169 @@ class ServViewModel : ViewModel() {
 @Composable private fun LoginDialog(onDismiss:()->Unit,onLogin:(String,String)->Unit,loading:Boolean) {
     var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
     AlertDialog(onDismissRequest=onDismiss,title={Text("Login to ServDeal")},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){OutlinedTextField(email,{email=it},label={Text("Email")},singleLine=true);OutlinedTextField(password,{password=it},label={Text("Password")},singleLine=true)}},confirmButton={Button(onClick={onLogin(email,password)},enabled=email.isNotBlank()&&password.isNotBlank()&&!loading,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(loading)"Please wait" else "Login")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancel")}})
+}
+
+
+@Composable private fun OnboardingContent(
+    onEnableNotifications: () -> Unit,
+    onFinish: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Spacer(Modifier.height(10.dp))
+        Image(painterResource(R.drawable.servdeal_icon), contentDescription = "ServDeal logo", modifier = Modifier.size(76.dp))
+        Text("Welcome to ServDeal", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
+        Text("Fixing Problems, Delivering Trust", fontSize = 14.sp, color = Orange, fontWeight = FontWeight.SemiBold)
+        Text("Your quick guide to using the app", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Navy)
+        listOf(
+            Triple("1. Explore services", "Browse the live service catalogue and open any service to see details and starting prices.", Icons.Default.Search),
+            Triple("2. Book with confidence", "Sign in, allow location when asked, choose a schedule and address, then select a verified nearby provider.", Icons.Default.LocationOn),
+            Triple("3. Track every booking", "Follow booking updates, provider arrival, service OTPs, payment status and completion from Bookings.", Icons.Default.CalendarMonth),
+            Triple("4. Manage your account", "Check wallet activity, notifications and account details. Providers can manage availability and job requests.", Icons.Default.AccountCircle)
+        ).forEach { item ->
+            Card(colors = CardDefaults.cardColors(containerColor = Canvas), shape = RoundedCornerShape(16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Top) {
+                    Icon(item.third, contentDescription = null, tint = Orange, modifier = Modifier.size(25.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(item.first, fontWeight = FontWeight.Bold, color = Navy)
+                        Text(item.second, color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp)
+                    }
+                }
+            }
+        }
+        Text("Permissions are requested only when needed. Location is used for nearby service matching and booking journeys.", color = Color.Gray, fontSize = 12.sp)
+        OutlinedButton(onClick = onEnableNotifications, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.NotificationsActive, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Enable notifications")
+        }
+        Button(onClick = onFinish, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
+            Text("Get started")
+        }
+    }
+}
+
+@Composable private fun NotificationCenterContent(
+    vm: ServViewModel,
+    onBack: () -> Unit,
+    onMarkRead: () -> Unit,
+    onRefresh: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("‹ Back", Modifier.clickable { onBack() }, color = Orange, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onRefresh) { Text("Refresh", color = Orange) }
+            TextButton(onClick = onMarkRead) { Text("Mark all read", color = Orange) }
+        }
+        Text("Notifications", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy)
+        Text("Booking, payment and account updates from ServDeal", color = Color.Gray, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        if (vm.notifications.isEmpty()) {
+            EmptyState("No notifications yet. New updates will appear here.", onRetry = onRefresh)
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(vm.notifications) { notification ->
+                    Card(colors = CardDefaults.cardColors(containerColor = if (notification.isRead) Color.White else Color(0xFFFFF4EA))) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Top) {
+                            Icon(
+                                when (notification.type) {
+                                    "payment" -> Icons.Default.AccountBalanceWallet
+                                    "booking" -> Icons.Default.EventAvailable
+                                    else -> Icons.Default.Notifications
+                                },
+                                contentDescription = null,
+                                tint = Orange
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(notification.title ?: "ServDeal update", fontWeight = FontWeight.Bold, color = Navy)
+                                Text(notification.message ?: "", color = Color.Gray, fontSize = 13.sp)
+                                Text(notification.createdAt?.take(16)?.replace("T", " ") ?: "", color = Color.Gray, fontSize = 10.sp)
+                            }
+                            if (!notification.isRead) {
+                                Box(Modifier.size(8.dp).background(Orange, CircleShape))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (vm.message.isNotBlank()) Text(vm.message, color = Orange, fontSize = 12.sp)
+    }
+}
+
+@Composable private fun WalletContent(
+    vm: ServViewModel,
+    onRefresh: () -> Unit,
+    onTopUp: (String) -> Unit
+) {
+    var amount by remember { mutableStateOf("500") }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("My wallet", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onRefresh) { Text("Refresh", color = Orange) }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("AVAILABLE BALANCE", color = Color.White.copy(alpha = .7f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("₹${"%.2f".format(vm.wallet?.balance ?: 0.0)}", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Pending: ₹${"%.2f".format(vm.wallet?.pendingBalance ?: 0.0)}", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
+                }
+            }
+        }
+        if (vm.userRole == "customer") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Add money securely", fontWeight = FontWeight.Bold, color = Navy)
+                        OutlinedTextField(
+                            value = amount,
+                            onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(9) },
+                            label = { Text("Amount (₹)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { onTopUp(amount) },
+                            enabled = !vm.loading && (amount.toDoubleOrNull()?.let { it >= 1.0 && it <= 100000.0 } == true),
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Orange)
+                        ) { Text(if (vm.loading) "Please wait…" else "Continue to secure PayU") }
+                        Text("Wallet credits are added only after the verified PayU callback.", color = Color.Gray, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        item { Text("Recent transactions", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy) }
+        if (vm.walletTransactions.isEmpty()) {
+            item { Text("No wallet transactions yet.", color = Color.Gray, fontSize = 13.sp) }
+        } else {
+            items(vm.walletTransactions) { txn ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(txn.description ?: txn.type ?: "Wallet transaction", color = Navy, fontWeight = FontWeight.SemiBold)
+                            Text("${txn.transactionId ?: txn.createdAt?.take(10) ?: ""} · ${txn.status ?: "pending"}", color = Color.Gray, fontSize = 11.sp)
+                        }
+                        Text(
+                            "${if (txn.type == "debit" || txn.type == "payout") "−" else "+"}₹${"%.2f".format(txn.amount)}",
+                            color = if (txn.type == "debit" || txn.type == "payout") Color(0xFFB42318) else Color(0xFF16834A),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+        if (vm.message.isNotBlank()) item { Text(vm.message, color = Orange, fontSize = 12.sp) }
+    }
 }

@@ -1,0 +1,14 @@
+<resources>
+    <style name="Theme.ServDeal" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#FF7A00</item>
+        <item name="android:statusBarColor">#F6F7F9</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="Theme.ServDeal.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#102B63</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/servdeal_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.ServDeal</item>
+    </style>
+</resources>
