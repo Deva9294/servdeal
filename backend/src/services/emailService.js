@@ -5,7 +5,7 @@ const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KE
 const configuredFromEmail = String(process.env.EMAIL_FROM || 'noreply@servdeal.in').trim();
 const formatFromEmail = () => /<[^<>]+>/.test(configuredFromEmail) ? configuredFromEmail : `ServDeal <${configuredFromEmail}>`;
 
-export const isEmailConfigured = () => Boolean(resend && fromEmail);
+export const isEmailConfigured = () => Boolean(resend && configuredFromEmail);
 
 const otpEmailTemplate = (name, otp) => `<!DOCTYPE html>
 <html>
