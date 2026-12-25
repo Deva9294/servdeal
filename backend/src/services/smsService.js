@@ -6,14 +6,14 @@ const BRAND = 'ServDeal';
  * SMS providers: console (dev) | twilio | msg91
  * Set SMS_PROVIDER in .env
  */
-export async function sendSmsOtp(phone, otp) {
+export async function sendSmsOtp(phone, otp, validityMinutes = Number(process.env.OTP_EXPIRE_MINUTES || 10)) {
   const normalized = normalizeIndianPhone(phone);
   if (!normalized) {
     throw new Error('Invalid Indian mobile number. Use 10 digits starting with 6-9.');
   }
 
   const provider = (process.env.SMS_PROVIDER || 'auto').toLowerCase();
-  const message = `Your ${BRAND} OTP is ${otp}. Valid for ${process.env.OTP_EXPIRE_MINUTES || 10} minutes. Do not share with anyone.`;
+  const message = `Your ${BRAND} OTP is ${otp}. Valid for ${Number(validityMinutes) || 10} minutes. Do not share with anyone.`;
 
   if (provider === 'console') {
     if (process.env.NODE_ENV === 'production') {
