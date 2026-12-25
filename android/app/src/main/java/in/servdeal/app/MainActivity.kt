@@ -113,20 +113,49 @@ class ServViewModel : ViewModel() {
         }
     }
     fun loadServices() { viewModelScope.launch { loading=true; try { services=Api.client.services().data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Unable to connect to ServDeal"; } finally { loading=false } } }
+    private fun establishSession(context: Context, response: ApiResponse<Any>) {
+        val accessToken = response.token ?: throw IllegalStateException("Authentication response did not include a secure access token.")
+        SessionStore(context).saveAccessToken(accessToken)
+        token = accessToken
+        userName = response.user?.name ?: "ServDeal User"
+        userRole = response.user?.role ?: "customer"
+        loadBookings()
+        if (userRole == "provider") loadProviderProfile()
+        loadNotifications()
+        if (userRole == "customer" || userRole == "provider") loadWallet()
+        NotificationSyncWorker.schedule(context)
+        message = "Welcome to ServDeal."
+    }
+
     fun login(context: Context, email:String,password:String) { viewModelScope.launch { loading=true; try {
         val r=Api.client.login(mapOf("email" to email,"password" to password))
-        val accessToken = r.token ?: throw IllegalStateException("Login response did not include a secure access token.")
-        SessionStore(context).saveAccessToken(accessToken)
-        token=accessToken
-        userName=r.user?.name ?: "ServDeal User"
-        userRole=r.user?.role ?: "customer"
-        loadBookings()
-        if(userRole=="provider") loadProviderProfile()
-        loadNotifications()
-        loadWallet()
-        NotificationSyncWorker.schedule(context)
-        message="Login successful"
+        establishSession(context, r)
     } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
+
+    fun sendPhoneOtp(phone: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.sendPhoneOtp(mapOf("phone" to phone.trim()))
+        message = r.message ?: "If the number is eligible, an OTP has been sent."
+    } catch(e:Exception) { message = e.message ?: "Could not send mobile OTP." } finally { loading=false } } }
+
+    fun verifyPhoneOtp(context: Context, phone: String, otp: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.verifyPhoneOtp(mapOf("phone" to phone.trim(), "otp" to otp.trim()))
+        establishSession(context, r)
+    } catch(e:Exception) { message = e.message ?: "Mobile OTP verification failed." } finally { loading=false } } }
+
+    fun sendEmailOtp(email: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.sendEmailOtp(mapOf("email" to email.trim()))
+        message = r.message ?: "If an account exists, an OTP has been sent to the email."
+    } catch(e:Exception) { message = e.message ?: "Could not send email OTP." } finally { loading=false } } }
+
+    fun verifyEmailOtp(context: Context, email: String, otp: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.verifyEmailOtp(mapOf("email" to email.trim(), "otp" to otp.trim()))
+        establishSession(context, r)
+    } catch(e:Exception) { message = e.message ?: "Email OTP verification failed." } finally { loading=false } } }
+
+    fun register(context: Context, name: String, email: String, phone: String, password: String, role: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.register(mapOf("name" to name.trim(), "email" to email.trim(), "phone" to phone.trim(), "password" to password, "role" to role))
+        establishSession(context, r)
+    } catch(e:Exception) { message = e.message ?: "Registration failed." } finally { loading=false } } }
 
     fun loadNotifications() {
         val auth = "Bearer ${token ?: ""}"
