@@ -235,6 +235,7 @@ fun EmployerWorkspace(vm: ServViewModel, context: Context, tab: Int, onRequestLo
                             FilterChip(selected = paymentType == value, onClick = { paymentType = value }, label = { Text(value) })
                         }
                     }
+                    if (vm.customerLocation == null) Text("GPS location is required so workers can discover this job within the nearby search radius.", color = Color.Gray, fontSize = 11.sp)
                     Button(
                         onClick = { scope.launch {
                             try {
@@ -250,7 +251,7 @@ fun EmployerWorkspace(vm: ServViewModel, context: Context, tab: Int, onRequestLo
                                 jobs = Api.client.myJobs(auth).jobs ?: jobs
                             } catch (e: Exception) { vm.message = e.message ?: "Could not post job" }
                         } },
-                        enabled = title.isNotBlank() && city.isNotBlank() && profile != null,
+                        enabled = title.isNotBlank() && city.isNotBlank() && profile != null && vm.customerLocation != null,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = RoleOrange)
                     ) { Text("Publish job") }
