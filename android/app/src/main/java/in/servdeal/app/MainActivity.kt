@@ -106,10 +106,11 @@ class ServViewModel : ViewModel() {
                 loadBookings()
                 if (userRole == "provider") loadProviderProfile()
                 loadNotifications()
-                loadWallet()
+                if (userRole == "customer" || userRole == "provider") loadWallet()
             } catch (_: Exception) {
                 SessionStore(context).clear()
                 token = null
+                userId = null
                 userRole = "guest"
                 userName = "Guest"
             }
