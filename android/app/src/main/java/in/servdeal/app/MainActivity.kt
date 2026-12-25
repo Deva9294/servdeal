@@ -157,6 +157,16 @@ class ServViewModel : ViewModel() {
         establishSession(context, r)
     } catch(e:Exception) { message = e.message ?: "Email OTP verification failed." } finally { loading=false } } }
 
+    fun forgotPassword(email: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.forgotPassword(mapOf("email" to email.trim()))
+        message = r.message ?: "If the account exists, a password reset OTP has been sent."
+    } catch(e: Exception) { message = e.message ?: "Could not send password reset OTP." } finally { loading=false } } }
+
+    fun resetPassword(email: String, otp: String, newPassword: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.resetPassword(mapOf("email" to email.trim(), "otp" to otp.trim(), "password" to newPassword))
+        message = r.message ?: "Password updated. You can now sign in."
+    } catch(e: Exception) { message = e.message ?: "Password reset failed." } finally { loading=false } } }
+
     fun register(context: Context, name: String, email: String, phone: String, password: String, role: String) { viewModelScope.launch { loading=true; try {
         val r = Api.client.register(mapOf("name" to name.trim(), "email" to email.trim(), "phone" to phone.trim(), "password" to password, "role" to role))
         establishSession(context, r)
@@ -638,6 +648,8 @@ class ServViewModel : ViewModel() {
         onSendEmailOtp = { email -> vm.sendEmailOtp(email) },
         onVerifyEmailOtp = { email, otp -> vm.verifyEmailOtp(context, email, otp); showLogin = false },
         onRegister = { name, email, phone, password, role -> vm.register(context, name, email, phone, password, role); showLogin = false },
+        onForgotPassword = { email -> vm.forgotPassword(email) },
+        onResetPassword = { email, otp, password -> vm.resetPassword(email, otp, password); showLogin = false },
         loading = vm.loading,
         message = vm.message
     )
@@ -1321,6 +1333,8 @@ class ServViewModel : ViewModel() {
     onSendEmailOtp: (String) -> Unit,
     onVerifyEmailOtp: (String, String) -> Unit,
     onRegister: (String, String, String, String, String) -> Unit,
+    onForgotPassword: (String) -> Unit,
+    onResetPassword: (String, String, String) -> Unit,
     loading: Boolean,
     message: String
 ) {
@@ -1333,6 +1347,9 @@ class ServViewModel : ViewModel() {
     var emailOtpSent by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var role by remember { mutableStateOf("customer") }
+    var resetOtp by remember { mutableStateOf("") }
+    var resetPassword by remember { mutableStateOf("") }
+    var resetOtpSent by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1343,7 +1360,7 @@ class ServViewModel : ViewModel() {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
-                    listOf("Password", "Mobile OTP", "Email OTP", "Register").forEachIndexed { index, label ->
+                    listOf("Password", "Mobile OTP", "Email OTP", "Register", "Reset").forEachIndexed { index, label ->
                         Tab(selected = tab == index, onClick = { tab = index }, text = { Text(label, fontSize = 11.sp) })
                     }
                 }
@@ -1369,7 +1386,7 @@ class ServViewModel : ViewModel() {
                             Button(onClick = { onVerifyEmailOtp(email.trim(), otp) }, enabled = otp.length == 6 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Verify and continue") }
                         }
                     }
-                    else -> {
+                    3 -> {
                         OutlinedTextField(name, { name = it }, label = { Text("Full name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(phone, { phone = it.filter(Char::isDigit).take(10) }, label = { Text("10-digit mobile number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1383,6 +1400,15 @@ class ServViewModel : ViewModel() {
                             }
                         }
                         Button(onClick = { onRegister(name, email, phone, password, role) }, enabled = name.isNotBlank() && email.contains("@") && phone.length == 10 && password.length >= 8 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Create account") }
+                    }
+                    else -> {
+                        OutlinedTextField(email, { email = it; resetOtpSent = false }, label = { Text("Registered email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { onForgotPassword(email); resetOtpSent = true }, enabled = email.contains("@") && !loading, modifier = Modifier.fillMaxWidth()) { Text("Send password reset OTP") }
+                        if (resetOtpSent) {
+                            OutlinedTextField(resetOtp, { resetOtp = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit reset OTP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(resetPassword, { resetPassword = it }, label = { Text("New password (8+ characters)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                            Button(onClick = { onResetPassword(email, resetOtp, resetPassword) }, enabled = resetOtp.length == 6 && resetPassword.length >= 8 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Update password") }
+                        }
                     }
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Orange)
