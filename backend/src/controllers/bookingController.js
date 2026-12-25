@@ -357,7 +357,8 @@ export const getMyBookings = catchAsync(async (req, res) => {
 
   const bookings = await Booking.find(filter)
     .populate('service', 'name slug icon')
-    .populate({ path: 'provider', select: 'fullName shopName profilePicture phone' })
+    .populate('customer', 'name avatar')
+    .populate({ path: 'provider', select: 'fullName shopName profilePicture phone user', populate: { path: 'user', select: 'name avatar' } })
     .sort('-createdAt');
   res.json({ success: true, data: bookings });
 });

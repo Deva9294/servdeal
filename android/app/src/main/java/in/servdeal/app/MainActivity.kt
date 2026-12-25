@@ -79,6 +79,7 @@ class ServViewModel : ViewModel() {
     var services by mutableStateOf<List<ServiceItem>>(emptyList()); private set
     var bookings by mutableStateOf<List<BookingItem>>(emptyList()); private set
     var token by mutableStateOf<String?>(null); private set
+    var userId by mutableStateOf<String?>(null); private set
     var userName by mutableStateOf("Guest"); private set
     var userRole by mutableStateOf("guest"); private set
     var loading by mutableStateOf(false); private set
@@ -100,14 +101,16 @@ class ServViewModel : ViewModel() {
                 val user = response.data ?: response.user ?: throw IllegalStateException("Your saved session has expired. Please sign in again.")
                 token = savedToken
                 userName = user.name ?: "ServDeal User"
+                userId = user.id ?: user._id
                 userRole = user.role ?: "customer"
                 loadBookings()
                 if (userRole == "provider") loadProviderProfile()
                 loadNotifications()
-                loadWallet()
+                if (userRole == "customer" || userRole == "provider") loadWallet()
             } catch (_: Exception) {
                 SessionStore(context).clear()
                 token = null
+                userId = null
                 userRole = "guest"
                 userName = "Guest"
             }
@@ -119,6 +122,7 @@ class ServViewModel : ViewModel() {
         SessionStore(context).saveAccessToken(accessToken)
         token = accessToken
         userName = response.user?.name ?: "ServDeal User"
+        userId = response.user?.id ?: response.user?._id
         userRole = response.user?.role ?: "customer"
         loadBookings()
         if (userRole == "provider") loadProviderProfile()
@@ -152,6 +156,16 @@ class ServViewModel : ViewModel() {
         val r = Api.client.verifyEmailOtp(mapOf("email" to email.trim(), "otp" to otp.trim()))
         establishSession(context, r)
     } catch(e:Exception) { message = e.message ?: "Email OTP verification failed." } finally { loading=false } } }
+
+    fun forgotPassword(email: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.forgotPassword(mapOf("email" to email.trim()))
+        message = r.message ?: "If the account exists, a password reset OTP has been sent."
+    } catch(e: Exception) { message = e.message ?: "Could not send password reset OTP." } finally { loading=false } } }
+
+    fun resetPassword(email: String, otp: String, newPassword: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.resetPassword(mapOf("email" to email.trim(), "otp" to otp.trim(), "password" to newPassword))
+        message = r.message ?: "Password updated. You can now sign in."
+    } catch(e: Exception) { message = e.message ?: "Password reset failed." } finally { loading=false } } }
 
     fun register(context: Context, name: String, email: String, phone: String, password: String, role: String) { viewModelScope.launch { loading=true; try {
         val r = Api.client.register(mapOf("name" to name.trim(), "email" to email.trim(), "phone" to phone.trim(), "password" to password, "role" to role))
@@ -481,7 +495,7 @@ class ServViewModel : ViewModel() {
             }
         }
     }
-    fun logout(context: Context){ val auth = "Bearer ${token ?: ""}"; viewModelScope.launch { try { if (token != null) Api.client.logout(auth) } catch (_: Exception) {} }; SessionStore(context).clear(); NotificationSyncWorker.cancel(context); token=null; userName="Guest"; userRole="guest"; bookings=emptyList(); providerProfile=null; notifications=emptyList(); wallet=null; walletTransactions=emptyList(); trackingByBooking.clear() }
+    fun logout(context: Context){ val auth = "Bearer ${token ?: ""}"; viewModelScope.launch { try { if (token != null) Api.client.logout(auth) } catch (_: Exception) {} }; SessionStore(context).clear(); NotificationSyncWorker.cancel(context); token=null; userId=null; userName="Guest"; userRole="guest"; bookings=emptyList(); providerProfile=null; notifications=emptyList(); wallet=null; walletTransactions=emptyList(); trackingByBooking.clear() }
 }
 
 @Composable fun ServDealApp(vm: ServViewModel = viewModel()) {
@@ -544,7 +558,7 @@ class ServViewModel : ViewModel() {
         "provider" -> listOf("Bookings", "Services", "Payouts", "Account")
         "worker" -> listOf("Find Jobs", "Applications", "Profile", "Account")
         "employer" -> listOf("My Jobs", "Post Job", "Profile", "Account")
-        "admin", "superadmin" -> listOf("Overview", "Payouts", "Account")
+        "admin", "superadmin" -> listOf("Overview", "Payouts", "Refunds", "Account")
         else -> listOf("Home", "Services", "Bookings", "Wallet", "Account")
     }
 
@@ -560,6 +574,7 @@ class ServViewModel : ViewModel() {
                             "Services", "Find Jobs" -> Icons.Default.Search
                             "Bookings", "Applications" -> Icons.Default.CalendarMonth
                             "Wallet", "Payouts" -> Icons.Default.AccountBalanceWallet
+                            "Refunds" -> Icons.Default.ReceiptLong
                             "My Jobs", "Post Job" -> Icons.Default.Work
                             else -> Icons.Default.Person
                         }, null)
@@ -615,7 +630,7 @@ class ServViewModel : ViewModel() {
                 }
                 vm.userRole == "worker" -> if (tab == 3) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else WorkerWorkspace(vm, context, tab, onRequestLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) })
                 vm.userRole == "employer" -> if (tab == 3) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else EmployerWorkspace(vm, context, tab, onRequestLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) })
-                vm.userRole == "admin" || vm.userRole == "superadmin" -> if (tab == 2) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else AdminWorkspace(vm, tab)
+                vm.userRole == "admin" || vm.userRole == "superadmin" -> if (tab == 3) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else AdminWorkspace(vm, tab)
                 else -> when (tab) {
                     0, 1 -> HomeContent(vm, onSelect = { selected = it })
                     2 -> BookingContent(vm, onLogin = { showLogin = true })
@@ -633,6 +648,8 @@ class ServViewModel : ViewModel() {
         onSendEmailOtp = { email -> vm.sendEmailOtp(email) },
         onVerifyEmailOtp = { email, otp -> vm.verifyEmailOtp(context, email, otp); showLogin = false },
         onRegister = { name, email, phone, password, role -> vm.register(context, name, email, phone, password, role); showLogin = false },
+        onForgotPassword = { email -> vm.forgotPassword(email) },
+        onResetPassword = { email, otp, password -> vm.resetPassword(email, otp, password); showLogin = false },
         loading = vm.loading,
         message = vm.message
     )
@@ -678,6 +695,30 @@ class ServViewModel : ViewModel() {
 
 @Composable private fun BookingContent(vm: ServViewModel, onLogin: () -> Unit) {
     val context = LocalContext.current
+    val auth = "Bearer ${vm.token ?: ""}"
+    val scope = rememberCoroutineScope()
+    var refunds by remember { mutableStateOf<List<RefundDto>>(emptyList()) }
+    var refundBookingId by remember { mutableStateOf<String?>(null) }
+    var refundReason by remember { mutableStateOf("") }
+    var refundAmount by remember { mutableStateOf("") }
+    var reviewBookingId by remember { mutableStateOf<String?>(null) }
+    var reviewRating by remember { mutableIntStateOf(5) }
+    var reviewComment by remember { mutableStateOf("") }
+    var activeChat by remember { mutableStateOf<ChatDto?>(null) }
+    var chatMessage by remember { mutableStateOf("") }
+    LaunchedEffect(vm.token) {
+        if (!vm.token.isNullOrBlank()) {
+            try { refunds = Api.client.getMyRefunds(auth).data ?: emptyList() } catch (e: Exception) { vm.message = e.message ?: "Could not load refund history" }
+        }
+    }
+    LaunchedEffect(activeChat?._id) {
+        val chatId = activeChat?._id ?: return@LaunchedEffect
+        while (true) {
+            delay(7000)
+            try { activeChat = Api.client.getChats(auth).data?.firstOrNull { it._id == chatId } ?: activeChat }
+            catch (_: Exception) { }
+        }
+    }
     var pendingProofBookingId by remember { mutableStateOf<String?>(null) }
     var pendingCompletionOtp by remember { mutableStateOf("") }
     var otpDialogBookingId by remember { mutableStateOf<String?>(null) }
@@ -741,6 +782,23 @@ class ServViewModel : ViewModel() {
                             Text(booking.bookingId ?: "ServDeal booking", fontWeight = FontWeight.Bold, color = Navy)
                             Text(booking.status ?: "pending", color = Orange)
                             Text(booking.category ?: booking.service?.name ?: "Home service", color = Color.Gray)
+                            if (vm.userRole == "customer" || vm.userRole == "provider") {
+                                val chatParticipantId = if (vm.userRole == "customer") booking.provider?.user?._id ?: booking.provider?.user?.id else booking.customer?._id ?: booking.customer?.id
+                                if (!booking._id.isNullOrBlank() && !chatParticipantId.isNullOrBlank()) {
+                                    TextButton(onClick = { scope.launch {
+                                        try {
+                                            activeChat = Api.client.getOrCreateChat(auth, mapOf("bookingId" to booking._id, "participantId" to chatParticipantId)).data
+                                            chatMessage = ""
+                                        } catch (e: Exception) { vm.message = e.message ?: "Could not open booking chat" }
+                                    } }) { Text("Chat with ${if (vm.userRole == "customer") "provider" else "customer"}", color = Orange) }
+                                }
+                            }
+                            if (vm.userRole == "customer" && booking.status == "completed" && booking.customerRating == null && !booking._id.isNullOrBlank()) {
+                                TextButton(onClick = { reviewBookingId = booking._id; reviewRating = 5; reviewComment = "" }) { Text("Rate this service", color = Orange) }
+                            }
+                            if (vm.userRole == "customer" && booking.status !in listOf("completed", "paid") && (booking.paymentStatus == "paid" || booking.finalPaymentStatus == "paid") && !booking._id.isNullOrBlank()) {
+                                TextButton(onClick = { refundBookingId = booking._id; refundReason = ""; refundAmount = "" }) { Text("Request refund", color = Color(0xFFB42318)) }
+                            }
                             if (vm.userRole != "provider" && booking.status in listOf("upcoming", "on_the_way", "arrived", "in_progress")) {
                                 val id = booking._id
                                 if (id != null) {
@@ -812,8 +870,118 @@ class ServViewModel : ViewModel() {
                         }
                     }
                 }
+                if (refunds.isNotEmpty()) {
+                    item { Text("Refund history", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy) }
+                    items(refunds) { refund ->
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Refund · ${refund.booking?.bookingId ?: refund._id ?: ""}", color = Navy, fontWeight = FontWeight.Bold)
+                                Text("₹${"%.2f".format(refund.amount)} · ${refund.status ?: "pending"} · ${refund.refundMethod ?: "wallet"}", color = Orange)
+                                Text(refund.reason ?: "", color = Color.Gray, fontSize = 12.sp)
+                                Text("Wallet credit is issued only after Admin processes an approved request.", color = Color.Gray, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+    if (activeChat != null) {
+        AlertDialog(
+            onDismissRequest = { activeChat = null },
+            title = { Text("Booking chat", color = Navy) },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Booking: ${activeChat?.booking ?: ""}", color = Color.Gray, fontSize = 10.sp)
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        activeChat?.messages.orEmpty().takeLast(60).forEach { msg ->
+                            val senderId = msg.sender?.id ?: msg.sender?._id
+                            val mine = senderId != null && senderId == vm.userId
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+                                Card(colors = CardDefaults.cardColors(containerColor = if (mine) Color(0xFFFFF0E3) else Color(0xFFF2F4F7))) {
+                                    Column(Modifier.widthIn(max = 250.dp).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(if (mine) "You" else msg.sender?.name ?: "ServDeal user", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Navy)
+                                        Text(msg.text ?: "", color = Navy, fontSize = 13.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(chatMessage, { chatMessage = it.take(4000) }, label = { Text("Write a message") }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val id = activeChat?._id ?: return@Button
+                    val textToSend = chatMessage.trim()
+                    if (textToSend.isNotEmpty()) scope.launch {
+                        try {
+                            activeChat = Api.client.sendChatMessage(auth, id, mapOf("text" to textToSend)).data ?: activeChat
+                            chatMessage = ""
+                        } catch (e: Exception) { vm.message = e.message ?: "Message could not be sent." }
+                    }
+                }, enabled = chatMessage.trim().isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Send") }
+            },
+            dismissButton = { TextButton(onClick = { activeChat = null }) { Text("Close") } }
+        )
+    }
+    if (refundBookingId != null) {
+        AlertDialog(
+            onDismissRequest = { refundBookingId = null },
+            title = { Text("Request a refund") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Refund requests are reviewed by ServDeal Admin. Approved refunds are credited to your ServDeal wallet.", color = Color.Gray, fontSize = 12.sp)
+                    OutlinedTextField(refundReason, { refundReason = it.take(1000) }, label = { Text("Reason for refund") }, minLines = 3)
+                    OutlinedTextField(refundAmount, { refundAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(9) }, label = { Text("Amount ₹ (optional; leave blank for remaining eligible amount)") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val id = refundBookingId ?: return@Button
+                    scope.launch {
+                        try {
+                            val body = mutableMapOf<String, Any>("bookingId" to id, "reason" to refundReason.trim())
+                            refundAmount.toDoubleOrNull()?.let { body["amount"] = it }
+                            Api.client.requestRefund(auth, body)
+                            refunds = Api.client.getMyRefunds(auth).data ?: refunds
+                            refundBookingId = null
+                            vm.message = "Refund request submitted for Admin review."
+                        } catch (e: Exception) { vm.message = e.message ?: "Refund request failed." }
+                    }
+                }, enabled = refundReason.trim().length >= 5) { Text("Submit request") }
+            },
+            dismissButton = { TextButton(onClick = { refundBookingId = null }) { Text("Cancel") } }
+        )
+    }
+    if (reviewBookingId != null) {
+        AlertDialog(
+            onDismissRequest = { reviewBookingId = null },
+            title = { Text("Rate your service") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your review helps customers choose trusted professionals.", color = Color.Gray, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        (1..5).forEach { score -> FilterChip(selected = reviewRating == score, onClick = { reviewRating = score }, label = { Text("$score ★") }) }
+                    }
+                    OutlinedTextField(reviewComment, { reviewComment = it.take(1000) }, label = { Text("Your review (optional)") }, minLines = 3)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val id = reviewBookingId ?: return@Button
+                    scope.launch {
+                        try {
+                            Api.client.createReview(auth, mapOf("booking" to id, "rating" to reviewRating, "comment" to reviewComment.trim()))
+                            vm.loadBookings()
+                            reviewBookingId = null
+                            vm.message = "Thank you. Your review has been submitted."
+                        } catch (e: Exception) { vm.message = e.message ?: "Could not submit review." }
+                    }
+                }) { Text("Submit review") }
+            },
+            dismissButton = { TextButton(onClick = { reviewBookingId = null }) { Text("Cancel") } }
+        )
     }
     if (otpDialogBookingId != null) {
         AlertDialog(
@@ -1165,6 +1333,8 @@ class ServViewModel : ViewModel() {
     onSendEmailOtp: (String) -> Unit,
     onVerifyEmailOtp: (String, String) -> Unit,
     onRegister: (String, String, String, String, String) -> Unit,
+    onForgotPassword: (String) -> Unit,
+    onResetPassword: (String, String, String) -> Unit,
     loading: Boolean,
     message: String
 ) {
@@ -1177,6 +1347,9 @@ class ServViewModel : ViewModel() {
     var emailOtpSent by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var role by remember { mutableStateOf("customer") }
+    var resetOtp by remember { mutableStateOf("") }
+    var resetPassword by remember { mutableStateOf("") }
+    var resetOtpSent by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1187,7 +1360,7 @@ class ServViewModel : ViewModel() {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
-                    listOf("Password", "Mobile OTP", "Email OTP", "Register").forEachIndexed { index, label ->
+                    listOf("Password", "Mobile OTP", "Email OTP", "Register", "Reset").forEachIndexed { index, label ->
                         Tab(selected = tab == index, onClick = { tab = index }, text = { Text(label, fontSize = 11.sp) })
                     }
                 }
@@ -1213,7 +1386,7 @@ class ServViewModel : ViewModel() {
                             Button(onClick = { onVerifyEmailOtp(email.trim(), otp) }, enabled = otp.length == 6 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Verify and continue") }
                         }
                     }
-                    else -> {
+                    3 -> {
                         OutlinedTextField(name, { name = it }, label = { Text("Full name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(phone, { phone = it.filter(Char::isDigit).take(10) }, label = { Text("10-digit mobile number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1227,6 +1400,15 @@ class ServViewModel : ViewModel() {
                             }
                         }
                         Button(onClick = { onRegister(name, email, phone, password, role) }, enabled = name.isNotBlank() && email.contains("@") && phone.length == 10 && password.length >= 8 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Create account") }
+                    }
+                    else -> {
+                        OutlinedTextField(email, { email = it; resetOtpSent = false }, label = { Text("Registered email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { onForgotPassword(email); resetOtpSent = true }, enabled = email.contains("@") && !loading, modifier = Modifier.fillMaxWidth()) { Text("Send password reset OTP") }
+                        if (resetOtpSent) {
+                            OutlinedTextField(resetOtp, { resetOtp = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit reset OTP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(resetPassword, { resetPassword = it }, label = { Text("New password (8+ characters)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                            Button(onClick = { onResetPassword(email, resetOtp, resetPassword) }, enabled = resetOtp.length == 6 && resetPassword.length >= 8 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Update password") }
+                        }
                     }
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Orange)
