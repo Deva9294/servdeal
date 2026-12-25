@@ -108,12 +108,14 @@ interface ServDealApi {
     @GET("bookings/provider") suspend fun providerBookings(@Header("Authorization") token: String): ApiResponse<List<BookingItem>>
     @POST("bookings") suspend fun createBooking(@Header("Authorization") token: String, @Body request: CreateBookingRequest): ApiResponse<BookingItem>
     @POST("payments/payu/mobile-checkout-ticket") suspend fun createMobilePayuCheckoutTicket(@Header("Authorization") token: String, @Body body: Map<String, String>): ApiResponse<MobileCheckoutTicket>
+    @POST("bookings/{id}/start-otp") suspend fun requestStartOtp(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<Map<String, Any>>
+    @POST("bookings/{id}/completion-otp") suspend fun requestCompletionOtp(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<Map<String, Any>>
     @GET("bookings/{id}/tracking") suspend fun bookingTracking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<TrackingDto>
     @POST("bookings/{id}/accept") suspend fun acceptBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
     @POST("bookings/{id}/reject") suspend fun rejectBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
     @POST("bookings/{id}/start") suspend fun startBooking(@Header("Authorization") token: String, @Path("id") id: String, @Body location: Map<String, Double>): ApiResponse<BookingItem>
     @POST("bookings/{id}/arrived") suspend fun markArrived(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
-    @POST("bookings/{id}/work/start") suspend fun startWork(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
+    @POST("bookings/{id}/work/start") suspend fun startWork(@Header("Authorization") token: String, @Path("id") id: String, @Body body: Map<String, String>): ApiResponse<BookingItem>
     @PATCH("bookings/{id}/location") suspend fun updateBookingLocation(@Header("Authorization") token: String, @Path("id") id: String, @Body location: Map<String, Double>): ApiResponse<Any>
     @Multipart
     @POST("bookings/{id}/work-photos")
@@ -122,7 +124,7 @@ interface ServDealApi {
         @Path("id") id: String,
         @Part photo: MultipartBody.Part
     ): ApiResponse<Any>
-    @POST("bookings/{id}/complete") suspend fun completeBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
+    @POST("bookings/{id}/complete") suspend fun completeBooking(@Header("Authorization") token: String, @Path("id") id: String, @Body body: Map<String, String>): ApiResponse<BookingItem>
     @POST("bookings/{id}/cash-payment/received") suspend fun confirmCashPayment(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
 }
 object Api {
