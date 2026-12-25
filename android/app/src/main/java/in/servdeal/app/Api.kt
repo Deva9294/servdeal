@@ -113,7 +113,7 @@ data class AdminDashboardDto(
     val failedPaymentsToday: Int = 0
 )
 data class PayuDto(val action: String? = null, val udf3: String? = null)
-data class UserDto(val id: String? = null, val _id: String? = null, val name: String? = null, val email: String? = null, val phone: String? = null, val role: String? = null)
+data class UserDto(val id: String? = null, val _id: String? = null, val name: String? = null, val email: String? = null, val phone: String? = null, val role: String? = null, val city: String? = null, val state: String? = null, val preferredLanguage: String? = null, val notificationsEnabled: Boolean? = null)
 data class ServiceItem(val _id: String? = null, val name: String? = null, val slug: String? = null, val icon: String? = null, val description: String? = null, val shortDescription: String? = null, val basePrice: Double? = null)
 data class ProviderItem(
     val _id: String? = null,
