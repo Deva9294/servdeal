@@ -1,6 +1,12 @@
 package com.servdeal.app
 
 import android.Manifest
+import android.app.NotificationManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -70,10 +76,110 @@ class ServViewModel : ViewModel() {
     var providerProfile by mutableStateOf<ProviderProfileDto?>(null); private set
     var customerLocation by mutableStateOf<Pair<Double, Double>?>(null); private set
     var nearbyProviders by mutableStateOf<List<ProviderItem>>(emptyList()); private set
+    var notifications by mutableStateOf<List<NotificationItem>>(emptyList()); private set
+    var wallet by mutableStateOf<WalletDto?>(null); private set
+    var walletTransactions by mutableStateOf<List<WalletTxnDto>>(emptyList()); private set
     val trackingByBooking = mutableStateMapOf<String, TrackingDto>()
     init { loadServices() }
+
+    fun restoreSession(context: Context) {
+        val savedToken = SessionStore(context).readAccessToken() ?: return
+        viewModelScope.launch {
+            try {
+                val response = Api.client.me("Bearer $savedToken")
+                val user = response.data ?: response.user ?: throw IllegalStateException("Your saved session has expired. Please sign in again.")
+                token = savedToken
+                userName = user.name ?: "ServDeal User"
+                userRole = user.role ?: "customer"
+                loadBookings()
+                if (userRole == "provider") loadProviderProfile()
+                loadNotifications()
+                loadWallet()
+            } catch (_: Exception) {
+                SessionStore(context).clear()
+                token = null
+                userRole = "guest"
+                userName = "Guest"
+            }
+        }
+    }
     fun loadServices() { viewModelScope.launch { loading=true; try { services=Api.client.services().data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Unable to connect to ServDeal"; } finally { loading=false } } }
-    fun login(email:String,password:String) { viewModelScope.launch { loading=true; try { val r=Api.client.login(mapOf("email" to email,"password" to password)); token=r.token; userName=r.user?.name ?: "ServDeal User"; userRole=r.user?.role ?: "customer"; loadBookings(); if(userRole=="provider") loadProviderProfile(); message="Login successful" } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
+    fun login(context: Context, email:String,password:String) { viewModelScope.launch { loading=true; try {
+        val r=Api.client.login(mapOf("email" to email,"password" to password))
+        val accessToken = r.token ?: throw IllegalStateException("Login response did not include a secure access token.")
+        SessionStore(context).saveAccessToken(accessToken)
+        token=accessToken
+        userName=r.user?.name ?: "ServDeal User"
+        userRole=r.user?.role ?: "customer"
+        loadBookings()
+        if(userRole=="provider") loadProviderProfile()
+        loadNotifications()
+        loadWallet()
+        NotificationSyncWorker.schedule(context)
+        message="Login successful"
+    } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
+
+    fun loadNotifications() {
+        val auth = "Bearer ${token ?: ""}"
+        if (token.isNullOrBlank()) return
+        viewModelScope.launch {
+            try { notifications = Api.client.getNotifications(auth).data ?: emptyList() }
+            catch (e: Exception) { message = e.message ?: "Could not load notifications" }
+        }
+    }
+
+    fun markNotificationsRead() {
+        val auth = "Bearer ${token ?: ""}"
+        val ids = notifications.filter { !it.isRead }.mapNotNull { it._id }
+        if (token.isNullOrBlank() || ids.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                Api.client.markNotificationsRead(auth, mapOf("ids" to ids))
+                notifications = notifications.map { if (it._id in ids) it.copy(isRead = true) else it }
+            } catch (e: Exception) { message = e.message ?: "Could not update notifications" }
+        }
+    }
+
+    fun loadWallet() {
+        val auth = "Bearer ${token ?: ""}"
+        if (token.isNullOrBlank()) return
+        viewModelScope.launch {
+            try {
+                wallet = Api.client.getWallet(auth).data
+                walletTransactions = Api.client.getWalletTransactions(auth).data ?: emptyList()
+            } catch (e: Exception) { message = e.message ?: "Could not load wallet" }
+        }
+    }
+
+    fun topUpWallet(context: Context, amountText: String) {
+        val amount = amountText.toDoubleOrNull()
+        if (amount == null || amount < 1.0 || amount > 100000.0) {
+            message = "Enter a wallet top-up amount between ₹1 and ₹1,00,000."
+            return
+        }
+        viewModelScope.launch {
+            loading = true
+            try {
+                val auth = "Bearer ${token ?: ""}"
+                val order = Api.client.createPaymentOrder(auth, mapOf("purpose" to "wallet", "amount" to amount.toString()))
+                val paymentId = order.paymentId ?: throw IllegalStateException("Secure payment reference was not returned.")
+                val ticket = Api.client.createMobilePayuCheckoutTicket(auth, mapOf("paymentId" to paymentId))
+                val checkoutUrl = ticket.data?.checkoutUrl ?: throw IllegalStateException("Secure PayU checkout could not be created.")
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(checkoutUrl)))
+                message = "Secure PayU checkout opened. Complete payment and return to refresh your wallet."
+            } catch (e: Exception) { message = e.message ?: "Wallet top-up could not be started." }
+            finally { loading = false }
+        }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        val auth = "Bearer ${token ?: ""}"
+        if (token.isNullOrBlank()) return
+        viewModelScope.launch {
+            try { Api.client.updateMe(auth, mapOf("notificationsEnabled" to enabled)) }
+            catch (e: Exception) { message = e.message ?: "Could not save notification preference" }
+        }
+    }
     fun loadProviderProfile() {
         viewModelScope.launch {
             try {
@@ -334,7 +440,7 @@ class ServViewModel : ViewModel() {
             }
         }
     }
-    fun logout(){ token=null; userName="Guest"; userRole="guest"; bookings=emptyList(); providerProfile=null; trackingByBooking.clear() }
+    fun logout(context: Context){ val auth = "Bearer ${token ?: ""}"; viewModelScope.launch { try { if (token != null) Api.client.logout(auth) } catch (_: Exception) {} }; SessionStore(context).clear(); NotificationSyncWorker.cancel(context); token=null; userName="Guest"; userRole="guest"; bookings=emptyList(); providerProfile=null; notifications=emptyList(); wallet=null; walletTransactions=emptyList(); trackingByBooking.clear() }
 }
 
 @Composable fun ServDealApp(vm: ServViewModel = viewModel()) {
