@@ -251,6 +251,43 @@ class ServViewModel : ViewModel() {
         }
     }
 
+
+    fun captureBookingLocation(context: Context, bookingId: String) {
+        val fine = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) { message = "Allow GPS permission to share your live journey."; return }
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val source = when {
+            manager.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+            manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+            else -> null
+        }
+        if (source == null) { message = "Turn on GPS to update your live journey."; return }
+        fun send(location: Location?) {
+            if (location == null || System.currentTimeMillis() - location.time > 90_000) {
+                message = "Fresh GPS fix unavailable. Please retry."
+                return
+            }
+            viewModelScope.launch {
+                try {
+                    Api.client.updateBookingLocation(
+                        "Bearer ${token ?: ""}", bookingId,
+                        mapOf("lat" to location.latitude, "lng" to location.longitude)
+                    )
+                    message = "Live journey location sent to the customer."
+                } catch (e: Exception) { message = e.message ?: "Could not update journey location." }
+            }
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                manager.getCurrentLocation(source, CancellationSignal(), context.mainExecutor) { location -> send(location) }
+            } else {
+                @Suppress("DEPRECATION")
+                send(manager.getLastKnownLocation(source))
+            }
+        } catch (e: Exception) { message = e.message ?: "Unable to read GPS." }
+    }
+
     fun toggleProviderOnline() {
         viewModelScope.launch {
             loading = true
@@ -433,7 +470,13 @@ class ServViewModel : ViewModel() {
                                             TextButton(onClick = { booking._id?.let { vm.providerAction(it, "reject") } }) { Text("Decline", color = Color.Red) }
                                         }
                                         "upcoming" -> TextButton(onClick = { booking._id?.let { vm.providerAction(it, "start") } }) { Text("On the way", color = Orange) }
-                                        "on_the_way" -> TextButton(onClick = { booking._id?.let { vm.providerAction(it, "arrived") } }) { Text("Mark arrived", color = Orange) }
+                                        "on_the_way" -> {
+                                            val id = booking._id
+                                            if (id != null) {
+                                                TextButton(onClick = { vm.captureBookingLocation(context, id) }) { Text("Send live GPS", color = Orange) }
+                                                TextButton(onClick = { vm.providerAction(id, "arrived") }) { Text("Mark arrived", color = Orange) }
+                                            }
+                                        }
                                         "arrived" -> TextButton(onClick = { booking._id?.let { otpDialogBookingId = it; otpDialogAction = "work"; otpInput = "" } }) { Text("Enter customer OTP & start work", color = Orange) }
                                         "in_progress" -> {
                                             val id = booking._id
