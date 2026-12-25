@@ -374,7 +374,7 @@ export const verifyPayment = catchAsync(async (req, res) => {
     return res.status(202).json({ success: true, pending: true, status, payment });
   }
 
-  if (status !== 'success') {
+  if (String(status || '').toLowerCase() !== 'success') {
     const failedPayment = await Payment.findOneAndUpdate(
       { _id: payment._id, status: { $in: PAYU_RETRYABLE_STATUSES } },
       { $set: { status: 'failed', gatewayPaymentId: String(mihpayid || '') } },
@@ -680,7 +680,7 @@ export const payuCallback = catchAsync(async (req, res) => {
       : res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
 
-  if (status === 'success') {
+  if (String(status || '').toLowerCase() === 'success') {
     if (payment.metadata?.purpose === 'wallet') {
       await creditWallet({ userId: payment.user, paymentId: payment._id, amount: Number(payment.amount), gateway: 'payu', gatewayOrderId: payment.gatewayOrderId, gatewayPaymentId: String(mihpayid || ''), description: 'Wallet top-up via PayU', processedBy: 'payu_callback', ip: req.ip, userAgent: req.get('user-agent') });
       return res.redirect(clientUrl + '/dashboard/wallet?payment=success');
