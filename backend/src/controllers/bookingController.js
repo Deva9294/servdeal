@@ -32,18 +32,26 @@ const pushTimeline = (booking, status, note) => {
 };
 
 // Booking verification codes are delivered only to the customer's registered email via Gmail SMTP.
+const maskEmail = (email) => {
+  const [local = '', domain = ''] = String(email || '').split('@');
+  if (!local || !domain) return '';
+  const visible = local.length > 3 ? local.slice(0, 2) : local.slice(0, 1);
+  return `${visible}${'*'.repeat(Math.max(2, local.length - visible.length))}@${domain}`;
+};
+
 const deliverBookingOtp = async ({ email, otp, purpose, label }) => {
   if (!email) {
     console.error(`[${label}] OTP email delivery skipped: customer email is missing.`);
-    return { sentVia: null };
+    return { sentVia: null, errorCode: 'EMAIL_MISSING' };
   }
   try {
     await sendOtpEmail(email, otp, purpose);
-    return { sentVia: 'email' };
+    return { sentVia: 'email', sentTo: maskEmail(email) };
   } catch (error) {
     // Never log the OTP, recipient address, or SMTP credentials.
-    console.error(`[${label}] Gmail SMTP delivery failed:`, error?.message || 'unknown SMTP error');
-    return { sentVia: null };
+    const errorCode = String(error?.code || 'SMTP_ERROR').slice(0, 40);
+    console.error(`[${label}] Gmail SMTP delivery failed (${errorCode}).`);
+    return { sentVia: null, errorCode };
   }
 };
 
@@ -647,10 +655,10 @@ export const sendBookingStartOTP = catchAsync(async (req, res) => {
   });
   if (!delivery.sentVia) {
     await BookingOTP.deleteOne({ booking: booking._id });
-    throw new AppError('Gmail OTP delivery failed. Check the registered email and Gmail SMTP settings, then try again.', 503);
+    throw new AppError(`Gmail OTP delivery failed (${delivery.errorCode || 'SMTP_ERROR'}). Confirm SMTP_USER is the same Gmail account that created SMTP_PASS, and that SMTP_PASS is its current 16-character Google App Password.`, 503);
   }
 
-  res.json({ success: true, sentVia: [delivery.sentVia], message: 'Service-start OTP sent to your registered email address.' });
+  res.json({ success: true, sentVia: [delivery.sentVia], sentTo: delivery.sentTo, message: `Service-start OTP sent to ${delivery.sentTo}.` });
 });
 
 export const startWork = catchAsync(async (req, res) => {
@@ -746,10 +754,10 @@ export const sendBookingCompletionOTP = catchAsync(async (req, res) => {
       { booking: booking._id },
       { $unset: { completeOTP: 1, completeOTPExpires: 1 }, $set: { completeOTPVerified: false } }
     );
-    throw new AppError('OTP delivery failed. Email and SMS providers could not deliver the code.', 503);
+    throw new AppError(`Gmail OTP delivery failed (${delivery.errorCode || 'SMTP_ERROR'}). Confirm SMTP_USER is the same Gmail account that created SMTP_PASS, and that SMTP_PASS is its current 16-character Google App Password.`, 503);
   }
 
-  res.json({ success: true, sentVia: [delivery.sentVia], message: 'Service-completion OTP sent to your registered email address.' });
+  res.json({ success: true, sentVia: [delivery.sentVia], sentTo: delivery.sentTo, message: `Service-completion OTP sent to ${delivery.sentTo}.` });
 });
 
 export const completeJob = catchAsync(async (req, res) => {

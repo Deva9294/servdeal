@@ -46,12 +46,12 @@ function TrackContent() {
         <Badge status={tracking?.status || 'pending'}>{tracking?.status || 'pending'}</Badge>
       </div>
       {customerCenter ? (
-        <TrackingMap center={customerCenter} providerPosition={providerPos} etaMinutes={tracking?.locationFresh ? tracking?.etaMinutes : undefined} status={tracking?.status} height="450px" />
+        <TrackingMap center={customerCenter} providerPosition={providerPos} providerProfilePicture={tracking?.provider?.profilePicture} providerName={tracking?.provider?.shopName || tracking?.provider?.fullName} etaMinutes={tracking?.locationFresh ? tracking?.etaMinutes : undefined} status={tracking?.status} height="450px" />
       ) : (
         <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Customer location is not available for this booking yet. Please update the service address before using the map.</p>
       )}
       <p className="mt-4 text-center text-sm text-slate-500">
-        {providerPos ? `Live · ETA ${tracking?.etaMinutes ?? '—'} min · updating every few seconds` : 'Waiting for a fresh provider GPS update...'}
+        {tracking?.status === 'arrived' ? '✓ Provider Arrived' : providerPos ? `Live GPS · ETA ${tracking?.etaMinutes ?? '—'} min · updating every few seconds` : 'Waiting for a fresh provider GPS update...'}
       </p>
     </Card>
   );
