@@ -351,7 +351,7 @@ export const mobilePayuCheckoutPage = catchAsync(async (req, res) => {
     'Cache-Control': 'no-store, no-cache, must-revalidate',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': `default-src 'none'; form-action ${new URL(action).origin}; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'`,
+    'Content-Security-Policy': `default-src 'none'; form-action ${new URL(action).origin}; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'`,
   });
   res.type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Secure ServDeal Payment</title><style>body{font-family:system-ui,sans-serif;background:#f6f7f9;color:#10264a;display:grid;min-height:100vh;place-items:center;margin:0}.card{background:white;padding:28px;border-radius:18px;max-width:360px;text-align:center;box-shadow:0 8px 30px #10264a18}button{background:#ff7a00;color:white;border:0;border-radius:10px;padding:13px 22px;font-weight:700}</style></head><body><main class="card"><h2>Secure ServDeal Payment</h2><p>Connecting to PayU securely. Do not close this page.</p><form id="payu-form" method="post" action="${escapeHtml(action)}">${fields}<button type="submit">Continue to PayU</button></form></main><script>document.getElementById('payu-form').submit();</script></body></html>`);
 });
