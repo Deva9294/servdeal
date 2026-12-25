@@ -20,7 +20,8 @@ data class ApiResponse<T>(
     val payu: PayuDto? = null,
     val count: Int? = null
 )
-data class PayuDto(val action: String? = null, val params: Map<String, String>? = null)
+data class MobileCheckoutTicket(val checkoutUrl: String? = null, val expiresInSeconds: Int? = null)
+data class PayuDto(val action: String? = null, val udf3: String? = null)
 data class UserDto(val id: String? = null, val _id: String? = null, val name: String? = null, val email: String? = null, val phone: String? = null, val role: String? = null)
 data class ServiceItem(val _id: String? = null, val name: String? = null, val slug: String? = null, val icon: String? = null, val description: String? = null, val shortDescription: String? = null, val basePrice: Double? = null)
 data class ProviderItem(
@@ -37,7 +38,16 @@ data class ProviderItem(
     val travelRatePerKm: Double? = null,
     val serviceRadiusKm: Double? = null,
     val isOnline: Boolean = false,
-    val verificationStatus: String? = null
+    val verificationStatus: String? = null,
+    val pricingQuote: ProviderPriceQuote? = null
+)
+data class ProviderPriceQuote(
+    val serviceFee: Double = 0.0,
+    val labourCharge: Double = 0.0,
+    val travelRatePerKm: Double = 0.0,
+    val travelDistanceKm: Double = 0.0,
+    val travelCharge: Double = 0.0,
+    val estimatedTotal: Double = 0.0
 )
 data class BookingItem(
     val _id: String? = null,
@@ -57,7 +67,7 @@ data class BookingItem(
     val finalPaymentStatus: String? = null,
     val provider: ProviderItem? = null
 )
-data class ServiceAddress(val line1: String, val lat: Double, val lng: Double)
+data class ServiceAddress(val line1: String, val lat: Double, val lng: Double, val city: String = "", val state: String = "", val pincode: String = "")
 data class CreateBookingRequest(
     val serviceId: String,
     val providerId: String,
@@ -90,13 +100,14 @@ interface ServDealApi {
     @POST("auth/logout") suspend fun logout(@Header("Authorization") token: String): ApiResponse<Any>
     @GET("services") suspend fun services(): ApiResponse<List<ServiceItem>>
     @GET("services/categories") suspend fun categories(): ApiResponse<List<Map<String, Any>>>
-    @GET("providers/nearby") suspend fun nearbyProviders(@Query("lat") lat: Double, @Query("lng") lng: Double, @Query("service") service: String? = null): ApiResponse<List<ProviderItem>>
+    @GET("providers/nearby") suspend fun nearbyProviders(@Query("lat") lat: Double, @Query("lng") lng: Double, @Query("category") category: String, @Query("scheduledAt") scheduledAt: String, @Query("timeSlot") timeSlot: String): ApiResponse<List<ProviderItem>>
     @GET("providers/me") suspend fun myProviderProfile(@Header("Authorization") token: String): ApiResponse<ProviderProfileDto>
     @PATCH("providers/online") suspend fun toggleProviderOnline(@Header("Authorization") token: String): ApiResponse<Map<String, Any>>
     @PATCH("providers/location") suspend fun updateProviderLocation(@Header("Authorization") token: String, @Body location: Map<String, Double>): ApiResponse<Any>
     @GET("bookings/my") suspend fun myBookings(@Header("Authorization") token: String): ApiResponse<List<BookingItem>>
     @GET("bookings/provider") suspend fun providerBookings(@Header("Authorization") token: String): ApiResponse<List<BookingItem>>
     @POST("bookings") suspend fun createBooking(@Header("Authorization") token: String, @Body request: CreateBookingRequest): ApiResponse<BookingItem>
+    @POST("payments/payu/mobile-checkout-ticket") suspend fun createMobilePayuCheckoutTicket(@Header("Authorization") token: String, @Body body: Map<String, String>): ApiResponse<MobileCheckoutTicket>
     @GET("bookings/{id}/tracking") suspend fun bookingTracking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<TrackingDto>
     @POST("bookings/{id}/accept") suspend fun acceptBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
     @POST("bookings/{id}/reject") suspend fun rejectBooking(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<BookingItem>
