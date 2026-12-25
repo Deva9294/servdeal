@@ -266,7 +266,7 @@ interface ServDealApi {
     @GET("chats") suspend fun getChats(@Header("Authorization") token: String): ApiResponse<List<ChatDto>>
     @POST("chats") suspend fun getOrCreateChat(@Header("Authorization") token: String, @Body body: Map<String, String>): ApiResponse<ChatDto>
     @POST("chats/{id}/messages") suspend fun sendChatMessage(@Header("Authorization") token: String, @Path("id") id: String, @Body body: Map<String, String>): ApiResponse<ChatDto>
-    @GET("refunds/my") suspend fun getMyRefunds((@Header("Authorization") token: String): ApiResponse<List<RefundDto>>
+    @GET("refunds/my") suspend fun getMyRefunds(@Header("Authorization") token: String): ApiResponse<List<RefundDto>>
     @POST("refunds/request") suspend fun requestRefund(@Header("Authorization") token: String, @Body body: Map<String, Any>): ApiResponse<RefundDto>
     @GET("refunds/admin/all") suspend fun getAdminRefunds(@Header("Authorization") token: String, @Query("status") status: String = "all"): ApiResponse<List<RefundDto>>
     @PATCH("refunds/admin/{id}/approve") suspend fun approveRefund(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<RefundDto>
