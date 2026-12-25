@@ -296,8 +296,10 @@ export const createMobilePayuCheckoutTicket = catchAsync(async (req, res) => {
   const baseUrl = String(process.env.SERVER_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
   res.json({
     success: true,
-    checkoutUrl: `${baseUrl}/api/v1/payments/payu/mobile-checkout?ticket=${encodeURIComponent(ticket)}`,
-    expiresInSeconds: 300,
+    data: {
+      checkoutUrl: `${baseUrl}/api/v1/payments/payu/mobile-checkout?ticket=${encodeURIComponent(ticket)}`,
+      expiresInSeconds: 300,
+    },
   });
 });
 
