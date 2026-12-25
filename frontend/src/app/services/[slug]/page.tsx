@@ -43,9 +43,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const service = await getService(slug);
   if (!service) return { title: 'Service Not Found' };
   return {
-    title: `${service.name} in ${BRAND.defaultCity} | ServDeal`,
+    title: `${service.name} | Rehti, Sehore`,
     alternates: { canonical: `/services/${slug}` },
-    description: `${service.description}. Check nearby ${service.name} provider availability and starting prices on ServDeal in ${BRAND.defaultCity}.`,
+    description: `Explore ${service.name} in ${BRAND.defaultCity}. Check local provider availability and booking details on ServDeal.`,
   };
 }
 
