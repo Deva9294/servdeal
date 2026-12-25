@@ -44,8 +44,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     queryFn: async () => { const res = await api.get('/admin/dashboard'); return res.data.data; },
     staleTime: 60000,
   });
+  const { data: pendingPayouts = 0 } = useQuery({
+    queryKey: ['admin-sidebar-pending-payouts'],
+    queryFn: async () => {
+      const res = await api.get('/admin/provider-payouts', { params: { status: 'pending' } });
+      return Array.isArray(res.data.data) ? res.data.data.length : 0;
+    },
+    refetchInterval: 30000,
+  });
   const pendingVerifications = stats?.pendingVerifications || 0;
-  const navItems = baseNavItems.map((item) => item.href === '/admin/providers' && pendingVerifications > 0 ? { ...item, badge: pendingVerifications } : item);
+  const navItems = baseNavItems.map((item) => {
+    if (item.href === '/admin/providers' && pendingVerifications > 0) return { ...item, badge: pendingVerifications };
+    if (item.href === '/admin/provider-payouts' && pendingPayouts > 0) return { ...item, badge: pendingPayouts };
+    return item;
+  });
 
   useEffect(() => {
     if (!isInitializing && !isLoggedIn) router.replace('/login?redirect=/admin');

@@ -8,13 +8,23 @@ import api from '@/lib/api';
 import {
   AreaChart, Area, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from 'recharts';
-import { Users, Wrench, Calendar, DollarSign, Clock, ShieldCheck, CheckCircle, XCircle, AlertTriangle } from 'lucide-react';
+import { Users, Wrench, Calendar, DollarSign, Clock, ShieldCheck, CheckCircle, XCircle, AlertTriangle, Wallet, ArrowUpRight } from 'lucide-react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import Link from 'next/link';
 
 const COLORS = ['#ff7a00', '#0b1f4d', '#94a3b8', '#22c55e'];
 
 export default function AdminDashboard() {
+  const { data: payoutSummary } = useQuery({
+    queryKey: ['admin-pending-provider-payouts'],
+    queryFn: async () => {
+      const res = await api.get('/admin/provider-payouts', { params: { status: 'pending' } });
+      const requests = Array.isArray(res.data.data) ? res.data.data : [];
+      return { count: requests.length, amount: requests.reduce((sum: number, item: { amount?: number }) => sum + Number(item.amount || 0), 0) };
+    },
+    refetchInterval: 30000,
+  });
+
   const { data: stats, isLoading, error } = useQuery({
     queryKey: ['admin-dashboard'],
     queryFn: async () => {
@@ -77,6 +87,16 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-6">
+      <Link href="/admin/provider-payouts" className="block rounded-2xl border border-orange-200 bg-orange-50 p-4 transition hover:border-orange-400 hover:bg-orange-100 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-white p-3 text-brand-orange"><Wallet className="h-6 w-6" /></div>
+            <div><p className="font-bold text-brand-navy">Provider Payout Requests</p><p className="text-sm text-slate-600">Review bank/UPI details, release transferred payments or reject and refund.</p></div>
+          </div>
+          <div className="flex items-center gap-3"><div className="text-right"><p className="text-2xl font-bold text-brand-navy">{payoutSummary?.count ?? '—'}</p><p className="text-xs text-slate-600">Pending · {formatCurrency(payoutSummary?.amount || 0)}</p></div><ArrowUpRight className="h-5 w-5 text-brand-orange" /></div>
+        </div>
+      </Link>
+
       {/* Main Stats */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {statCards.map((s) => (
