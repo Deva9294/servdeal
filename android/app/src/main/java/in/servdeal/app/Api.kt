@@ -28,6 +28,25 @@ data class ApiResponse<T>(
     val skills: List<SkillDto>? = null
 )
 data class MobileCheckoutTicket(val checkoutUrl: String? = null, val expiresInSeconds: Int? = null)
+data class RefundBookingDto(val bookingId: String? = null, val amount: Double? = null, val service: ServiceItem? = null, val status: String? = null)
+data class RefundDto(
+    val _id: String? = null,
+    val amount: Double = 0.0,
+    val reason: String? = null,
+    val status: String? = null,
+    val refundMethod: String? = null,
+    val notes: String? = null,
+    val createdAt: String? = null,
+    val booking: RefundBookingDto? = null,
+    val user: UserDto? = null
+)
+data class ReviewDto(
+    val _id: String? = null,
+    val rating: Int = 0,
+    val comment: String? = null,
+    val createdAt: String? = null,
+    val customer: UserDto? = null
+)
 data class SavedAddress(
     val _id: String? = null,
     val label: String? = null,
@@ -231,6 +250,14 @@ interface ServDealApi {
     @POST("users/addresses") suspend fun addAddress(@Header("Authorization") token: String, @Body body: Map<String, Any>): ApiResponse<List<SavedAddress>>
     @DELETE("users/addresses/{id}") suspend fun deleteAddress(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<List<SavedAddress>>
     @PATCH("users/addresses/{id}/default") suspend fun setDefaultAddress(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<List<SavedAddress>>
+    @GET("refunds/my") suspend fun getMyRefunds(@Header("Authorization") token: String): ApiResponse<List<RefundDto>>
+    @POST("refunds/request") suspend fun requestRefund(@Header("Authorization") token: String, @Body body: Map<String, Any>): ApiResponse<RefundDto>
+    @GET("refunds/admin/all") suspend fun getAdminRefunds(@Header("Authorization") token: String, @Query("status") status: String = "all"): ApiResponse<List<RefundDto>>
+    @PATCH("refunds/admin/{id}/approve") suspend fun approveRefund(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<RefundDto>
+    @PATCH("refunds/admin/{id}/reject") suspend fun rejectRefund(@Header("Authorization") token: String, @Path("id") id: String, @Body body: Map<String, String>): ApiResponse<RefundDto>
+    @PATCH("refunds/admin/{id}/process") suspend fun processRefund(@Header("Authorization") token: String, @Path("id") id: String): ApiResponse<Any>
+    @POST("reviews") suspend fun createReview(@Header("Authorization") token: String, @Body body: Map<String, Any>): ApiResponse<ReviewDto>
+    @GET("reviews") suspend fun getReviews(@Query("provider") providerId: String? = null, @Query("service") serviceId: String? = null): ApiResponse<List<ReviewDto>>
     @GET("notifications") suspend fun getNotifications(@Header("Authorization") token: String): ApiResponse<List<NotificationItem>>
     @PATCH("notifications/read") suspend fun markNotificationsRead(@Header("Authorization") token: String, @Body body: Map<String, List<String>>): ApiResponse<Any>
     @GET("payments/wallet") suspend fun getWallet(@Header("Authorization") token: String): ApiResponse<WalletDto>
