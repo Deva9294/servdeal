@@ -962,6 +962,13 @@ class ServViewModel : ViewModel() {
     var state by remember { mutableStateOf("") }
     var language by remember { mutableStateOf("en") }
     var notificationsEnabled by remember { mutableStateOf(false) }
+    var addresses by remember { mutableStateOf<List<SavedAddress>>(emptyList()) }
+    var addressLabel by remember { mutableStateOf("Home") }
+    var addressLine1 by remember { mutableStateOf("") }
+    var addressLine2 by remember { mutableStateOf("") }
+    var addressCity by remember { mutableStateOf("") }
+    var addressState by remember { mutableStateOf("") }
+    var addressPincode by remember { mutableStateOf("") }
 
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationsEnabled = granted
@@ -983,6 +990,7 @@ class ServViewModel : ViewModel() {
                     val systemGranted = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
                     notificationsEnabled = user.notificationsEnabled == true && systemGranted
                 }
+                addresses = Api.client.getAddresses(auth).data ?: emptyList()
             } catch (e: Exception) { vm.message = e.message ?: "Could not load profile settings." }
         } else {
         }
@@ -1027,6 +1035,55 @@ class ServViewModel : ViewModel() {
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Orange)
                     ) { Text("Save profile") }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("Saved addresses", fontWeight = FontWeight.Bold, color = Navy)
+                    addresses.forEach { address ->
+                        Card(colors = CardDefaults.cardColors(containerColor = Canvas)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(address.label ?: "Address", color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    if (address.isDefault) Text("DEFAULT", color = Color(0xFF16834A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Text(listOfNotNull(address.line1, address.line2, address.city, address.state, address.pincode).filter { it.isNotBlank() }.joinToString(", "), color = Color.Gray, fontSize = 12.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (!address.isDefault && !address._id.isNullOrBlank()) TextButton(onClick = { scope.launch { try { addresses = Api.client.setDefaultAddress(auth, address._id).data ?: addresses } catch (e: Exception) { vm.message = e.message ?: "Could not set default address" } } }) { Text("Set default", color = Orange) }
+                                    if (!address._id.isNullOrBlank()) TextButton(onClick = { scope.launch { try { addresses = Api.client.deleteAddress(auth, address._id).data ?: addresses } catch (e: Exception) { vm.message = e.message ?: "Could not delete address" } } }) { Text("Delete", color = Color(0xFFB42318)) }
+                                }
+                            }
+                        }
+                    }
+                    Text("Add a new address", color = Navy, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Home", "Work", "Other").forEach { label -> FilterChip(selected = addressLabel == label, onClick = { addressLabel = label }, label = { Text(label) }) }
+                    }
+                    OutlinedTextField(addressLine1, { addressLine1 = it }, label = { Text("House / street / area") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(addressLine2, { addressLine2 = it }, label = { Text("Landmark (optional)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(addressCity, { addressCity = it }, label = { Text("City") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(addressState, { addressState = it }, label = { Text("State") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(addressPincode, { addressPincode = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit PIN code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(onClick = onCaptureLocation, modifier = Modifier.fillMaxWidth()) { Text(if (vm.customerLocation == null) "Add current GPS location (optional)" else "GPS location captured") }
+                    Button(
+                        onClick = { scope.launch {
+                            try {
+                                val body = mutableMapOf<String, Any>(
+                                    "label" to addressLabel, "line1" to addressLine1.trim(), "line2" to addressLine2.trim(),
+                                    "city" to addressCity.trim(), "state" to addressState.trim(), "pincode" to addressPincode.trim(),
+                                    "isDefault" to addresses.isEmpty()
+                                )
+                                vm.customerLocation?.let { body["lat"] = it.first; body["lng"] = it.second }
+                                addresses = Api.client.addAddress(auth, body).data ?: addresses
+                                addressLine1 = ""; addressLine2 = ""; addressCity = ""; addressState = ""; addressPincode = ""
+                                vm.message = "Address saved."
+                            } catch (e: Exception) { vm.message = e.message ?: "Could not save address." }
+                        } },
+                        enabled = addressLine1.isNotBlank() && addressCity.isNotBlank() && addressState.isNotBlank() && addressPincode.length == 6,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Orange)
+                    ) { Text("Save address") }
                 }
             }
 
