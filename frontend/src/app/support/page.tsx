@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { BRAND } from '@/lib/constants';
 import { MessageCircle, Phone, FileText, HelpCircle } from 'lucide-react';
 
-export const metadata: Metadata = { title: 'Support' };
+export const metadata: Metadata = { title: 'Customer Support', description: 'Contact ServDeal for help with service bookings, payments, provider visits and account questions in Rehti and Sehore.' };
 
 const channels = [
   { icon: MessageCircle, title: 'Live Chat', desc: 'Available 8 AM – 10 PM IST on website and app.', href: '#' },
