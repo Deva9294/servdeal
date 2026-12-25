@@ -541,7 +541,7 @@ class ServViewModel : ViewModel() {
     }
 
     val navItems = when (vm.userRole) {
-        "provider" -> listOf("Bookings", "Payouts", "Wallet", "Account")
+        "provider" -> listOf("Bookings", "Services", "Payouts", "Account")
         "worker" -> listOf("Find Jobs", "Applications", "Profile", "Account")
         "employer" -> listOf("My Jobs", "Post Job", "Profile", "Account")
         "admin", "superadmin" -> listOf("Overview", "Payouts", "Account")
@@ -609,8 +609,8 @@ class ServViewModel : ViewModel() {
                 )
                 vm.userRole == "provider" -> when (tab) {
                     0 -> BookingContent(vm, onLogin = { showLogin = true })
-                    1 -> ProviderPayoutWorkspace(vm)
-                    2 -> WalletContent(vm, onRefresh = { vm.loadWallet() }, onTopUp = { amount -> vm.topUpWallet(context, amount) })
+                    1 -> ProviderServicesWorkspace(vm)
+                    2 -> ProviderPayoutWorkspace(vm)
                     else -> AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() })
                 }
                 vm.userRole == "worker" -> if (tab == 3) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else WorkerWorkspace(vm, context, tab, onRequestLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) })
