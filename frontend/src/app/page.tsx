@@ -10,7 +10,7 @@ import { BRAND, SITE_URL } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: `${BRAND.name} | ${BRAND.tagline}`,
-  description: 'Find and book home, repair, cleaning and local professional services with ServDeal. Check service details, provider availability and booking information in Rehti, Sehore and nearby areas.',
+  description: 'Find local home, repair and cleaning services in Rehti and Sehore. Check provider availability and book with ServDeal.',
   keywords: ['ServDeal', 'home services in Sehore', 'service booking in Rehti', 'local service professionals', 'AC repair', 'electrician', 'plumber', 'home cleaning'],
   alternates: { canonical: '/' },
   openGraph: { title: `${BRAND.name} | ${BRAND.tagline}`, description: 'Find and book local services with ServDeal in Rehti, Sehore and nearby areas.', url: SITE_URL, siteName: BRAND.name, locale: 'en_IN', type: 'website' },
