@@ -460,6 +460,17 @@ class ServViewModel : ViewModel() {
                                             color = Color.Gray,
                                             fontSize = 12.sp
                                         )
+                                        Text("Provider: ${tracking.provider?.shopName ?: tracking.provider?.fullName ?: "ServDeal professional"}", color = Navy, fontSize = 12.sp)
+                                        val liveLat = (tracking.providerLocation?.get("lat") as? Number)?.toDouble()
+                                        val liveLng = (tracking.providerLocation?.get("lng") as? Number)?.toDouble()
+                                        val destinationLat = tracking.address?.lat
+                                        val destinationLng = tracking.address?.lng
+                                        if (tracking.locationFresh && liveLat != null && liveLng != null && destinationLat != null && destinationLng != null) {
+                                            TextButton(onClick = {
+                                                val mapUrl = "https://www.google.com/maps/dir/?api=1&origin=$liveLat,$liveLng&destination=$destinationLat,$destinationLng&travelmode=driving"
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(mapUrl)))
+                                            }) { Text("Open live route in Maps", color = Orange) }
+                                        }
                                     }
                                 }
                             }
