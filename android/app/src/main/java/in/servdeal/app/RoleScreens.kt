@@ -239,13 +239,15 @@ fun EmployerWorkspace(vm: ServViewModel, context: Context, tab: Int, onRequestLo
                     Button(
                         onClick = { scope.launch {
                             try {
-                                Api.client.createJob(auth, mapOf(
+                                val payload = mutableMapOf<String, Any>(
                                     "title" to title.trim(), "description" to description.trim(), "city" to city.trim(),
                                     "workType" to workType, "paymentType" to paymentType,
                                     "budgetMin" to (minBudget.toDoubleOrNull() ?: 0.0),
                                     "budgetMax" to (maxBudget.toDoubleOrNull() ?: 0.0),
                                     "workerCount" to (workerCount.toIntOrNull() ?: 1)
-                                ).toMutableMap().apply { vm.customerLocation?.let { loc -> put("location", mapOf("type" to "Point", "coordinates" to listOf(loc.second, loc.first))) } })
+                                )
+                                vm.customerLocation?.let { loc -> payload["location"] = mapOf("type" to "Point", "coordinates" to listOf(loc.second, loc.first)) }
+                                Api.client.createJob(auth, payload)
                                 vm.message = "Job posted successfully."
                                 title = ""; description = ""; city = ""
                                 jobs = Api.client.myJobs(auth).jobs ?: jobs
