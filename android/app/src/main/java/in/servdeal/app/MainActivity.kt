@@ -211,6 +211,8 @@ class ServViewModel : ViewModel() {
         }
     }
 
+    fun updateDisplayName(value: String) { userName = value }
+
     fun setNotificationsEnabled(enabled: Boolean) {
         val auth = "Bearer ${token ?: ""}"
         if (token.isNullOrBlank()) return
@@ -946,30 +948,133 @@ class ServViewModel : ViewModel() {
     }
 }
 
-@Composable private fun AccountContent(vm:ServViewModel, context: Context, onLogin:()->Unit,onCaptureLocation:()->Unit,onToggleOnline:()->Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp)) {
-        Text("My account",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Navy);Spacer(Modifier.height(16.dp))
-        Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.AccountCircle,null,tint=Orange,modifier=Modifier.size(42.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(vm.userName,fontWeight=FontWeight.Bold,color=Navy);Text(if(vm.token==null)"Sign in to sync your account" else "Connected to ServDeal",color=Color.Gray,fontSize=12.sp)};if(vm.token==null)Button(onClick=onLogin,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Login")}else TextButton(onClick={vm.logout(context)}){Text("Logout",color=Orange)}}}
-        if (vm.token != null && vm.userRole == "provider") {
-            Spacer(Modifier.height(16.dp))
-            Card(colors=CardDefaults.cardColors(containerColor=Color.White)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Text("Provider availability",fontWeight=FontWeight.Bold,color=Navy)
-                    Text("Verification: ${vm.providerProfile?.verificationStatus ?: "Loading"}",color=Color.Gray,fontSize=13.sp)
-                    Text(if(vm.providerProfile?.isOnline == true) "Status: Online" else "Status: Offline",color=if(vm.providerProfile?.isOnline == true) Color(0xFF16834A) else Color.Gray,fontWeight=FontWeight.SemiBold)
-                    OutlinedButton(onClick=onCaptureLocation,modifier=Modifier.fillMaxWidth()) { Text("Capture & update GPS location") }
-                    Button(onClick=onToggleOnline,enabled=vm.providerProfile?.verificationStatus=="verified" && !vm.loading,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=if(vm.providerProfile?.isOnline==true) Navy else Orange)) {
-                        Text(if(vm.providerProfile?.isOnline==true) "Go offline" else "Go online")
+@Composable private fun AccountContent(
+    vm: ServViewModel,
+    context: Context,
+    onLogin: () -> Unit,
+    onCaptureLocation: () -> Unit,
+    onToggleOnline: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val auth = "Bearer ${vm.token ?: ""}"
+    var name by remember { mutableStateOf(vm.userName) }
+    var city by remember { mutableStateOf("") }
+    var state by remember { mutableStateOf("") }
+    var language by remember { mutableStateOf("en") }
+    var notificationsEnabled by remember { mutableStateOf(false) }
+    var profileLoaded by remember { mutableStateOf(false) }
+
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationsEnabled = granted
+        context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).edit().putBoolean("notifications_enabled", granted).apply()
+        vm.setNotificationsEnabled(granted)
+        vm.message = if (granted) "Native notifications enabled." else "Notifications are disabled. You can enable them in Android Settings."
+    }
+
+    LaunchedEffect(vm.token) {
+        if (!vm.token.isNullOrBlank()) {
+            try {
+                val response = Api.client.me(auth)
+                val user = response.data ?: response.user
+                if (user != null) {
+                    name = user.name ?: vm.userName
+                    city = user.city.orEmpty()
+                    state = user.state.orEmpty()
+                    language = user.preferredLanguage ?: "en"
+                    val systemGranted = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    notificationsEnabled = user.notificationsEnabled == true && systemGranted
+                }
+            } catch (e: Exception) { vm.message = e.message ?: "Could not load profile settings." }
+            profileLoaded = true
+        } else {
+            profileLoaded = false
+        }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("My account", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy)
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.AccountCircle, null, tint = Orange, modifier = Modifier.size(42.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(vm.userName, fontWeight = FontWeight.Bold, color = Navy)
+                    Text(if (vm.token == null) "Sign in to sync your account" else "Connected · ${vm.userRole}", color = Color.Gray, fontSize = 12.sp)
+                }
+                if (vm.token == null) Button(onClick = onLogin, colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Login") }
+                else TextButton(onClick = { vm.logout(context) }) { Text("Logout", color = Orange) }
+            }
+        }
+
+        if (vm.token != null) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Profile details", fontWeight = FontWeight.Bold, color = Navy)
+                    OutlinedTextField(name, { name = it }, label = { Text("Full name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(city, { city = it }, label = { Text("City") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(state, { state = it }, label = { Text("State") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("App language", color = Navy, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = language == "en", onClick = { language = "en" }, label = { Text("English") })
+                        FilterChip(selected = language == "hi", onClick = { language = "hi" }, label = { Text("हिन्दी") })
                     }
-                    Text("A verified profile and a fresh GPS location are required to go online.",color=Color.Gray,fontSize=11.sp)
+                    Button(
+                        onClick = { scope.launch {
+                            try {
+                                Api.client.updateMe(auth, mapOf("name" to name.trim(), "city" to city.trim(), "state" to state.trim(), "preferredLanguage" to language))
+                                vm.updateDisplayName(name.trim())
+                                vm.message = "Profile settings saved."
+                            } catch (e: Exception) { vm.message = e.message ?: "Could not save profile." }
+                        } },
+                        enabled = name.isNotBlank() && !vm.loading,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Orange)
+                    ) { Text("Save profile") }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Notifications", fontWeight = FontWeight.Bold, color = Navy)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Booking and account alerts", color = Navy)
+                            Text("Native Android notifications and background sync", color = Color.Gray, fontSize = 11.sp)
+                        }
+                        Switch(checked = notificationsEnabled, onCheckedChange = { enabled ->
+                            if (!enabled) {
+                                notificationsEnabled = false
+                                context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).edit().putBoolean("notifications_enabled", false).apply()
+                                vm.setNotificationsEnabled(false)
+                            } else if (Build.VERSION.SDK_INT >= 33) {
+                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                notificationsEnabled = true
+                                context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).edit().putBoolean("notifications_enabled", true).apply()
+                                vm.setNotificationsEnabled(true)
+                            }
+                        })
+                    }
                 }
             }
         }
-        if (vm.message.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(vm.message,color=Orange,fontSize=12.sp)
+
+        if (vm.token != null && vm.userRole == "provider") {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Provider availability", fontWeight = FontWeight.Bold, color = Navy)
+                    Text("Verification: ${vm.providerProfile?.verificationStatus ?: "Loading"}", color = Color.Gray, fontSize = 13.sp)
+                    Text(if (vm.providerProfile?.isOnline == true) "Status: Online" else "Status: Offline", color = if (vm.providerProfile?.isOnline == true) Color(0xFF16834A) else Color.Gray, fontWeight = FontWeight.SemiBold)
+                    OutlinedButton(onClick = onCaptureLocation, modifier = Modifier.fillMaxWidth()) { Text("Capture & update GPS location") }
+                    Button(onClick = onToggleOnline, enabled = vm.providerProfile?.verificationStatus == "verified" && !vm.loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = if (vm.providerProfile?.isOnline == true) Navy else Orange)) {
+                        Text(if (vm.providerProfile?.isOnline == true) "Go offline" else "Go online")
+                    }
+                    Text("A verified profile and a fresh GPS location are required to go online.", color = Color.Gray, fontSize = 11.sp)
+                }
+            }
         }
-        Spacer(Modifier.height(14.dp));Text("ServDeal • Powered by your existing account and database",color=Color.Gray,fontSize=12.sp)
+        if (vm.message.isNotBlank()) Text(vm.message, color = Orange, fontSize = 12.sp)
+        Text("ServDeal · Securely connected to your existing account", color = Color.Gray, fontSize = 12.sp)
     }
 }
 
