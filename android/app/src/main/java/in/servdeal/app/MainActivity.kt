@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
@@ -624,8 +625,14 @@ class ServViewModel : ViewModel() {
     }
     if (showLogin) LoginDialog(
         onDismiss = { showLogin = false },
-        onLogin = { email, password -> vm.login(context, email, password); showLogin = false },
-        loading = vm.loading
+        onPasswordLogin = { email, password -> vm.login(context, email, password); showLogin = false },
+        onSendPhoneOtp = { phone -> vm.sendPhoneOtp(phone) },
+        onVerifyPhoneOtp = { phone, otp -> vm.verifyPhoneOtp(context, phone, otp); showLogin = false },
+        onSendEmailOtp = { email -> vm.sendEmailOtp(email) },
+        onVerifyEmailOtp = { email, otp -> vm.verifyEmailOtp(context, email, otp); showLogin = false },
+        onRegister = { name, email, phone, password, role -> vm.register(context, name, email, phone, password, role); showLogin = false },
+        loading = vm.loading,
+        message = vm.message
     )
 }
 
@@ -968,9 +975,85 @@ class ServViewModel : ViewModel() {
 
 @Composable private fun EmptyState(text:String,onRetry:()->Unit) { Column(Modifier.fillMaxWidth().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.CloudOff,null,tint=Color.Gray,modifier=Modifier.size(34.dp));Spacer(Modifier.height(10.dp));Text(text,color=Color.Gray);TextButton(onClick=onRetry){Text("Try again",color=Orange)}} }
 
-@Composable private fun LoginDialog(onDismiss:()->Unit,onLogin:(String,String)->Unit,loading:Boolean) {
-    var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
-    AlertDialog(onDismissRequest=onDismiss,title={Text("Login to ServDeal")},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){OutlinedTextField(email,{email=it},label={Text("Email")},singleLine=true);OutlinedTextField(password,{password=it},label={Text("Password")},singleLine=true)}},confirmButton={Button(onClick={onLogin(email,password)},enabled=email.isNotBlank()&&password.isNotBlank()&&!loading,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(loading)"Please wait" else "Login")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancel")}})
+@Composable private fun LoginDialog(
+    onDismiss: () -> Unit,
+    onPasswordLogin: (String, String) -> Unit,
+    onSendPhoneOtp: (String) -> Unit,
+    onVerifyPhoneOtp: (String, String) -> Unit,
+    onSendEmailOtp: (String) -> Unit,
+    onVerifyEmailOtp: (String, String) -> Unit,
+    onRegister: (String, String, String, String, String) -> Unit,
+    loading: Boolean,
+    message: String
+) {
+    var tab by remember { mutableIntStateOf(0) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var otp by remember { mutableStateOf("") }
+    var phoneOtpSent by remember { mutableStateOf(false) }
+    var emailOtpSent by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var role by remember { mutableStateOf("customer") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sign in to ServDeal", color = Navy, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
+                    listOf("Password", "Mobile OTP", "Email OTP", "Register").forEachIndexed { index, label ->
+                        Tab(selected = tab == index, onClick = { tab = index }, text = { Text(label, fontSize = 11.sp) })
+                    }
+                }
+                when (tab) {
+                    0 -> {
+                        OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                        Button(onClick = { onPasswordLogin(email.trim(), password) }, enabled = email.isNotBlank() && password.isNotBlank() && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Login") }
+                    }
+                    1 -> {
+                        OutlinedTextField(phone, { phone = it.filter(Char::isDigit).take(10); phoneOtpSent = false }, label = { Text("10-digit mobile number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { onSendPhoneOtp(phone); phoneOtpSent = true }, enabled = phone.length == 10 && !loading, modifier = Modifier.fillMaxWidth()) { Text("Send mobile OTP") }
+                        if (phoneOtpSent) {
+                            OutlinedTextField(otp, { otp = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit OTP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Button(onClick = { onVerifyPhoneOtp(phone, otp) }, enabled = otp.length == 6 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Verify and continue") }
+                        }
+                    }
+                    2 -> {
+                        OutlinedTextField(email, { email = it; emailOtpSent = false }, label = { Text("Registered email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { onSendEmailOtp(email); emailOtpSent = true }, enabled = email.contains("@") && !loading, modifier = Modifier.fillMaxWidth()) { Text("Send email OTP") }
+                        if (emailOtpSent) {
+                            OutlinedTextField(otp, { otp = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit OTP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Button(onClick = { onVerifyEmailOtp(email.trim(), otp) }, enabled = otp.length == 6 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Verify and continue") }
+                        }
+                    }
+                    else -> {
+                        OutlinedTextField(name, { name = it }, label = { Text("Full name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(phone, { phone = it.filter(Char::isDigit).take(10) }, label = { Text("10-digit mobile number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(password, { password = it }, label = { Text("Password (8+ characters)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                        Text("Account type", color = Navy, fontWeight = FontWeight.SemiBold)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            listOf("customer", "provider", "worker", "employer").chunked(2).forEach { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    row.forEach { value -> FilterChip(selected = role == value, onClick = { role = value }, label = { Text(value.replaceFirstChar { it.uppercase() }) }) }
+                                }
+                            }
+                        }
+                        Button(onClick = { onRegister(name, email, phone, password, role) }, enabled = name.isNotBlank() && email.contains("@") && phone.length == 10 && password.length >= 8 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Create account") }
+                    }
+                }
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Orange)
+                if (message.isNotBlank()) Text(message, color = Orange, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+    )
 }
 
 
