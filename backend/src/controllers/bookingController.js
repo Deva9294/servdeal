@@ -195,6 +195,12 @@ export const createBooking = catchAsync(async (req, res) => {
     await Notification.create({
       user: provider.user, title: 'New Paid Booking Request',
       message: `New booking ${booking.bookingId} for ${booking.category}`, type: 'booking',
+      metadata: { bookingId: String(booking._id) },
+    });
+    await Notification.create({
+      user: req.user._id, title: 'Service booked successfully',
+      message: `Your ServDeal booking ${booking.bookingId} is confirmed. Your selected provider has received the request.`,
+      type: 'booking', metadata: { bookingId: String(booking._id) },
     });
     const io = req.app.get('io');
     io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
