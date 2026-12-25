@@ -544,7 +544,7 @@ class ServViewModel : ViewModel() {
         "provider" -> listOf("Bookings", "Services", "Payouts", "Account")
         "worker" -> listOf("Find Jobs", "Applications", "Profile", "Account")
         "employer" -> listOf("My Jobs", "Post Job", "Profile", "Account")
-        "admin", "superadmin" -> listOf("Overview", "Payouts", "Account")
+        "admin", "superadmin" -> listOf("Overview", "Payouts", "Refunds", "Account")
         else -> listOf("Home", "Services", "Bookings", "Wallet", "Account")
     }
 
@@ -560,6 +560,7 @@ class ServViewModel : ViewModel() {
                             "Services", "Find Jobs" -> Icons.Default.Search
                             "Bookings", "Applications" -> Icons.Default.CalendarMonth
                             "Wallet", "Payouts" -> Icons.Default.AccountBalanceWallet
+                            "Refunds" -> Icons.Default.ReceiptLong
                             "My Jobs", "Post Job" -> Icons.Default.Work
                             else -> Icons.Default.Person
                         }, null)
@@ -615,7 +616,7 @@ class ServViewModel : ViewModel() {
                 }
                 vm.userRole == "worker" -> if (tab == 3) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else WorkerWorkspace(vm, context, tab, onRequestLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) })
                 vm.userRole == "employer" -> if (tab == 3) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else EmployerWorkspace(vm, context, tab, onRequestLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) })
-                vm.userRole == "admin" || vm.userRole == "superadmin" -> if (tab == 2) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else AdminWorkspace(vm, tab)
+                vm.userRole == "admin" || vm.userRole == "superadmin" -> if (tab == 3) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else AdminWorkspace(vm, tab)
                 else -> when (tab) {
                     0, 1 -> HomeContent(vm, onSelect = { selected = it })
                     2 -> BookingContent(vm, onLogin = { showLogin = true })
@@ -678,6 +679,20 @@ class ServViewModel : ViewModel() {
 
 @Composable private fun BookingContent(vm: ServViewModel, onLogin: () -> Unit) {
     val context = LocalContext.current
+    val auth = "Bearer ${vm.token ?: ""}"
+    val scope = rememberCoroutineScope()
+    var refunds by remember { mutableStateOf<List<RefundDto>>(emptyList()) }
+    var refundBookingId by remember { mutableStateOf<String?>(null) }
+    var refundReason by remember { mutableStateOf("") }
+    var refundAmount by remember { mutableStateOf("") }
+    var reviewBookingId by remember { mutableStateOf<String?>(null) }
+    var reviewRating by remember { mutableIntStateOf(5) }
+    var reviewComment by remember { mutableStateOf("") }
+    LaunchedEffect(vm.token) {
+        if (!vm.token.isNullOrBlank()) {
+            try { refunds = Api.client.getMyRefunds(auth).data ?: emptyList() } catch (e: Exception) { vm.message = e.message ?: "Could not load refund history" }
+        }
+    }
     var pendingProofBookingId by remember { mutableStateOf<String?>(null) }
     var pendingCompletionOtp by remember { mutableStateOf("") }
     var otpDialogBookingId by remember { mutableStateOf<String?>(null) }
@@ -741,6 +756,12 @@ class ServViewModel : ViewModel() {
                             Text(booking.bookingId ?: "ServDeal booking", fontWeight = FontWeight.Bold, color = Navy)
                             Text(booking.status ?: "pending", color = Orange)
                             Text(booking.category ?: booking.service?.name ?: "Home service", color = Color.Gray)
+                            if (vm.userRole == "customer" && booking.status == "completed" && booking.customerRating == null && !booking._id.isNullOrBlank()) {
+                                TextButton(onClick = { reviewBookingId = booking._id; reviewRating = 5; reviewComment = "" }) { Text("Rate this service", color = Orange) }
+                            }
+                            if (vm.userRole == "customer" && booking.status !in listOf("completed", "paid") && (booking.paymentStatus == "paid" || booking.finalPaymentStatus == "paid") && !booking._id.isNullOrBlank()) {
+                                TextButton(onClick = { refundBookingId = booking._id; refundReason = ""; refundAmount = "" }) { Text("Request refund", color = Color(0xFFB42318)) }
+                            }
                             if (vm.userRole != "provider" && booking.status in listOf("upcoming", "on_the_way", "arrived", "in_progress")) {
                                 val id = booking._id
                                 if (id != null) {
@@ -812,8 +833,79 @@ class ServViewModel : ViewModel() {
                         }
                     }
                 }
+                if (refunds.isNotEmpty()) {
+                    item { Text("Refund history", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy) }
+                    items(refunds) { refund ->
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Refund · ${refund.booking?.bookingId ?: refund._id ?: ""}", color = Navy, fontWeight = FontWeight.Bold)
+                                Text("₹${"%.2f".format(refund.amount)} · ${refund.status ?: "pending"} · ${refund.refundMethod ?: "wallet"}", color = Orange)
+                                Text(refund.reason ?: "", color = Color.Gray, fontSize = 12.sp)
+                                Text("Wallet credit is issued only after Admin processes an approved request.", color = Color.Gray, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+    if (refundBookingId != null) {
+        AlertDialog(
+            onDismissRequest = { refundBookingId = null },
+            title = { Text("Request a refund") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Refund requests are reviewed by ServDeal Admin. Approved refunds are credited to your ServDeal wallet.", color = Color.Gray, fontSize = 12.sp)
+                    OutlinedTextField(refundReason, { refundReason = it.take(1000) }, label = { Text("Reason for refund") }, minLines = 3)
+                    OutlinedTextField(refundAmount, { refundAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(9) }, label = { Text("Amount ₹ (optional; leave blank for remaining eligible amount)") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val id = refundBookingId ?: return@Button
+                    scope.launch {
+                        try {
+                            val body = mutableMapOf<String, Any>("bookingId" to id, "reason" to refundReason.trim())
+                            refundAmount.toDoubleOrNull()?.let { body["amount"] = it }
+                            Api.client.requestRefund(auth, body)
+                            refunds = Api.client.getMyRefunds(auth).data ?: refunds
+                            refundBookingId = null
+                            vm.message = "Refund request submitted for Admin review."
+                        } catch (e: Exception) { vm.message = e.message ?: "Refund request failed." }
+                    }
+                }, enabled = refundReason.trim().length >= 5) { Text("Submit request") }
+            },
+            dismissButton = { TextButton(onClick = { refundBookingId = null }) { Text("Cancel") } }
+        )
+    }
+    if (reviewBookingId != null) {
+        AlertDialog(
+            onDismissRequest = { reviewBookingId = null },
+            title = { Text("Rate your service") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your review helps customers choose trusted professionals.", color = Color.Gray, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        (1..5).forEach { score -> FilterChip(selected = reviewRating == score, onClick = { reviewRating = score }, label = { Text("$score ★") }) }
+                    }
+                    OutlinedTextField(reviewComment, { reviewComment = it.take(1000) }, label = { Text("Your review (optional)") }, minLines = 3)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val id = reviewBookingId ?: return@Button
+                    scope.launch {
+                        try {
+                            Api.client.createReview(auth, mapOf("booking" to id, "rating" to reviewRating, "comment" to reviewComment.trim()))
+                            vm.loadBookings()
+                            reviewBookingId = null
+                            vm.message = "Thank you. Your review has been submitted."
+                        } catch (e: Exception) { vm.message = e.message ?: "Could not submit review." }
+                    }
+                }) { Text("Submit review") }
+            },
+            dismissButton = { TextButton(onClick = { reviewBookingId = null }) { Text("Cancel") } }
+        )
     }
     if (otpDialogBookingId != null) {
         AlertDialog(
