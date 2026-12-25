@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -178,14 +179,14 @@ class ServViewModel : ViewModel() {
     fun loadNearbyProviders(serviceSlug: String, date: String, time: String) {
         val location = customerLocation
         if (location == null) { message = "Capture your live location first."; return }
-        val scheduledAt = try {
-            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }
-                .parse("$date $time")?.toInstant()?.toString()
+        val scheduleDate = try {
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }.parse("$date $time")
         } catch (_: Exception) { null }
-        if (scheduledAt == null || !scheduledAt.endsWith("Z") || runCatching { Date.from(java.time.Instant.parse(scheduledAt)).time <= System.currentTimeMillis() }.getOrDefault(true)) {
+        if (scheduleDate == null || scheduleDate.time <= System.currentTimeMillis()) {
             message = "Choose a valid future date and time (YYYY-MM-DD, HH:MM)."
             return
         }
+        val scheduledAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(scheduleDate)
         viewModelScope.launch {
             loading = true
             try {
@@ -210,14 +211,14 @@ class ServViewModel : ViewModel() {
     ) {
         val location = customerLocation
         if (location == null) { message = "Capture your live location before booking."; return }
-        val scheduledAt = try {
-            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }
-                .parse("$date $time")?.toInstant()?.toString()
+        val scheduleDate = try {
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }.parse("$date $time")
         } catch (_: Exception) { null }
-        if (scheduledAt == null || runCatching { java.time.Instant.parse(scheduledAt).toEpochMilli() <= System.currentTimeMillis() }.getOrDefault(true)) {
+        if (scheduleDate == null || scheduleDate.time <= System.currentTimeMillis()) {
             message = "Choose a valid future date and time."
             return
         }
+        val scheduledAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(scheduleDate)
         if (addressLine.isBlank() || city.isBlank()) { message = "Enter your complete service address and city."; return }
         viewModelScope.launch {
             loading = true
