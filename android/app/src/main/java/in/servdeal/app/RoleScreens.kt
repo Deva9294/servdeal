@@ -38,7 +38,7 @@ fun WorkerWorkspace(vm: ServViewModel, context: Context, tab: Int, onRequestLoca
     LaunchedEffect(vm.token, tab) {
         if (vm.token.isNullOrBlank()) return@LaunchedEffect
         try { profile = Api.client.workerProfile(auth).worker } catch (_: Exception) { profile = null }
-        if (tab == 0) try { jobs = Api.client.listJobs().jobs ?: emptyList() } catch (e: Exception) { vm.message = e.message ?: "Could not load jobs" }
+        if (tab == 0) try { val loc = vm.customerLocation; jobs = if (loc != null) Api.client.listJobs(loc.first, loc.second, 20).jobs ?: emptyList() else Api.client.listJobs().jobs ?: emptyList() } catch (e: Exception) { vm.message = e.message ?: "Could not load jobs" }
         if (tab == 1) try { applications = Api.client.workerApplications(auth).applications ?: emptyList() } catch (e: Exception) { vm.message = e.message ?: "Could not load applications" }
         if (tab == 2 && profile == null) try { skills = Api.client.skills().skills ?: emptyList() } catch (e: Exception) { vm.message = e.message ?: "Could not load master skills" }
     }
@@ -52,6 +52,7 @@ fun WorkerWorkspace(vm: ServViewModel, context: Context, tab: Int, onRequestLoca
                     TextButton(onClick = { scope.launch { try { jobs = Api.client.listJobs().jobs ?: emptyList() } catch (e: Exception) { vm.message = e.message ?: "Refresh failed" } } }) { Text("Refresh", color = RoleOrange) }
                 }
                 Text("Open opportunities from ServDeal employers", color = Color.Gray, fontSize = 12.sp)
+                OutlinedButton(onClick = { val loc = vm.customerLocation; if (loc == null) onRequestLocation() else scope.launch { try { jobs = Api.client.listJobs(loc.first, loc.second, 20).jobs ?: emptyList() } catch (e: Exception) { vm.message = e.message ?: "Nearby search failed" } } }, modifier = Modifier.fillMaxWidth()) { Text(if (vm.customerLocation == null) "Use GPS to find jobs within 20 km" else "Refresh jobs within 20 km") }
                 if (jobs.isEmpty()) Text("No open jobs are available right now.", color = Color.Gray, modifier = Modifier.padding(top = 20.dp))
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(jobs) { job ->
@@ -165,7 +166,7 @@ fun WorkerWorkspace(vm: ServViewModel, context: Context, tab: Int, onRequestLoca
 }
 
 @Composable
-fun EmployerWorkspace(vm: ServViewModel, tab: Int) {
+fun EmployerWorkspace(vm: ServViewModel, context: Context, tab: Int, onRequestLocation: () -> Unit) {
     val auth = "Bearer ${vm.token ?: ""}"
     val scope = rememberCoroutineScope()
     var profile by remember { mutableStateOf<EmployerProfileDto?>(null) }
@@ -218,6 +219,7 @@ fun EmployerWorkspace(vm: ServViewModel, tab: Int) {
                     OutlinedTextField(title, { title = it }, label = { Text("Job title") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(description, { description = it }, label = { Text("Job description") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
                     OutlinedTextField(city, { city = it }, label = { Text("City / location") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(onClick = { val fine = context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED; val coarse = context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED; if (fine || coarse) vm.captureCustomerLocation(context) else onRequestLocation() }, modifier = Modifier.fillMaxWidth()) { Text(if (vm.customerLocation == null) "Add GPS location for nearby worker matching" else "GPS location captured") }
                     OutlinedTextField(minBudget, { minBudget = it.filter(Char::isDigit) }, label = { Text("Minimum budget (₹)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(maxBudget, { maxBudget = it.filter(Char::isDigit) }, label = { Text("Maximum budget (₹)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(workerCount, { workerCount = it.filter(Char::isDigit).take(3) }, label = { Text("Workers needed") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -242,7 +244,7 @@ fun EmployerWorkspace(vm: ServViewModel, tab: Int) {
                                     "budgetMin" to (minBudget.toDoubleOrNull() ?: 0.0),
                                     "budgetMax" to (maxBudget.toDoubleOrNull() ?: 0.0),
                                     "workerCount" to (workerCount.toIntOrNull() ?: 1)
-                                ))
+                                ).toMutableMap().apply { vm.customerLocation?.let { loc -> put("location", mapOf("type" to "Point", "coordinates" to listOf(loc.second, loc.first))) } })
                                 vm.message = "Job posted successfully."
                                 title = ""; description = ""; city = ""
                                 jobs = Api.client.myJobs(auth).jobs ?: jobs
@@ -350,7 +352,6 @@ fun AdminWorkspace(vm: ServViewModel, tab: Int) {
     val scope = rememberCoroutineScope()
     var stats by remember { mutableStateOf<AdminDashboardDto?>(null) }
     var payouts by remember { mutableStateOf<List<ProviderPayoutDto>>(emptyList()) }
-    var reference by remember { mutableStateOf("") }
     var selectedPayout by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(vm.token, tab) {
@@ -390,6 +391,7 @@ fun AdminWorkspace(vm: ServViewModel, tab: Int) {
                 Text("Release only after the actual bank/UPI transfer is completed and the UTR is available.", color = Color.Gray, fontSize = 12.sp)
             }
             items(payouts) { payout ->
+                var reference by remember(payout._id) { mutableStateOf("") }
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(payout.payoutId ?: "Payout request", color = RoleNavy, fontWeight = FontWeight.Bold)
@@ -422,7 +424,7 @@ fun AdminWorkspace(vm: ServViewModel, tab: Int) {
             item { if (vm.message.isNotBlank()) Text(vm.message, color = RoleOrange, fontSize = 12.sp) }
         }
         if (selectedPayout != null) {
-            var reason by remember { mutableStateOf("") }
+            var reason by remember(selectedPayout) { mutableStateOf("") }
             AlertDialog(
                 onDismissRequest = { selectedPayout = null },
                 title = { Text("Reject payout request") },
