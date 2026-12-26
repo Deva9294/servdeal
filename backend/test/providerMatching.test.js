@@ -52,14 +52,14 @@ test('provider quote combines provider service fee, per-service labour and dista
   });
 });
 
-test('provider quote falls back to catalogue service fee and provider default labour', () => {
+test('provider quote does not silently use catalogue base price when provider pricing is missing', () => {
   const provider = { travelRatePerKm: 0, labourCharge: 75, servicePricing: [] };
   const quote = buildProviderPriceQuote(provider, { _id: 'service-2', basePrice: 299 }, 3).pricingQuote;
 
-  assert.equal(quote.serviceFee, 299);
+  assert.equal(quote.serviceFee, 0);
   assert.equal(quote.labourCharge, 75);
   assert.equal(quote.travelCharge, 0);
-  assert.equal(quote.estimatedTotal, 374);
+  assert.equal(quote.estimatedTotal, 75);
 });
 
 test('provider presence remains discoverable after logout while explicit Online status is retained', () => {
