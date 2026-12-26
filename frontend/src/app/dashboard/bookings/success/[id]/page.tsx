@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Clock3, Home, ReceiptText, ShieldCheck } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
@@ -25,6 +25,9 @@ type Booking = {
 
 export default function BookingPaymentSuccessPage() {
   const { id } = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
+  const intentData = searchParams.get('upiIntent') || '';
+  const upiHref = intentData.startsWith('upi://') ? intentData : intentData.startsWith('pa=') ? `upi://pay?${intentData}` : '';
   const { data: booking, isLoading, isError } = useQuery<Booking>({
     queryKey: ['booking-payment-success', id],
     queryFn: async () => {
@@ -85,6 +88,14 @@ export default function BookingPaymentSuccessPage() {
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-600">
               PayU से payment confirmation मिलते ही booking status यहाँ दिख जाएगा। कृपया इस पेज को बंद न करें और दोबारा payment न करें।
             </p>
+            {upiHref && (
+              <div className="mx-auto mt-6 max-w-md rounded-2xl border border-orange-200 bg-orange-50 p-5 text-left">
+                <p className="font-bold text-slate-900">Complete your UPI payment</p>
+                <p className="mt-1 text-sm text-slate-600">Tap below to open a UPI app. After approving the payment, return to this page; ServDeal will verify it automatically.</p>
+                <a href={upiHref} className="mt-4 flex w-full items-center justify-center rounded-xl bg-brand-orange px-5 py-3 font-bold text-white hover:brightness-95">Open UPI App &amp; Pay</a>
+                <p className="mt-2 text-xs text-slate-500">Payment remains pending until PayU confirms it. Do not pay twice.</p>
+              </div>
+            )}
             {isError && <p role="alert" className="mt-4 text-sm text-rose-600">Booking status अभी load नहीं हुआ। Booking History खोलकर status जाँचें या कुछ देर बाद refresh करें।</p>}
             {isLoading && <p className="mt-4 text-xs text-slate-400">Checking secure payment status…</p>}
             <Link href="/dashboard/bookings" className="mt-7 inline-flex rounded-xl border border-slate-200 px-6 py-3 font-semibold text-slate-700 hover:bg-slate-50">Open Booking History</Link>
