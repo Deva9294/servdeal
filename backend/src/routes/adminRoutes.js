@@ -19,7 +19,7 @@ const adminLimiter = rateLimit({
 
 router.use(protect, restrictTo('admin', 'superadmin'), adminLimiter);
 router.get('/dashboard', ctrl.getDashboardStats);
-router.get('/users', ctrl.getUsers);
+router.get('/users', ctrl.getUsers);\nrouter.get('/users/:id/profile', ctrl.getUserProfile);
 router.patch('/users/:id', ctrl.updateUser);
 router.delete('/users/:id', ctrl.deleteUser);
 router.get('/providers', ctrl.getProviders);
