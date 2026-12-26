@@ -258,3 +258,36 @@ body { background-color: var(--sd-canvas); }
 @media (prefers-reduced-motion: reduce) {
   .sd-provider-marker, .sd-provider-pulse { transition: none; animation: none !important; }
 }
+
+
+/* Small animated bike badge paired with the provider's live profile marker. */
+.sd-provider-marker { width: 62px; height: 62px; }
+.sd-provider-bike {
+  position: absolute;
+  z-index: 3;
+  right: -1px;
+  bottom: -1px;
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 9999px;
+  background: #ff7a00;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1;
+  box-shadow: 0 2px 8px rgba(11,31,77,.3);
+  animation: sd-bike-bob .75s ease-in-out infinite alternate;
+}
+.sd-provider-marker.is-arrived .sd-provider-bike {
+  background: #16a34a;
+  animation: none;
+}
+@keyframes sd-bike-bob {
+  from { transform: translateY(0) rotate(-4deg); }
+  to { transform: translateY(-2px) rotate(4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-provider-bike { animation: none !important; }
+}
