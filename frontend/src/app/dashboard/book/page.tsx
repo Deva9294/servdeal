@@ -30,6 +30,9 @@ type NearbyProvider = {
   experienceYears?: number;
   profilePicture?: string;
   currentLocation?: { coordinates?: [number, number] };
+  isAvailable?: boolean;
+  isPricingConfigured?: boolean;
+  availabilityReason?: string;
   pricingQuote?: {
     serviceFee: number;
     labourCharge: number;
@@ -61,9 +64,10 @@ function BookForm() {
   const [walletLoading, setWalletLoading] = useState(true);
   const [payuEnabled, setPayuEnabled] = useState(false);
 
-  const price = service?.basePrice || 0;
   const selectedProviderDetails = providers.find((provider) => provider._id === selectedProvider);
   const selectedQuote = selectedProviderDetails?.pricingQuote;
+  const price = selectedQuote?.serviceFee ?? service?.basePrice ?? 0;
+  const requestedProvider = params.get('provider') || '';
   const estimatedAdvance = selectedQuote ? Math.round((selectedQuote.travelCharge + selectedQuote.labourCharge + (paymentMethod === 'payu' ? selectedQuote.serviceFee : 0)) * 100) / 100 : 0;
   const walletContribution = Math.min(walletBalance, estimatedAdvance);
   const onlineDue = Math.max(0, Math.round((estimatedAdvance - walletContribution) * 100) / 100);
@@ -135,7 +139,11 @@ function BookForm() {
       if (requestId !== providerRequestId.current) return;
       const nextProviders = Array.isArray(data.data) ? data.data : [];
       setProviders(nextProviders);
-      setSelectedProvider((current) => current && nextProviders.some((provider: NearbyProvider) => provider._id === current) ? current : '');
+      setSelectedProvider((current) => {
+        if (current && nextProviders.some((provider: NearbyProvider) => provider._id === current && provider.isAvailable !== false)) return current;
+        const requested = nextProviders.find((provider: NearbyProvider) => provider._id === requestedProvider && provider.isAvailable !== false);
+        return requested?._id || '';
+      });
       if (!nextProviders.length) toast.error('No available providers within 20 km for this service');
     } catch (err: unknown) {
       if (requestId !== providerRequestId.current) return;
@@ -143,7 +151,7 @@ function BookForm() {
       const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       toast.error(message || 'Could not refresh nearby providers. Showing the last available results.');
     }
-  }, [slug, service, date, time]);
+  }, [slug, service, date, time, requestedProvider]);
 
   useEffect(() => {
     if (coords && service) loadProviders(coords.lat, coords.lng);
@@ -256,7 +264,8 @@ function BookForm() {
         <ServiceIcon name={service?.icon || 'Wrench'} className="bg-orange-100 text-brand-orange" />
         <div>
           <p className="font-semibold text-brand-navy">{serviceLoading ? 'Loading service…' : service?.name || (slug ? 'Service unavailable' : 'Select a service')}</p>
-          <p className="text-lg font-bold text-brand-orange">{service ? formatCurrency(price) : '—'}</p>
+          <p className="text-lg font-bold text-brand-orange">{service ? formatCurrency(selectedQuote ? selectedQuote.serviceFee : service.basePrice) : '—'}</p>
+          <p className="text-xs text-slate-500">{selectedQuote ? 'Selected provider ka service fee' : 'Catalogue starting price · provider select karein for exact price'}</p>
         </div>
       </Card>
 
@@ -284,7 +293,7 @@ function BookForm() {
           {providers.map((p) => (
             <label
               key={p._id}
-              className={`flex cursor-pointer items-center justify-between rounded-xl border p-3 ${
+              className={`flex items-center justify-between rounded-xl border p-3 ${p.isAvailable === false ? 'cursor-not-allowed opacity-70 bg-slate-50' : 'cursor-pointer'} ${
                 selectedProvider === p._id ? 'border-brand-orange bg-orange-50' : ''
               }`}
             >
@@ -293,6 +302,7 @@ function BookForm() {
                   type="radio"
                   name="provider"
                   checked={selectedProvider === p._id}
+                  disabled={p.isAvailable === false || p.isPricingConfigured === false}
                   onChange={() => setSelectedProvider(p._id)}
                 />
                 <div>
@@ -301,8 +311,10 @@ function BookForm() {
                     {p.distance} km · {p.experienceYears || 0} yrs · ★ {p.rating || 0}
                   </p>
                   <p className="mt-1 text-sm font-semibold text-brand-orange">
-                    Estimated total: {formatCurrency(p.pricingQuote?.estimatedTotal ?? 0)}
+                    Service {formatCurrency(p.pricingQuote?.serviceFee ?? 0)} · Labour {formatCurrency(p.pricingQuote?.labourCharge ?? 0)} · Travel {formatCurrency(p.pricingQuote?.travelCharge ?? 0)}
                   </p>
+                  <p className="text-sm font-bold text-brand-navy">Estimated total: {formatCurrency(p.pricingQuote?.estimatedTotal ?? 0)}</p>
+                  {p.isPricingConfigured === false ? <p className="mt-1 text-xs font-medium text-amber-700">Provider has not set this service price yet</p> : p.isAvailable === false ? <p className="mt-1 text-xs font-medium text-amber-700">{p.availabilityReason || 'Currently busy · not bookable for this slot'}</p> : <p className="mt-1 text-xs font-medium text-green-700">Available for booking</p>}
                 </div>
               </div>
             </label>
@@ -370,7 +382,7 @@ function BookForm() {
       </Card>
 
       {!serviceLoading && !service ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Choose an active service from the ServDeal service catalogue before booking.</p> : null}
-      <Button className="w-full" size="lg" onClick={handleBook} disabled={loading || walletLoading || serviceLoading || !service || !providers.some((p) => p._id === selectedProvider) || (!payuEnabled && onlineDue > 0)}>
+      <Button className="w-full" size="lg" onClick={handleBook} disabled={loading || walletLoading || serviceLoading || !service || !providers.some((p) => p._id === selectedProvider && p.isAvailable !== false) || (!payuEnabled && onlineDue > 0)}>
         {loading ? 'Processing...' : paymentMethod === 'cod' ? 'Pay advance & Book (COD parts)' : 'Pay advance & Book'}
       </Button>
     </div>
