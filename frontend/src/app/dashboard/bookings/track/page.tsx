@@ -33,8 +33,12 @@ function TrackContent() {
   const customerCenter = hasCustomerLocation
     ? [Number(tracking.address.lat), Number(tracking.address.lng)] as [number, number]
     : null;
-  const providerPos = tracking?.locationFresh && tracking?.providerLocation
-    ? [tracking.providerLocation.lat, tracking.providerLocation.lng] as [number, number]
+  const hasProviderLocation = tracking?.providerLocation?.lat != null
+    && tracking?.providerLocation?.lng != null
+    && Number.isFinite(Number(tracking.providerLocation.lat))
+    && Number.isFinite(Number(tracking.providerLocation.lng));
+  const providerPos = hasProviderLocation
+    ? [Number(tracking.providerLocation.lat), Number(tracking.providerLocation.lng)] as [number, number]
     : undefined;
 
   return (
@@ -47,7 +51,7 @@ function TrackContent() {
         <Badge status={tracking?.status || 'pending'}>{tracking?.status || 'pending'}</Badge>
       </div>
       {customerCenter ? (
-        <TrackingMap center={customerCenter} providerPosition={providerPos} providerProfilePicture={tracking?.provider?.profilePicture} providerName={tracking?.provider?.shopName || tracking?.provider?.fullName} etaMinutes={tracking?.locationFresh ? tracking?.etaMinutes : undefined} status={tracking?.status} height="450px" />
+        <TrackingMap center={customerCenter} providerPosition={providerPos} providerProfilePicture={tracking?.provider?.profilePicture} providerName={tracking?.provider?.shopName || tracking?.provider?.fullName} etaMinutes={tracking?.locationFresh ? tracking?.etaMinutes : undefined} status={tracking?.status} locationFresh={Boolean(tracking?.locationFresh)} height="450px" />
       ) : (
         <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Customer location is not available for this booking yet. Please update the service address before using the map.</p>
       )}
