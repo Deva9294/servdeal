@@ -146,6 +146,111 @@ const applyBookingPaymentFailure = async (payment) => {
   return booking;
 };
 
+// Initiate PayU's UPI Intent S2S request on the server. The browser must not
+// navigate directly to /_payment for txn_s2s_flow=4 because PayU returns JSON.
+export const initiatePayuIntent = catchAsync(async (req, res) => {
+  const txnid = String(req.body?.txnid || '').trim();
+  if (!txnid) throw new AppError('Payment transaction reference is required.', 400);
+  if (!isPayuConfigured()) throw new AppError('PayU is not configured.', 503);
+
+  const payment = await Payment.findOne({
+    gateway: 'payu',
+    gatewayOrderId: txnid,
+    user: req.user._id,
+    status: { $in: PAYU_RETRYABLE_STATUSES },
+  });
+  if (!payment) throw new AppError('An active payment for this account was not found.', 404);
+
+  const user = await User.findById(req.user._id).select('name email phone');
+  if (!user) throw new AppError('Customer account not found.', 404);
+
+  const isWallet = payment.metadata?.purpose === 'wallet';
+  const bookingId = payment.metadata?.bookingId || payment.booking;
+  const booking = !isWallet && bookingId ? await Booking.findById(bookingId) : null;
+  if (!isWallet && (!booking || String(booking.customer) !== String(req.user._id))) {
+    throw new AppError('Booking payment does not belong to this customer.', 403);
+  }
+
+  const paymentStage = payment.metadata?.paymentStage || 'advance';
+  const payuPayload = buildPayuPayload({
+    amount: payment.amount,
+    txnid: payment.gatewayOrderId,
+    productinfo: isWallet
+      ? 'ServDeal Wallet Top-up'
+      : paymentStage === 'final'
+        ? `Final balance for booking ${booking.bookingId}`
+        : `Booking ${booking.bookingId}`,
+    firstname: user.name || 'Customer',
+    email: user.email || '',
+    phone: user.phone || '',
+    purpose: isWallet ? 'wallet' : paymentStage === 'final' ? 'booking_final' : 'booking',
+    bookingId: booking ? String(booking._id) : undefined,
+    paymentId: String(payment._id),
+    clientIp: req.ip,
+    deviceInfo: req.get('user-agent'),
+  });
+
+  const form = new URLSearchParams();
+  for (const [key, value] of Object.entries(payuPayload)) {
+    if (key !== 'action' && value !== undefined && value !== null && value !== '') {
+      form.set(key, String(value));
+    }
+  }
+
+  let gatewayResponse;
+  try {
+    const response = await fetch(payuPayload.action, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form.toString(),
+      signal: AbortSignal.timeout(20000),
+    });
+    const raw = await response.text();
+    try {
+      gatewayResponse = JSON.parse(raw);
+    } catch {
+      console.error('[PayU intent] Gateway returned a non-JSON response.');
+      throw new AppError('PayU could not start this UPI payment. Please try again later.', 502);
+    }
+    if (!response.ok) {
+      console.error('[PayU intent] Gateway rejected the initiation request:', response.status);
+      throw new AppError('PayU rejected the payment initiation request.', 502);
+    }
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    console.error('[PayU intent] Gateway request failed:', String(error?.name || 'NETWORK_ERROR'));
+    throw new AppError('Unable to connect to PayU. Please try again in a moment.', 502);
+  }
+
+  const meta = gatewayResponse?.metaData || {};
+  const result = gatewayResponse?.result || {};
+  const intentURIData = String(result.intentURIData || '');
+  const gatewayStatus = String(meta.txnStatus || meta.unmappedStatus || '').toLowerCase();
+  if (!intentURIData || !['pending', 'initiated', 'success'].includes(gatewayStatus)) {
+    console.error('[PayU intent] Gateway response did not contain a usable UPI intent.');
+    throw new AppError('PayU did not return a valid UPI payment link. No payment has been confirmed.', 502);
+  }
+
+  payment.gatewayPaymentId = String(result.paymentId || payment.gatewayPaymentId || '');
+  payment.metadata = {
+    ...(payment.metadata || {}),
+    payuReferenceId: String(meta.referenceId || ''),
+    payuIntentStatus: gatewayStatus,
+  };
+  await payment.save();
+
+  res.json({
+    success: true,
+    data: {
+      txnid: payment.gatewayOrderId,
+      paymentId: String(payment._id),
+      amount: Number(payment.amount),
+      intentURIData,
+      status: gatewayStatus,
+    },
+  });
+});
+
 export const createOrder = catchAsync(async (req, res) => {
   const { bookingId, purpose = 'booking' } = req.body;
 
