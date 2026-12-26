@@ -137,7 +137,10 @@ export default function CustomerDashboard() {
     enabled: !!location,
     // Provider online status can change while the customer dashboard stays open.
     // Refresh discovery periodically instead of showing a stale empty result.
-    refetchInterval: location ? 15000 : false,
+    // Keep the last successful provider list visible while background refresh runs.
+    // A short discovery refresh should not make provider cards blink in and out.
+    placeholderData: (previousData) => previousData,
+    refetchInterval: location ? 30000 : false,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
     staleTime: 10000,
