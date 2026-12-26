@@ -19,20 +19,14 @@ type RoadRoute = { positions: [number, number][]; distanceKm: number; durationMi
 function FitBounds({ points }: { points: [number, number][] }) {
   const map = useMap();
   useEffect(() => {
-    if (points.length > 1) map.fitBounds(points, { padding: [36, 36], maxZoom: 15 });
+    if (points.length > 1) map.fitBounds(points, { padding: [44, 44], maxZoom: 16 });
     else if (points.length === 1) map.setView(points[0], 15);
   }, [map, points]);
   return null;
 }
 
 const escapeAttribute = (value: string) => value.replace(/[&<>"']/g, (char) => {
-  const entities: Record<string, string> = {
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;',
-  };
+  const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   return entities[char] || char;
 });
 
@@ -40,16 +34,30 @@ function providerAvatarIcon(profilePicture?: string | null, providerName?: strin
   const safeName = escapeAttribute(providerName || 'Provider');
   const safeImage = /^https:\/\//i.test(profilePicture || '') ? escapeAttribute(profilePicture as string) : '';
   const fallback = escapeAttribute((providerName || 'P').trim().charAt(0).toUpperCase() || 'P');
-  const content = safeImage
-    ? `<img src="${safeImage}" alt="${safeName}" />`
-    : `<span class="sd-provider-avatar-fallback">${fallback}</span>`;
+  const content = safeImage ? `<img src="${safeImage}" alt="${safeName}" />` : `<span class="sd-provider-avatar-fallback">${fallback}</span>`;
   return divIcon({
     className: 'sd-provider-div-icon',
-    html: `<div class="sd-provider-marker ${arrived ? 'is-arrived' : 'is-moving'}"><span class="sd-provider-pulse"></span><span class="sd-provider-avatar">${content}</span></div>`,
-    iconSize: [54, 54],
-    iconAnchor: [27, 27],
-    popupAnchor: [0, -25],
+    html: `<div class="sd-provider-marker ${arrived ? 'is-arrived' : 'is-moving'}"><span class="sd-provider-pulse"></span><span class="sd-provider-avatar">${content}</span><span class="sd-provider-bike" aria-label="Provider travelling">🏍</span></div>`,
+    iconSize: [62, 62],
+    iconAnchor: [31, 31],
+    popupAnchor: [0, -29],
   });
+}
+
+function formatDistance(km: number) {
+  const meters = Math.max(0, Math.round(km * 1000));
+  return meters < 1000 ? `${meters} m` : `${(meters / 1000).toFixed(2)} km`;
+}
+
+function distanceBetween(a: [number, number], b: [number, number]) {
+  const toRad = (value: number) => value * Math.PI / 180;
+  const earthRadius = 6371;
+  const dLat = toRad(b[0] - a[0]);
+  const dLng = toRad(b[1] - a[1]);
+  const lat1 = toRad(a[0]);
+  const lat2 = toRad(b[0]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 2 * earthRadius * Math.asin(Math.sqrt(h));
 }
 
 export function TrackingMap({
@@ -63,7 +71,36 @@ export function TrackingMap({
 }: Props) {
   const [route, setRoute] = useState<RoadRoute | null>(null);
   const [routeUnavailable, setRouteUnavailable] = useState(false);
+  const [animatedProviderPosition, setAnimatedProviderPosition] = useState<[number, number] | undefined>(providerPosition);
   const routeKey = providerPosition ? providerPosition.join(',') + ':' + center.join(',') : '';
+
+  // Smoothly interpolate each fresh GPS fix instead of making the vehicle icon jump.
+  useEffect(() => {
+    if (!providerPosition || !providerPosition.every(Number.isFinite)) {
+      setAnimatedProviderPosition(undefined);
+      return;
+    }
+    let frame = 0;
+    let startTime = 0;
+    const from = animatedProviderPosition || providerPosition;
+    const to = providerPosition;
+    const duration = 1400;
+    if (from[0] === to[0] && from[1] === to[1]) return;
+    const animate = (now: number) => {
+      if (!startTime) startTime = now;
+      const progress = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setAnimatedProviderPosition([
+        from[0] + (to[0] - from[0]) * eased,
+        from[1] + (to[1] - from[1]) * eased,
+      ]);
+      if (progress < 1) frame = window.requestAnimationFrame(animate);
+    };
+    frame = window.requestAnimationFrame(animate);
+    return () => window.cancelAnimationFrame(frame);
+    // animatedProviderPosition is intentionally the animation's starting point.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [providerPosition?.[0], providerPosition?.[1]]);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,7 +130,7 @@ export function TrackingMap({
         }
       })
       .catch(() => {
-        if (!cancelled) {
+        if (!cancelled && !controller.signal.aborted) {
           setRoute(null);
           setRouteUnavailable(true);
         }
@@ -105,7 +142,7 @@ export function TrackingMap({
   }, [routeKey, center[0], center[1], providerPosition?.[0], providerPosition?.[1]]);
 
   const isArrived = status === 'arrived';
-  const markerPosition = providerPosition || (isArrived ? center : undefined);
+  const markerPosition = animatedProviderPosition || (isArrived ? center : undefined);
   const markerIcon = useMemo(
     () => providerAvatarIcon(providerProfilePicture, providerName, isArrived),
     [providerProfilePicture, providerName, isArrived]
@@ -114,49 +151,56 @@ export function TrackingMap({
     () => providerPosition ? [center, providerPosition] : [center],
     [center, providerPosition]
   );
-  const distanceLabel = route ? `${route.distanceKm.toFixed(1)} km` : providerPosition ? 'Calculating road distance…' : '—';
-  const etaLabel = isArrived
-    ? 'Arrived'
-    : route ? `${route.durationMinutes} min`
-      : providerPosition && etaMinutes != null ? `Approx. ${etaMinutes} min`
-        : 'Waiting for provider GPS';
+  const roadDistance = route ? formatDistance(route.distanceKm) : null;
+  const directDistance = providerPosition ? formatDistance(distanceBetween(providerPosition, center)) : null;
+  const etaLabel = isArrived ? 'Arrived' : route ? `${route.durationMinutes} min`
+    : providerPosition && etaMinutes != null ? `Approx. ${etaMinutes} min` : 'Waiting for provider GPS';
 
   return (
-    <div style={{ height }} className="overflow-hidden rounded-xl border border-slate-200">
-      <MapContainer center={center} zoom={14} scrollWheelZoom className="h-full w-full">
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
-        <FitBounds points={points} />
-        <CircleMarker center={center} radius={9} pathOptions={{ color: '#2563eb', fillColor: '#2563eb', fillOpacity: 1 }}>
-          <Popup>Customer service location</Popup>
-        </CircleMarker>
-        {providerPosition && (
-          <>
-            {route ? (
-              <Polyline positions={route.positions} pathOptions={{ color: '#f97316', weight: 5 }} />
-            ) : (
-              <Polyline positions={[providerPosition, center]} pathOptions={{ color: '#f97316', weight: 3, dashArray: '8 8' }} />
-            )}
-          </>
-        )}
-        {markerPosition && (
-          <Marker position={markerPosition} icon={markerIcon}>
-            <Popup>{isArrived ? 'Provider Arrived' : `${providerName || 'Provider'} · Live GPS location`}</Popup>
-          </Marker>
-        )}
-      </MapContainer>
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2 text-xs text-slate-600">
-        <span className={isArrived ? 'font-bold text-emerald-700' : ''}>{isArrived ? '✓ Provider Arrived' : status?.replaceAll('_', ' ') || 'Booking'} · OpenStreetMap</span>
-        <span className="flex gap-3 font-semibold">
-          <span>Distance: {distanceLabel}</span>
-          <span>ETA: {etaLabel}</span>
-        </span>
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" style={{ height }}>
+      <div className="relative h-[calc(100%-76px)] min-h-[250px]">
+        <MapContainer center={center} zoom={14} scrollWheelZoom className="h-full w-full">
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+          <FitBounds points={points} />
+          <CircleMarker center={center} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }}>
+            <Popup>Customer location</Popup>
+          </CircleMarker>
+          {providerPosition && (
+            <Polyline
+              positions={route?.positions || [providerPosition, center]}
+              pathOptions={{ color: '#ff7a00', weight: 6, opacity: 0.92, lineCap: 'round', lineJoin: 'round', ...(route ? {} : { dashArray: '9 9' }) }}
+            />
+          )}
+          {markerPosition && (
+            <Marker position={markerPosition} icon={markerIcon}>
+              <Popup>{isArrived ? 'Provider Arrived' : `${providerName || 'Provider'} · Live location`}</Popup>
+            </Marker>
+          )}
+        </MapContainer>
+        <div className="pointer-events-none absolute left-3 top-3 z-[400] rounded-xl bg-white/95 px-3 py-2 shadow-lg backdrop-blur">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Live tracking</p>
+          <p className="text-sm font-extrabold text-slate-900">{isArrived ? 'Provider arrived' : providerPosition ? 'Provider on the way' : 'Finding provider'}</p>
+        </div>
       </div>
-      {routeUnavailable && providerPosition && <p className="bg-amber-50 px-3 py-1 text-[11px] text-amber-800">Road route unavailable; showing direct map connection. ETA is approximate.</p>}
-      {route && <p className="bg-white px-3 pb-2 text-[11px] text-slate-500">Road route estimate · Traffic conditions may change actual arrival time.</p>}
-      {isArrived && <p className="bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">Provider has confirmed arrival. The avatar is pinned at the customer location; live movement has stopped.</p>}
+      <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 bg-white px-1 py-3 text-center">
+        <div className="px-1">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Road distance</p>
+          <p className="mt-1 text-sm font-extrabold text-slate-900">{roadDistance || (directDistance ? `~${directDistance}` : '—')}</p>
+        </div>
+        <div className="px-1">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">ETA</p>
+          <p className="mt-1 text-sm font-extrabold text-slate-900">{etaLabel}</p>
+        </div>
+        <div className="px-1">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Direct gap</p>
+          <p className="mt-1 text-sm font-extrabold text-slate-900">{directDistance || '—'}</p>
+        </div>
+      </div>
+      {routeUnavailable && providerPosition && <p className="bg-amber-50 px-3 py-2 text-[11px] text-amber-800">Road route service unavailable. Dashed line and direct distance are shown; ETA is approximate.</p>}
+      {isArrived && <p className="bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">✓ Provider has confirmed arrival. Live journey tracking is complete.</p>}
     </div>
   );
 }
