@@ -19,8 +19,12 @@ type RoadRoute = { positions: [number, number][]; distanceKm: number; durationMi
 function FitBounds({ points }: { points: [number, number][] }) {
   const map = useMap();
   useEffect(() => {
-    if (points.length > 1) map.fitBounds(points, { padding: [44, 44], maxZoom: 16 });
-    else if (points.length === 1) map.setView(points[0], 15);
+    const frame = window.requestAnimationFrame(() => {
+      map.invalidateSize();
+      if (points.length > 1) map.fitBounds(points, { padding: [44, 44], maxZoom: 16 });
+      else if (points.length === 1) map.setView(points[0], 15);
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [map, points]);
   return null;
 }
@@ -72,7 +76,10 @@ export function TrackingMap({
   const [route, setRoute] = useState<RoadRoute | null>(null);
   const [routeUnavailable, setRouteUnavailable] = useState(false);
   const [animatedProviderPosition, setAnimatedProviderPosition] = useState<[number, number] | undefined>(providerPosition);
-  const routeKey = providerPosition ? providerPosition.join(',') + ':' + center.join(',') : '';
+  // Quantize GPS updates so tiny location jitter does not repeatedly cancel OSRM requests.
+  const routeKey = providerPosition
+    ? [...providerPosition, ...center].map((value) => Number(value).toFixed(4)).join(':')
+    : '';
 
   // Smoothly interpolate each fresh GPS fix instead of making the vehicle icon jump.
   useEffect(() => {
@@ -103,43 +110,46 @@ export function TrackingMap({
   }, [providerPosition?.[0], providerPosition?.[1]]);
 
   useEffect(() => {
-    let cancelled = false;
     if (!providerPosition || !providerPosition.every(Number.isFinite) || !center.every(Number.isFinite)) {
       setRoute(null);
       setRouteUnavailable(false);
       return;
     }
+
+    let cancelled = false;
     const controller = new AbortController();
-    const url = `https://router.project-osrm.org/route/v1/driving/${providerPosition[1]},${providerPosition[0]};${center[1]},${center[0]}?overview=full&geometries=geojson&steps=false`;
-    fetch(url, { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error('Route service unavailable');
-        return response.json();
-      })
-      .then((data) => {
-        const best = data?.routes?.[0];
-        const coords = best?.geometry?.coordinates;
-        if (!best || !Array.isArray(coords) || !coords.length) throw new Error('No route');
-        if (!cancelled) {
-          setRoute({
-            positions: coords.map((point: [number, number]) => [point[1], point[0]] as [number, number]),
-            distanceKm: Number(best.distance) / 1000,
-            durationMinutes: Math.max(1, Math.ceil(Number(best.duration) / 60)),
-          });
-          setRouteUnavailable(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled && !controller.signal.aborted) {
-          setRoute(null);
-          setRouteUnavailable(true);
-        }
-      });
+    // Debounce moving GPS fixes and keep the last valid road route visible while refreshing.
+    const timer = window.setTimeout(() => {
+      const url = `https://router.project-osrm.org/route/v1/driving/${providerPosition[1]},${providerPosition[0]};${center[1]},${center[0]}?overview=full&geometries=geojson&steps=false`;
+      fetch(url, { signal: controller.signal, cache: 'no-store' })
+        .then((response) => {
+          if (!response.ok) throw new Error('Route service unavailable');
+          return response.json();
+        })
+        .then((data) => {
+          const best = data?.routes?.[0];
+          const coords = best?.geometry?.coordinates;
+          if (!best || !Array.isArray(coords) || coords.length < 2) throw new Error('No road route');
+          if (!cancelled) {
+            setRoute({
+              positions: coords.map((point: [number, number]) => [point[1], point[0]] as [number, number]),
+              distanceKm: Number(best.distance) / 1000,
+              durationMinutes: Math.max(1, Math.ceil(Number(best.duration) / 60)),
+            });
+            setRouteUnavailable(false);
+          }
+        })
+        .catch(() => {
+          if (!cancelled && !controller.signal.aborted) setRouteUnavailable(true);
+        });
+    }, 650);
+
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
       controller.abort();
     };
-  }, [routeKey, center[0], center[1], providerPosition?.[0], providerPosition?.[1]]);
+  }, [routeKey]);
 
   const isArrived = status === 'arrived';
   const markerPosition = animatedProviderPosition || (isArrived ? center : undefined);
