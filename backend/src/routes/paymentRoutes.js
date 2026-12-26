@@ -28,5 +28,6 @@ router.post('/wallet/redeem-promo', paymentLimiter, wallet.redeemWalletPromo);
 router.post('/order', paymentLimiter, ctrl.createOrder);
 router.post('/payu/mobile-checkout-ticket', paymentLimiter, ctrl.createMobilePayuCheckoutTicket);
 router.post('/verify', paymentLimiter, ctrl.verifyPayment);
+router.get('/booking/:bookingId/status', paymentLimiter, ctrl.verifyBookingPaymentStatus);
 
 export default router;
