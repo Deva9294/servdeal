@@ -36,7 +36,7 @@ export default function BookingPaymentSuccessPage() {
     enabled: Boolean(id),
     refetchInterval: (query) => {
       const item = query.state.data;
-      return item?.paymentStatus === 'paid' || item?.advancePaymentStatus === 'paid' ? false : 3000;
+      return item?.paymentStatus === 'paid' || item?.advancePaymentStatus === 'paid' || item?.paymentStatus === 'failed' || item?.advancePaymentStatus === 'failed' ? false : 15000;
     },
     refetchOnWindowFocus: true,
   });
