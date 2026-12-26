@@ -4,7 +4,8 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '@/components/ui/Card';
-import { TrackingMap } from '@/components/maps/TrackingMap';
+import dynamic from 'next/dynamic';
+const TrackingMap = dynamic(() => import('@/components/maps/TrackingMap').then((mod) => mod.TrackingMap), { ssr: false });
 import { Badge } from '@/components/ui/Badge';
 import api from '@/lib/api';
 
