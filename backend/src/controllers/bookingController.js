@@ -47,7 +47,7 @@ const deliverBookingOtp = async ({ email, phone, otp, purpose, label }) => {
     tasks.push(sendOtpEmail(email, otp, purpose).then(() => 'email'));
   }
   if (phone) {
-    tasks.push(sendSmsOtp(phone, otp).then(() => 'sms'));
+    tasks.push(sendSmsOtp(phone, otp, expiryMinutes).then(() => 'sms'));
   }
   const results = await Promise.allSettled(tasks);
   const sentVia = results.filter((result) => result.status === 'fulfilled').map((result) => result.value);
