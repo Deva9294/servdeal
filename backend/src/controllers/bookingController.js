@@ -408,7 +408,9 @@ export const getBookingTracking = catchAsync(async (req, res) => {
     data: {
       bookingId: booking.bookingId,
       status: booking.status,
-      providerLocation: isEnRoute && locationFresh ? booking.providerLocation : null,
+      // Keep the last known coordinate available for route rendering, but expose freshness separately.
+      // The customer UI must label stale coordinates instead of silently removing the route.
+      providerLocation: isEnRoute ? booking.providerLocation : null,
       locationFresh,
       locationAgeSeconds: locationAgeMs == null ? null : Math.max(0, Math.floor(locationAgeMs / 1000)),
       address: booking.address,
