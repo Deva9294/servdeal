@@ -31,6 +31,7 @@ type NearbyProvider = {
   profilePicture?: string;
   currentLocation?: { coordinates?: [number, number] };
   isAvailable?: boolean;
+  isPricingConfigured?: boolean;
   availabilityReason?: string;
   pricingQuote?: {
     serviceFee: number;
@@ -301,7 +302,7 @@ function BookForm() {
                   type="radio"
                   name="provider"
                   checked={selectedProvider === p._id}
-                  disabled={p.isAvailable === false}
+                  disabled={p.isAvailable === false || p.isPricingConfigured === false}
                   onChange={() => setSelectedProvider(p._id)}
                 />
                 <div>
@@ -313,7 +314,7 @@ function BookForm() {
                     Service {formatCurrency(p.pricingQuote?.serviceFee ?? 0)} · Labour {formatCurrency(p.pricingQuote?.labourCharge ?? 0)} · Travel {formatCurrency(p.pricingQuote?.travelCharge ?? 0)}
                   </p>
                   <p className="text-sm font-bold text-brand-navy">Estimated total: {formatCurrency(p.pricingQuote?.estimatedTotal ?? 0)}</p>
-                  {p.isAvailable === false ? <p className="mt-1 text-xs font-medium text-amber-700">{p.availabilityReason || 'Currently busy · not bookable for this slot'}</p> : <p className="mt-1 text-xs font-medium text-green-700">Available for booking</p>}
+                  {p.isPricingConfigured === false ? <p className="mt-1 text-xs font-medium text-amber-700">Provider has not set this service price yet</p> : p.isAvailable === false ? <p className="mt-1 text-xs font-medium text-amber-700">{p.availabilityReason || 'Currently busy · not bookable for this slot'}</p> : <p className="mt-1 text-xs font-medium text-green-700">Available for booking</p>}
                 </div>
               </div>
             </label>
