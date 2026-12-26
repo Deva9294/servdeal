@@ -16,6 +16,8 @@ type AdminUser = {
   phone?: string;
   role: string;
   isBlocked: boolean;
+  city?: string;
+  addresses?: Array<{ city?: string }>;
 };
 
 type ApiError = {
@@ -29,6 +31,7 @@ type ApiError = {
 export default function AdminUsersPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
+  const [cityFilter, setCityFilter] = useState('all');
   const { data: users, isLoading } = useQuery<AdminUser[]>({
     queryKey: ['admin-users'],
     queryFn: async () => {
@@ -50,14 +53,26 @@ export default function AdminUsersPage() {
     }
   };
 
+  const getUserCity = (user: AdminUser) =>
+    String(user.city || user.addresses?.find((address) => address.city)?.city || '').trim();
+
+  const cityOptions = useMemo(() => {
+    const values = (users || []).map(getUserCity).filter(Boolean);
+    return [...new Set(values)].sort((a, b) => a.localeCompare(b));
+  }, [users]);
+
   const visibleUsers = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return (users || []).filter((user) =>
-      !term || [user.name, user.email, user.phone, user.role].some((value) =>
+    return (users || []).filter((user) => {
+      const city = getUserCity(user);
+      const matchesCity = cityFilter === 'all'
+        || (cityFilter === '__unknown__' ? !city : city.toLowerCase() === cityFilter.toLowerCase());
+      const matchesSearch = !term || [user.name, user.email, user.phone, user.role, city].some((value) =>
         String(value || '').toLowerCase().includes(term),
-      ),
-    );
-  }, [users, search]);
+      );
+      return matchesCity && matchesSearch;
+    });
+  }, [users, search, cityFilter]);
 
   const toggleBlock = async (id: string, current: boolean) => {
     try {
@@ -71,22 +86,33 @@ export default function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between">
-        <h1 className="text-2xl font-bold text-brand-navy">User Management</h1>
-        <Input placeholder="Search name, email, phone or role..." value={search} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)} className="max-w-xs" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-brand-navy">User Management</h1>
+          <p className="mt-1 text-xs text-slate-500">{visibleUsers.length} users shown · {users?.length || 0} loaded</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <select aria-label="Filter users by city" value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="min-w-40 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            <option value="all">All Cities</option>
+            {cityOptions.map((city) => <option key={city} value={city}>{city}</option>)}
+            <option value="__unknown__">City not set</option>
+          </select>
+          <Input placeholder="Search name, email, phone, role or city..." value={search} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)} className="max-w-xs" />
+        </div>
       </div>
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr className="border-b bg-slate-50 text-left"><th className="p-3">Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th><th className="pr-3">Actions</th></tr></thead>
+          <thead><tr className="border-b bg-slate-50 text-left"><th className="p-3">Name</th><th>Email</th><th>Phone</th><th>City</th><th>Role</th><th>Status</th><th className="pr-3">Actions</th></tr></thead>
           <tbody>
             {isLoading ? (
-              <tr><td colSpan={6}><Skeleton className="h-10" /></td></tr>
+              <tr><td colSpan={7}><Skeleton className="h-10" /></td></tr>
             ) : (
               visibleUsers.map((user, index) => (
                 <tr key={user._id || index} className="border-b">
                   <td className="p-3 font-medium">{user.name || '—'}</td>
                   <td>{user.email || '—'}</td>
                   <td>{user.phone || '—'}</td>
+                  <td>{getUserCity(user) || '—'}</td>
                   <td className="capitalize">{user.role}</td>
                   <td><Badge status={user.isBlocked ? 'cancelled' : 'active'}>{user.isBlocked ? 'Blocked' : 'Active'}</Badge></td>
                   <td>
@@ -101,7 +127,7 @@ export default function AdminUsersPage() {
               ))
             )}
             {!isLoading && visibleUsers.length === 0 && (
-              <tr><td colSpan={6} className="p-6 text-center text-slate-500">No users found.</td></tr>
+              <tr><td colSpan={7} className="p-6 text-center text-slate-500">No users found.</td></tr>
             )}
           </tbody>
         </table>
