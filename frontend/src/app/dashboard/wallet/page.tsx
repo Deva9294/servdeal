@@ -27,6 +27,7 @@ interface Transaction {
 export default function WalletPage() {
   const [amount, setAmount] = useState('500');
   const [loading, setLoading] = useState(false);
+  const [upiIntentHref, setUpiIntentHref] = useState('');
   const [promoCode, setPromoCode] = useState('');
   const [promoLoading, setPromoLoading] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>('');
@@ -92,10 +93,10 @@ export default function WalletPage() {
     setLoading(true);
     try {
       if (!payuEnabled) throw new Error('PayU is not configured for wallet top-ups. Contact support.');
-      await payWithPayU({ amount: amt, purpose: 'wallet', description: 'Wallet top-up' });
-      toast.success('Redirecting to PayU for payment...');
-      qc.invalidateQueries({ queryKey: ['wallet'] });
-      qc.invalidateQueries({ queryKey: ['wallet-transactions'] });
+      const intent = await payWithPayU({ amount: amt, purpose: 'wallet', description: 'Wallet top-up' });
+      const intentData = intent.intentURIData;
+      setUpiIntentHref(intentData.startsWith('upi://') ? intentData : intentData.startsWith('pa=') ? `upi://pay?${intentData}` : '');
+      toast.success('UPI payment link is ready. Open your UPI app to complete payment.');
     } catch (err: unknown) {
       const apiMessage = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       const msg = apiMessage || (err instanceof Error ? err.message : 'Payment failed');
@@ -228,6 +229,13 @@ export default function WalletPage() {
           <div className="rounded-lg bg-amber-50 p-4 text-sm text-amber-700">
             <AlertCircle className="inline h-4 w-4 mr-1" />
             Payment gateway is not configured. Please contact support to add money.
+          </div>
+        )}
+        {upiIntentHref && (
+          <div className="rounded-xl border border-orange-200 bg-orange-50 p-4">
+            <p className="font-semibold text-brand-navy">Complete wallet payment</p>
+            <p className="mt-1 text-sm text-slate-600">Open your UPI app, approve the payment, then return to refresh your wallet balance.</p>
+            <a href={upiIntentHref} className="mt-3 inline-flex w-full items-center justify-center rounded-xl bg-brand-orange px-5 py-3 font-bold text-white">Open UPI App &amp; Pay</a>
           </div>
         )}
         {anyGateway && (
