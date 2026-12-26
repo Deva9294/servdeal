@@ -34,6 +34,7 @@ router.get('/wallet', wallet.getWallet);
 router.get('/wallet/transactions', wallet.getWalletTransactions);
 router.post('/wallet/redeem-promo', paymentLimiter, wallet.redeemWalletPromo);
 router.post('/order', paymentLimiter, ctrl.createOrder);
+router.post('/payu/intent', paymentLimiter, ctrl.initiatePayuIntent);
 router.post('/payu/mobile-checkout-ticket', paymentLimiter, ctrl.createMobilePayuCheckoutTicket);
 router.post('/verify', paymentLimiter, ctrl.verifyPayment);
 router.get('/booking/:bookingId/status', paymentStatusLimiter, ctrl.verifyBookingPaymentStatus);

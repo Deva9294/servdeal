@@ -2,53 +2,31 @@ import api from './api';
 
 type PayuPayload = {
   action: string;
-  key: string;
   txnid: string;
   amount: string;
-  productinfo: string;
-  firstname: string;
-  email: string;
-  phone?: string;
-  surl: string;
-  furl: string;
-  hash: string;
-  service_provider: string;
-  udf1?: string;
-  udf2?: string;
-  udf3?: string;
   [key: string]: string | undefined;
 };
 
-const buildPayuForm = (payload: PayuPayload) => {
-  if (typeof window === 'undefined') {
-    throw new Error('PayU payment can only be initiated in the browser');
-  }
-
-  const form = document.createElement('form');
-  form.method = 'POST';
-  form.action = payload.action;
-  form.style.display = 'none';
-
-  Object.entries(payload).forEach(([key, value]) => {
-    if (!value) return;
-    const input = document.createElement('input');
-    input.type = 'hidden';
-    input.name = key;
-    input.value = String(value);
-    form.appendChild(input);
-  });
-
-  document.body.appendChild(form);
-  form.submit();
+export type PayuIntentResult = {
+  txnid: string;
+  paymentId: string;
+  amount: number;
+  intentURIData: string;
+  status: string;
 };
 
+/**
+ * Starts UPI Intent through our authenticated backend. For txn_s2s_flow=4,
+ * PayU responds with JSON; posting a hidden form from the browser would render
+ * that JSON as a page instead of opening the customer's UPI app.
+ */
 export async function payWithPayU(options: {
   bookingId?: string;
   amount?: number;
   purpose?: 'booking' | 'wallet';
   description?: string;
   payuPayload?: PayuPayload;
-}) {
+}): Promise<PayuIntentResult> {
   let payload = options.payuPayload;
 
   if (!payload) {
@@ -60,12 +38,17 @@ export async function payWithPayU(options: {
     payload = data.payu;
   }
 
-  if (!payload?.action) {
-    throw new Error('PayU payment initialization failed');
+  if (!payload?.txnid) {
+    throw new Error('PayU payment initialization failed: transaction reference is missing.');
   }
 
-  buildPayuForm(payload);
-  return payload;
+  const { data } = await api.post('/payments/payu/intent', { txnid: payload.txnid });
+  const intent = data?.data as PayuIntentResult | undefined;
+  if (!intent?.intentURIData) {
+    throw new Error('PayU did not return a valid UPI payment link.');
+  }
+
+  return intent;
 }
 
 export async function isPayuEnabled() {

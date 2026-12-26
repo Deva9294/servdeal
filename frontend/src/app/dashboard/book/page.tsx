@@ -205,7 +205,9 @@ function BookForm() {
           `Wallet ₹${walletPart.toFixed(2)} + Online ₹${onlinePart.toFixed(2)}. Complete the remaining payment...`,
           { id: 'payu' }
         );
-        await payWithPayU({ payuPayload: data.payu });
+        const intent = await payWithPayU({ payuPayload: data.payu });
+        toast.dismiss('payu');
+        router.push(`/dashboard/bookings/success/${booking._id}?upiIntent=${encodeURIComponent(intent.intentURIData)}`);
         return;
       }
 
