@@ -12,6 +12,7 @@ type Props = {
   height?: string;
   etaMinutes?: number | null;
   status?: string;
+  locationFresh?: boolean;
 };
 
 type RoadRoute = { positions: [number, number][]; distanceKm: number; durationMinutes: number };
@@ -72,6 +73,7 @@ export function TrackingMap({
   height = '400px',
   etaMinutes,
   status,
+  locationFresh = true,
 }: Props) {
   const [route, setRoute] = useState<RoadRoute | null>(null);
   const [routeUnavailable, setRouteUnavailable] = useState(false);
@@ -161,6 +163,7 @@ export function TrackingMap({
     () => providerPosition ? [center, providerPosition] : [center],
     [center, providerPosition]
   );
+  const fitPoints = route?.positions?.length ? route.positions : points;
   const roadDistance = route ? formatDistance(route.distanceKm) : null;
   const directDistance = providerPosition ? formatDistance(distanceBetween(providerPosition, center)) : null;
   const etaLabel = isArrived ? 'Arrived' : route ? `${route.durationMinutes} min`
@@ -174,7 +177,7 @@ export function TrackingMap({
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
-          <FitBounds points={points} />
+          <FitBounds points={fitPoints} />
           <CircleMarker center={center} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }}>
             <Popup>Customer location</Popup>
           </CircleMarker>
@@ -191,8 +194,8 @@ export function TrackingMap({
           )}
         </MapContainer>
         <div className="pointer-events-none absolute left-3 top-3 z-[400] rounded-xl bg-white/95 px-3 py-2 shadow-lg backdrop-blur">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Live tracking</p>
-          <p className="text-sm font-extrabold text-slate-900">{isArrived ? 'Provider arrived' : providerPosition ? 'Provider on the way' : 'Finding provider'}</p>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{locationFresh ? 'Live tracking' : 'Last known location'}</p>
+          <p className="text-sm font-extrabold text-slate-900">{isArrived ? 'Provider arrived' : providerPosition ? (locationFresh ? 'Provider on the way' : 'Route from last GPS fix') : 'Finding provider'}</p>
         </div>
       </div>
       <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 bg-white px-1 py-3 text-center">
@@ -209,6 +212,7 @@ export function TrackingMap({
           <p className="mt-1 text-sm font-extrabold text-slate-900">{directDistance || '—'}</p>
         </div>
       </div>
+      {!locationFresh && providerPosition && <p className="bg-amber-50 px-3 py-2 text-[11px] text-amber-800">Provider GPS is not updating right now. Showing the last received location and its route; this is not a live position.</p>}
       {routeUnavailable && providerPosition && <p className="bg-amber-50 px-3 py-2 text-[11px] text-amber-800">Road route service unavailable. Dashed line and direct distance are shown; ETA is approximate.</p>}
       {isArrived && <p className="bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">✓ Provider has confirmed arrival. Live journey tracking is complete.</p>}
     </div>
