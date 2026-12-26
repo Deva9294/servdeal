@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { PageHeader } from '@/components/dashboard/PageHeader';
@@ -54,6 +54,7 @@ function BookForm() {
   const [loading, setLoading] = useState(false);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [providers, setProviders] = useState<NearbyProvider[]>([]);
+  const providerRequestId = useRef(0);
   const [selectedProvider, setSelectedProvider] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'payu' | 'cod'>('payu');
   const [walletBalance, setWalletBalance] = useState(0);
@@ -121,6 +122,7 @@ function BookForm() {
   }, []);
 
   const loadProviders = useCallback(async (lat: number, lng: number) => {
+    const requestId = ++providerRequestId.current;
     if (!service) { setProviders([]); return; }
     try {
       const { data } = await api.get('/providers/nearby', {
@@ -129,11 +131,17 @@ function BookForm() {
           ...(date ? { scheduledAt: new Date(`${date}T${time}:00`).toISOString(), timeSlot: time } : {}),
         },
       });
-      setProviders(data.data || []);
-      if (!data.data?.length) toast.error('No available providers within 20 km for this service');
+      // Ignore older responses that finish after a newer location/schedule request.
+      if (requestId !== providerRequestId.current) return;
+      const nextProviders = Array.isArray(data.data) ? data.data : [];
+      setProviders(nextProviders);
+      setSelectedProvider((current) => current && nextProviders.some((provider: NearbyProvider) => provider._id === current) ? current : '');
+      if (!nextProviders.length) toast.error('No available providers within 20 km for this service');
     } catch (err: unknown) {
+      if (requestId !== providerRequestId.current) return;
+      // Preserve the last successful list on temporary network/API errors.
       const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(message || 'Could not load nearby providers');
+      toast.error(message || 'Could not refresh nearby providers. Showing the last available results.');
     }
   }, [slug, service, date, time]);
 
