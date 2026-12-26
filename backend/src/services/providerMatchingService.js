@@ -186,8 +186,9 @@ export const findEligibleProviders = async ({ service, customerLat, customerLng,
 
   return candidates
     .filter((provider) => {
-      if (busy.has(String(provider._id)) || scheduleConflicts.has(String(provider._id))
-        || (service && !providerOffersService(provider, service)) || !isProviderDiscoverable(provider)) return false;
+      // Keep verified, online providers visible when their status changes to busy;
+      // the customer UI labels them unavailable instead of making the card flicker.
+      if ((service && !providerOffersService(provider, service)) || !isProviderDiscoverable(provider)) return false;
       const [lng, lat] = provider.currentLocation.coordinates;
       const exactDistance = distanceKm({ lat: customerLat, lng: customerLng }, { lat, lng });
       return isWithinProviderRadius(provider, exactDistance);
@@ -197,8 +198,12 @@ export const findEligibleProviders = async ({ service, customerLat, customerLng,
       const exactDistance = distanceKm({ lat: customerLat, lng: customerLng }, { lat, lng });
       const radius = Math.min(PLATFORM_RADIUS_KM, Math.max(1, Number(provider.serviceRadiusKm) || PLATFORM_RADIUS_KM));
       const ranking = calculateProviderScore(provider, customerLat, customerLng);
+      const isBusy = busy.has(String(provider._id));
+      const hasScheduleConflict = scheduleConflicts.has(String(provider._id));
       return {
         ...provider,
+        isAvailable: !isBusy && !hasScheduleConflict,
+        availabilityReason: isBusy ? 'Currently completing another booking' : hasScheduleConflict ? 'Already booked for this date and time' : '',
         ...buildProviderPriceQuote(provider, service || { _id: null, basePrice: 0 }, exactDistance),
         distance: Math.round(exactDistance * 10) / 10,
         matchScore: ranking.finalScore,
