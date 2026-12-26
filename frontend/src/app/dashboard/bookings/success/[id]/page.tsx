@@ -20,6 +20,7 @@ type Booking = {
   service?: { name?: string };
   category?: string;
   scheduledAt?: string;
+  provider?: { fullName?: string; shopName?: string; profilePicture?: string; phone?: string };
 };
 
 export default function BookingPaymentSuccessPage() {
@@ -27,8 +28,10 @@ export default function BookingPaymentSuccessPage() {
   const { data: booking, isLoading, isError } = useQuery<Booking>({
     queryKey: ['booking-payment-success', id],
     queryFn: async () => {
-      const response = await api.get(`/bookings/${id}`, { headers: { 'Cache-Control': 'no-cache' }, params: { _refresh: Date.now() } });
-      return response.data.data;
+      const response = await api.get(`/payments/booking/${id}/status`, { headers: { 'Cache-Control': 'no-cache' }, params: { _refresh: Date.now() } });
+      if (response.data?.booking) return response.data.booking;
+      const fallback = await api.get(`/bookings/${id}`, { headers: { 'Cache-Control': 'no-cache' }, params: { _refresh: Date.now() } });
+      return fallback.data.data;
     },
     enabled: Boolean(id),
     refetchInterval: (query) => {
@@ -66,7 +69,8 @@ export default function BookingPaymentSuccessPage() {
                 <div className="flex justify-between gap-3"><span className="text-slate-500">Paid amount</span><strong className="text-slate-900">{formatCurrency(booking?.advanceAmount ?? booking?.estimatedAmount ?? 0)}</strong></div>
               </div>
             </div>
-            <p className="mt-4 text-xs text-slate-500">Provider acceptance और service progress की जानकारी Booking History में मिलेगी।</p>
+            <p className="mt-4 text-xs text-slate-500">Provider request भेज दी गई है। Provider स्वीकार करते ही उसकी जानकारी और live tracking Booking Details में दिखेगी।</p>
+            {booking?.provider && <div className="mx-auto mt-5 flex max-w-md items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left">{booking.provider.profilePicture ? <img src={booking.provider.profilePicture} alt="Provider" className="h-14 w-14 rounded-full object-cover" /> : <div className="flex h-14 w-14 items-center justify-center rounded-full bg-blue-100 text-lg font-bold text-blue-800">{(booking.provider.fullName || booking.provider.shopName || "P").slice(0,1)}</div>}<div><p className="text-xs text-slate-500">Assigned provider</p><p className="font-bold text-slate-900">{booking.provider.fullName || booking.provider.shopName || "Selected provider"}</p><p className="text-xs text-slate-500">Provider request sent · Waiting for acceptance</p></div></div>}
             <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
               <Link href="/dashboard/bookings" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-orange px-6 py-3 font-semibold text-white shadow-sm transition hover:brightness-95"><ReceiptText className="h-5 w-5" /> View Booking History</Link>
               <Link href="/dashboard" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-6 py-3 font-semibold text-slate-700 hover:bg-slate-50"><Home className="h-5 w-5" /> Dashboard</Link>

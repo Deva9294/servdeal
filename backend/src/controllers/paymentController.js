@@ -436,6 +436,56 @@ export const verifyPayment = catchAsync(async (req, res) => {
 
 
 /**
+ * Customer-facing automatic PayU reconciliation.
+ * PayU UPI intent may return pending first; this endpoint polls PayU's
+ * server-to-server verify_payment API and dispatches only after exact SUCCESS.
+ */
+export const verifyBookingPaymentStatus = catchAsync(async (req, res) => {
+  const booking = await Booking.findOne({ _id: req.params.bookingId, customer: req.user._id });
+  if (!booking) throw new AppError('Booking not found', 404);
+  let payment = await Payment.findOne({
+    gateway: 'payu', user: req.user._id,
+    $or: [{ booking: booking._id }, { 'metadata.bookingId': String(booking._id) }],
+    'metadata.paymentStage': { $in: ['advance', null] },
+  }).sort({ createdAt: -1 });
+  if (!payment) return res.json({ success: true, pending: true, status: 'payment_record_not_found', booking });
+  if (payment.status !== 'paid') {
+    const key = process.env.PAYU_MERCHANT_KEY || process.env.PAYU_KEY;
+    const salt = process.env.PAYU_MERCHANT_SALT || process.env.PAYU_SALT;
+    if (!key || !salt) throw new AppError('PayU merchant credentials are not configured.', 503);
+    const command = 'verify_payment';
+    const txnid = String(payment.gatewayOrderId);
+    const hash = crypto.createHash('sha512').update([key, command, txnid, salt].join('|')).digest('hex');
+    const configuredBase = String(process.env.PAYU_BASE_URL || '').toLowerCase();
+    const isTest = process.env.PAYU_ENV === 'sandbox' || configuredBase.includes('test.payu.in');
+    const endpoint = isTest ? 'https://test.payu.in/merchant/postservice.php?form=2' : 'https://info.payu.in/merchant/postservice.php?form=2';
+    const form = new URLSearchParams({ key, command, var1: txnid, hash });
+    const gatewayResponse = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString(), signal: AbortSignal.timeout(12000) });
+    if (!gatewayResponse.ok) throw new AppError('PayU verification service is temporarily unavailable.', 502);
+    const result = await gatewayResponse.json();
+    const detail = result?.transaction_details?.[txnid];
+    const gatewayStatus = String(detail?.status || 'pending').toLowerCase();
+    if (gatewayStatus === 'success') {
+      const verifiedAmount = Number(detail.amount ?? detail.transaction_amount);
+      if (!Number.isFinite(verifiedAmount) || verifiedAmount.toFixed(2) !== Number(payment.amount).toFixed(2)) throw new AppError('PayU verified amount does not match the booking payment.', 409);
+      const claimed = await Payment.findOneAndUpdate({ _id: payment._id, status: { $in: PAYU_RETRYABLE_STATUSES } }, { $set: { status: 'paid', gatewayPaymentId: String(detail.mihpayid || '') } }, { returnDocument: 'after' });
+      payment = claimed || await Payment.findById(payment._id);
+      if (payment?.status !== 'paid') throw new AppError('Payment state changed during verification. Please retry.', 409);
+    } else if (['failure', 'failed', 'cancelled'].includes(gatewayStatus)) {
+      const failed = await Payment.findOneAndUpdate({ _id: payment._id, status: { $in: PAYU_RETRYABLE_STATUSES } }, { $set: { status: 'failed', gatewayPaymentId: String(detail?.mihpayid || '') } }, { returnDocument: 'after' });
+      if (failed) await applyBookingPaymentFailure(failed);
+      return res.json({ success: false, pending: false, status: gatewayStatus, booking });
+    } else {
+      return res.json({ success: true, pending: true, status: gatewayStatus, booking });
+    }
+  }
+  const reconciledBooking = await reconcilePaidBooking(payment, req.app.get('io'));
+  if (!reconciledBooking) throw new AppError('PayU confirmed payment, but booking could not be updated.', 409);
+  const populatedBooking = await Booking.findById(reconciledBooking._id).populate('service', 'name slug icon').populate({ path: 'provider', select: 'fullName shopName profilePicture phone currentLocation' });
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+  return res.json({ success: true, pending: false, status: 'success', booking: populatedBooking, payment: { status: payment.status, amount: payment.amount, gatewayPaymentId: payment.gatewayPaymentId } });
+});
+/**
  * Admin-triggered server-to-server PayU reconciliation.
  * Never trusts a screenshot or browser callback: PayU's verify_payment API
  * must report success and the exact stored amount before any records are marked paid.
