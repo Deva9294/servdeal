@@ -76,6 +76,22 @@ export const getUsers = catchAsync(async (req, res) => {
   res.json({ success: true, data: users });
 });
 
+export const getUserProfile = catchAsync(async (req, res) => {
+  const user = await User.findOne({ _id: req.params.id, deletedAt: null })
+    .select('-password -otp -otpExpires -refreshToken -fcmToken -googleId')
+    .lean();
+  if (!user) throw new AppError('User not found.', 404);
+
+  const [provider, providerProfile] = await Promise.all([
+    Provider.findOne({ user: user._id }).populate('services', 'name category').lean(),
+    ProviderProfile.findOne({ user: user._id }).populate('skills.category', 'name').lean(),
+  ]);
+
+  // This endpoint is protected by admin/superadmin middleware. Never expose
+  // authentication secrets or tokens; KYC and banking data remain admin-only.
+  res.json({ success: true, data: { user, provider, providerProfile } });
+});
+
 export const deleteUser = catchAsync(async (req, res) => {
   const user = await User.findById(req.params.id).select('+password');
   if (!user || user.deletedAt) throw new AppError('User not found.', 404);
