@@ -107,6 +107,8 @@ class ServViewModel : ViewModel() {
                 if (userRole == "provider") loadProviderProfile()
                 loadNotifications()
                 if (userRole == "customer" || userRole == "provider") loadWallet()
+                FcmTokenRegistrar.refresh(context)
+                NotificationSyncWorker.schedule(context)
             } catch (_: Exception) {
                 SessionStore(context).clear()
                 token = null
