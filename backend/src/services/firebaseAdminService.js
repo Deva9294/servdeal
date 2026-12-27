@@ -90,7 +90,7 @@ export async function sendFirebasePush({ tokens, title, body, link, notification
     const errorCode = payload?.error?.details?.find((item) => item['@type']?.includes('FcmError'))?.errorCode;
     return {
       success: false,
-      invalid: errorCode === 'UNREGISTERED' || errorCode === 'INVALID_ARGUMENT',
+      invalid: errorCode === 'UNREGISTERED',
     };
   }));
   return {
