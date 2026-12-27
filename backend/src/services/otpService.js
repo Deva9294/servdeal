@@ -79,8 +79,8 @@ export const verifyOTP = async (user, otp) => {
             otpLockedUntil: {
               $cond: [{ $gte: ['$otpAttempts', 5] }, lockUntil, { $ifNull: ['$otpLockedUntil', null] }],
             },
-            otp: { $cond: [{ $gte: ['$otpAttempts', 5] }, '$REMOVE', '$otp'] },
-            otpExpires: { $cond: [{ $gte: ['$otpAttempts', 5] }, '$REMOVE', '$otpExpires'] },
+            otp: { $cond: [{ $gte: ['$otpAttempts', 5] }, '$$REMOVE', '$otp'] },
+            otpExpires: { $cond: [{ $gte: ['$otpAttempts', 5] }, '$$REMOVE', '$otpExpires'] },
           },
         },
       ]
