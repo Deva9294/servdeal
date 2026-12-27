@@ -1,11 +1,15 @@
 import User from '../models/User.js';
-import Provider from '../models/Provider.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import { uploadToCloudinary } from '../utils/cloudinaryUpload.js';
 
 export const updateMe = catchAsync(async (req, res) => {
-  const allowed = ['name', 'phone', 'city', 'state', 'preferredLanguage', 'notificationsEnabled', 'emailNotificationsEnabled', 'smsNotificationsEnabled', 'themePreference', 'avatar', 'email'];
+  // Email and phone are login identifiers. They must only change through a
+  // dedicated ownership-verification flow, never through generic profile edits.
+  if (req.body.email !== undefined || req.body.phone !== undefined) {
+    throw new AppError('Email and mobile number changes require a separate verification process.', 403);
+  }
+  const allowed = ['name', 'city', 'state', 'preferredLanguage', 'notificationsEnabled', 'emailNotificationsEnabled', 'smsNotificationsEnabled', 'themePreference', 'avatar'];
   const updates = {};
   allowed.forEach((k) => {
     if (req.body[k] !== undefined) updates[k] = req.body[k];
@@ -21,14 +25,8 @@ export const updateMe = catchAsync(async (req, res) => {
 
   const user = await User.findByIdAndUpdate(req.user._id, updates, { returnDocument: 'after' }).select('-password -otp -otpExpires -refreshToken');
 
-  // Sync location to provider document if user is a provider
-  if (updates.location && user.role === 'provider') {
-    await Provider.findOneAndUpdate(
-      { user: user._id },
-      { currentLocation: { type: 'Point', coordinates: [updates.location.lng, updates.location.lat] } }
-    );
-  }
-
+  // User profile location is not the provider's permanent shop GPS pin.
+  // Provider live GPS has its own guarded endpoint and booking-state checks.
   res.json({ success: true, data: user });
 });
 
