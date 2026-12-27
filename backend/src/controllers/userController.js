@@ -2,6 +2,7 @@ import User from '../models/User.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import { uploadToCloudinary } from '../utils/cloudinaryUpload.js';
+import { hasAllowedImageSignature } from '../utils/imageSignature.js';
 
 export const updateMe = catchAsync(async (req, res) => {
   // Email and phone are login identifiers. They must only change through a
@@ -68,6 +69,9 @@ export const setDefaultAddress = catchAsync(async (req, res) => {
 
 export const uploadAvatar = catchAsync(async (req, res) => {
   if (!req.file) throw new AppError('No file uploaded', 400);
+  if (!hasAllowedImageSignature(req.file.buffer, req.file.mimetype)) {
+    throw new AppError('Uploaded avatar is not a valid JPG, PNG or WEBP image.', 400);
+  }
   const result = await uploadToCloudinary(req.file.buffer, `users/${req.user._id}/avatar`);
   const user = await User.findByIdAndUpdate(
     req.user._id,
