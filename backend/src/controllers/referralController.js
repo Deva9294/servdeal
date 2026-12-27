@@ -20,7 +20,7 @@ const commitReferralCredit = async ({ referrerId, refereeId, code, amount, trigg
 
       const transactionId = trigger === 'signup'
         ? `REF-SIGNUP-${refereeId}`
-        : `REF-FIRSTBOOKING-${bookingId}`;
+        : `REF-FIRSTBOOKING-${refereeId}`;
       const wallet = await Wallet.findOneAndUpdate(
         { user: referrerId },
         { $inc: { balance: amount } },
