@@ -38,7 +38,18 @@ function SignupForm() {
     try {
       const { data } = await api.post('/auth/google', { credential, role, phone: form.phone });
       dispatch(setCredentials({ user: data.user, token: data.token }));
-      toast.success('Google account connected successfully!');
+      const referralCode = searchParams.get('ref')?.trim();
+      if (referralCode) {
+        try {
+          await api.post('/referrals/claim', { code: referralCode });
+          toast.success('Google account connected. Referral code applied!');
+        } catch (referralError: unknown) {
+          const message = (referralError as { response?: { data?: { message?: string } } })?.response?.data?.message;
+          toast.error(message || 'Account connected, but referral code could not be applied.');
+        }
+      } else {
+        toast.success('Google account connected successfully!');
+      }
       router.push(resolveRoleDestination(data.user.role));
     } catch (err: unknown) {
       const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
@@ -57,7 +68,18 @@ function SignupForm() {
         role,
       });
       dispatch(setCredentials({ user: data.user, token: data.token }));
-      toast.success('Account created successfully!');
+      const referralCode = searchParams.get('ref')?.trim();
+      if (referralCode) {
+        try {
+          await api.post('/referrals/claim', { code: referralCode });
+          toast.success('Account created. Referral code applied!');
+        } catch (referralError: unknown) {
+          const message = (referralError as { response?: { data?: { message?: string } } })?.response?.data?.message;
+          toast.error(message || 'Account created, but referral code could not be applied.');
+        }
+      } else {
+        toast.success('Account created successfully!');
+      }
       router.push(resolveRoleDestination(data.user.role));
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
