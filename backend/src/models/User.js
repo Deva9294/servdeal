@@ -50,7 +50,8 @@ const userSchema = new mongoose.Schema(
     emailNotificationsEnabled: { type: Boolean, default: true },
     smsNotificationsEnabled: { type: Boolean, default: true },
     themePreference: { type: String, enum: ['light', 'dark', 'system'], default: 'light' },
-    fcmToken: String,
+    fcmToken: String, // legacy single-device token; retained for backward compatibility
+    fcmTokens: { type: [String], default: [] },
     location: {
       lat: { type: Number },
       lng: { type: Number },

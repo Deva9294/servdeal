@@ -278,6 +278,8 @@ interface ServDealApi {
     @POST("reviews") suspend fun createReview(@Header("Authorization") token: String, @Body body: Map<String, Any>): ApiResponse<ReviewDto>
     @GET("reviews") suspend fun getReviews(@Query("provider") providerId: String? = null, @Query("service") serviceId: String? = null): ApiResponse<List<ReviewDto>>
     @GET("notifications") suspend fun getNotifications(@Header("Authorization") token: String): ApiResponse<List<NotificationItem>>
+    @POST("notifications/device-token") suspend fun registerFcmToken(@Header("Authorization") token: String, @Body body: Map<String, String>): ApiResponse<Any>
+    @DELETE("notifications/device-token") suspend fun removeFcmToken(@Header("Authorization") token: String, @Query("token") deviceToken: String): ApiResponse<Any>
     @PATCH("notifications/read") suspend fun markNotificationsRead(@Header("Authorization") token: String, @Body body: Map<String, List<String>>): ApiResponse<Any>
     @GET("payments/wallet") suspend fun getWallet(@Header("Authorization") token: String): ApiResponse<WalletDto>
     @GET("payments/wallet/transactions") suspend fun getWalletTransactions(@Header("Authorization") token: String): ApiResponse<List<WalletTxnDto>>
