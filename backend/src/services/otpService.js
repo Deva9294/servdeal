@@ -83,7 +83,8 @@ export const verifyOTP = async (user, otp) => {
             otpExpires: { $cond: [{ $gte: ['$otpAttempts', 5] }, '$$REMOVE', '$otpExpires'] },
           },
         },
-      ]
+      ],
+      updatePipeline: true,
     );
     return false;
   }
