@@ -18,6 +18,9 @@ export const markRead = catchAsync(async (req, res) => {
 });
 
 export const registerDeviceToken = catchAsync(async (req, res) => {
+  if (!['customer', 'provider', 'worker'].includes(req.user.role)) {
+    return res.status(403).json({ success: false, message: 'Push notifications are available only for customer, provider, and worker accounts.' });
+  }
   const token = typeof req.body.token === 'string' ? req.body.token.trim() : '';
   if (token.length < 20 || token.length > 4096) {
     return res.status(400).json({ success: false, message: 'A valid Firebase device token is required.' });
