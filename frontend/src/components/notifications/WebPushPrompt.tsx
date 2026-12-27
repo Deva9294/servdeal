@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import type { RootState } from '@/store';
@@ -54,12 +54,42 @@ export function WebPushPrompt() {
   const [supported, setSupported] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
+  const autoRegistrationRef = useRef<string | null>(null);
 
   useEffect(() => {
     setSupported(typeof window !== 'undefined' && 'Notification' in window
       && 'serviceWorker' in navigator && 'PushManager' in window);
     setEnabled(false);
   }, []);
+
+  // If the user granted browser permission earlier, silently restore the FCM
+  // token registration after login/page reload instead of asking them to opt in again.
+  useEffect(() => {
+    if (!user?.id || !['customer', 'provider', 'worker'].includes(user.role)
+      || !supported || Notification.permission !== 'granted'
+      || autoRegistrationRef.current === user.id) return;
+
+    autoRegistrationRef.current = user.id;
+    let cancelled = false;
+    (async () => {
+      try {
+        const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
+        if (!vapidKey) throw new Error('Missing Firebase VAPID configuration');
+        const firebase = await loadFirebaseCompat();
+        const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+        const token = await firebase.messaging().getToken({ vapidKey, serviceWorkerRegistration: registration });
+        if (!token) throw new Error('Firebase did not return a browser token');
+        if (cancelled) return;
+        await api.post('/notifications/device-token', { token });
+        if (!cancelled) setEnabled(true);
+      } catch (error) {
+        autoRegistrationRef.current = null;
+        console.error('[WebPush] Existing permission registration failed:', error);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [user?.id, user?.role, supported]);
 
   const enablePush = async () => {
     if (!user?.id || !['customer', 'provider', 'worker'].includes(user.role) || busy) return;
@@ -98,7 +128,7 @@ export function WebPushPrompt() {
       toast.success(`${title}: ${body}`, { duration: 6000 });
     });
     return unsubscribe;
-  }, [user?.id, supported, enabled]);
+  }, [user?.id, user?.role, supported, enabled]);
 
   if (!user?.id || !['customer', 'provider', 'worker'].includes(user.role) || !supported || enabled) return null;
   return (
