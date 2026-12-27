@@ -23,7 +23,8 @@ const referralRewardSchema = new mongoose.Schema(
 );
 
 referralRewardSchema.index({ referrer: 1, status: 1 });
-referralRewardSchema.index({ referee: 1 });
+// One reward per referred account and reward milestone, including concurrent requests.
+referralRewardSchema.index({ referee: 1, trigger: 1 }, { unique: true });
 referralRewardSchema.index({ referrerCode: 1 });
 
 export default mongoose.model('ReferralReward', referralRewardSchema);
