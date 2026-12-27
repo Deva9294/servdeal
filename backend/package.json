@@ -39,9 +39,9 @@
     "testEnvironment": "node"
   },
   "devDependencies": {
-    "jest": "^29.6.0",
+    "jest": "^30.5.2",
     "mongodb-memory-server": "^12.1.0",
-    "supertest": "^6.3.3"
+    "supertest": "^7.3.2"
   },
   "overrides": {
     "htmlparser2": "^10.1.1",
