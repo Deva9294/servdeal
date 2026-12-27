@@ -20,7 +20,7 @@ interface ReferralData {
 export default function ReferPage() {
   const { user } = useAuth();
   const code = user?.referralCode || 'SERVDEAL';
-  const link = `${typeof window !== 'undefined' ? window.location.origin : 'https://servdeal.com'}/signup?ref=${code}`;
+  const link = `${typeof window !== 'undefined' ? window.location.origin : 'https://servdeal.in'}/signup?ref=${encodeURIComponent(code)}`;
 
   const [data, setData] = useState<ReferralData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -31,8 +31,18 @@ export default function ReferPage() {
 
   const fetchReferrals = async () => {
     try {
-      const { data } = await api.get('/referrals/me');
-      setData(data);
+      const response = await api.get('/referrals/me');
+      const payload = response.data || {};
+      const rewards = Array.isArray(payload.rewards) ? payload.rewards : [];
+      setData({
+        totalReferrals: Number(payload.totalCount ?? rewards.length),
+        totalRewards: Number(payload.totalEarned || 0),
+        referredUsers: rewards.map((item: { referee?: { name?: string; createdAt?: string }; createdAt?: string; amount?: number }) => ({
+          name: item.referee?.name || 'ServDeal member',
+          createdAt: item.referee?.createdAt || item.createdAt || new Date().toISOString(),
+          reward: Number(item.amount || 0),
+        })),
+      });
     } catch {
       // ignore
     } finally {
@@ -47,13 +57,13 @@ export default function ReferPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader title="Invite & Earn" description="Earn ₹100 for every friend who books a service" />
+      <PageHeader title="Invite & Earn" description="Earn ₹50 when a friend joins using your referral code" />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="bg-gradient-to-br from-brand-orange to-orange-600 p-6 text-white text-center">
           <Gift className="mx-auto h-10 w-10" />
-          <h2 className="mt-3 text-xl font-bold">Refer & Earn ₹100</h2>
-          <p className="mt-1 text-sm text-white/90">Friend gets ₹50 off, you get ₹100</p>
+          <h2 className="mt-3 text-xl font-bold">Refer & Earn ₹50</h2>
+          <p className="mt-1 text-sm text-white/90">Your referral reward is added to your ServDeal wallet</p>
         </Card>
         <Card className="p-6 text-center">
           <Users className="mx-auto h-10 w-10 text-brand-orange" />
