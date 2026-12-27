@@ -13,8 +13,8 @@ export const initSocket = (io) => {
         || cookieToken;
       if (!token) return next(new Error('Authentication required'));
       const decoded = verifyToken(token);
-      const user = await User.findById(decoded.id).select('_id role isBlocked');
-      if (!user || user.isBlocked) return next(new Error('Unauthorized'));
+      const user = await User.findById(decoded.id).select('_id role isBlocked deletedAt');
+      if (!user || user.isBlocked || user.deletedAt) return next(new Error('Unauthorized'));
       socket.data.user = user;
       next();
     } catch {
