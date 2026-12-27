@@ -83,6 +83,8 @@ class ServViewModel : ViewModel() {
     var userName by mutableStateOf("Guest"); private set
     var userRole by mutableStateOf("guest"); private set
     var loading by mutableStateOf(false); private set
+    var phoneOtpReady by mutableStateOf(false); private set
+    var emailOtpReady by mutableStateOf(false); private set
     var message by mutableStateOf("")
     var providerProfile by mutableStateOf<ProviderProfileDto?>(null); private set
     var customerLocation by mutableStateOf<Pair<Double, Double>?>(null); private set
@@ -140,20 +142,24 @@ class ServViewModel : ViewModel() {
         establishSession(context, r)
     } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
 
-    fun sendPhoneOtp(phone: String) { viewModelScope.launch { loading=true; try {
+    fun sendPhoneOtp(phone: String) { viewModelScope.launch { loading=true; phoneOtpReady=false; try {
         val r = Api.client.sendPhoneOtp(mapOf("phone" to phone.trim()))
-        message = r.message ?: "If the number is eligible, an OTP has been sent."
-    } catch(e:Exception) { message = e.message ?: "Could not send mobile OTP." } finally { loading=false } } }
+        if (!r.success) throw IllegalStateException(r.message ?: "SMS provider did not confirm OTP delivery.")
+        phoneOtpReady = true
+        message = r.message ?: "OTP sent. Check your SMS inbox."
+    } catch(e:Exception) { phoneOtpReady=false; message = e.message ?: "Could not send mobile OTP." } finally { loading=false } } }
 
     fun verifyPhoneOtp(context: Context, phone: String, otp: String) { viewModelScope.launch { loading=true; try {
         val r = Api.client.verifyPhoneOtp(mapOf("phone" to phone.trim(), "otp" to otp.trim()))
         establishSession(context, r)
     } catch(e:Exception) { message = e.message ?: "Mobile OTP verification failed." } finally { loading=false } } }
 
-    fun sendEmailOtp(email: String) { viewModelScope.launch { loading=true; try {
+    fun sendEmailOtp(email: String) { viewModelScope.launch { loading=true; emailOtpReady=false; try {
         val r = Api.client.sendEmailOtp(mapOf("email" to email.trim()))
-        message = r.message ?: "If an account exists, an OTP has been sent to the email."
-    } catch(e:Exception) { message = e.message ?: "Could not send email OTP." } finally { loading=false } } }
+        if (!r.success || (r.message?.contains("if an account exists", ignoreCase = true) == true)) throw IllegalStateException("No registered account was found for this email, or delivery was not confirmed.")
+        emailOtpReady = true
+        message = r.message ?: "OTP sent. Check your email inbox and spam folder."
+    } catch(e:Exception) { emailOtpReady=false; message = e.message ?: "Could not send email OTP." } finally { loading=false } } }
 
     fun verifyEmailOtp(context: Context, email: String, otp: String) { viewModelScope.launch { loading=true; try {
         val r = Api.client.verifyEmailOtp(mapOf("email" to email.trim(), "otp" to otp.trim()))
@@ -529,6 +535,7 @@ class ServViewModel : ViewModel() {
     LaunchedEffect(Unit) { vm.restoreSession(context) }
     LaunchedEffect(vm.token) {
         if (vm.token != null) {
+            showLogin = false
             vm.loadNotifications()
             vm.loadWallet()
             NotificationSyncWorker.schedule(context)
@@ -645,16 +652,18 @@ class ServViewModel : ViewModel() {
     }
     if (showLogin) LoginDialog(
         onDismiss = { showLogin = false },
-        onPasswordLogin = { email, password -> vm.login(context, email, password); showLogin = false },
+        onPasswordLogin = { email, password -> vm.login(context, email, password) },
         onSendPhoneOtp = { phone -> vm.sendPhoneOtp(phone) },
-        onVerifyPhoneOtp = { phone, otp -> vm.verifyPhoneOtp(context, phone, otp); showLogin = false },
+        onVerifyPhoneOtp = { phone, otp -> vm.verifyPhoneOtp(context, phone, otp) },
         onSendEmailOtp = { email -> vm.sendEmailOtp(email) },
-        onVerifyEmailOtp = { email, otp -> vm.verifyEmailOtp(context, email, otp); showLogin = false },
-        onRegister = { name, email, phone, password, role -> vm.register(context, name, email, phone, password, role); showLogin = false },
+        onVerifyEmailOtp = { email, otp -> vm.verifyEmailOtp(context, email, otp) },
+        onRegister = { name, email, phone, password, role -> vm.register(context, name, email, phone, password, role) },
         onForgotPassword = { email -> vm.forgotPassword(email) },
         onResetPassword = { email, otp, password -> vm.resetPassword(email, otp, password); showLogin = false },
         loading = vm.loading,
-        message = vm.message
+        message = vm.message,
+        phoneOtpReady = vm.phoneOtpReady,
+        emailOtpReady = vm.emailOtpReady
     )
 }
 
@@ -1339,15 +1348,15 @@ class ServViewModel : ViewModel() {
     onForgotPassword: (String) -> Unit,
     onResetPassword: (String, String, String) -> Unit,
     loading: Boolean,
-    message: String
+    message: String,
+    phoneOtpReady: Boolean,
+    emailOtpReady: Boolean
 ) {
     var tab by remember { mutableIntStateOf(0) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("") }
-    var phoneOtpSent by remember { mutableStateOf(false) }
-    var emailOtpSent by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var role by remember { mutableStateOf("customer") }
     var resetOtp by remember { mutableStateOf("") }
@@ -1374,17 +1383,17 @@ class ServViewModel : ViewModel() {
                         Button(onClick = { onPasswordLogin(email.trim(), password) }, enabled = email.isNotBlank() && password.isNotBlank() && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Login") }
                     }
                     1 -> {
-                        OutlinedTextField(phone, { phone = it.filter(Char::isDigit).take(10); phoneOtpSent = false }, label = { Text("10-digit mobile number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedButton(onClick = { onSendPhoneOtp(phone); phoneOtpSent = true }, enabled = phone.length == 10 && !loading, modifier = Modifier.fillMaxWidth()) { Text("Send mobile OTP") }
-                        if (phoneOtpSent) {
+                        OutlinedTextField(phone, { phone = it.filter(Char::isDigit).take(10); otp = "" }, label = { Text("10-digit mobile number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { onSendPhoneOtp(phone) }, enabled = phone.length == 10 && !loading, modifier = Modifier.fillMaxWidth()) { Text("Send mobile OTP") }
+                        if (phoneOtpReady) {
                             OutlinedTextField(otp, { otp = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit OTP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             Button(onClick = { onVerifyPhoneOtp(phone, otp) }, enabled = otp.length == 6 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Verify and continue") }
                         }
                     }
                     2 -> {
-                        OutlinedTextField(email, { email = it; emailOtpSent = false }, label = { Text("Registered email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedButton(onClick = { onSendEmailOtp(email); emailOtpSent = true }, enabled = email.contains("@") && !loading, modifier = Modifier.fillMaxWidth()) { Text("Send email OTP") }
-                        if (emailOtpSent) {
+                        OutlinedTextField(email, { email = it; otp = "" }, label = { Text("Registered email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { onSendEmailOtp(email) }, enabled = email.contains("@") && !loading, modifier = Modifier.fillMaxWidth()) { Text("Send email OTP") }
+                        if (emailOtpReady) {
                             OutlinedTextField(otp, { otp = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit OTP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             Button(onClick = { onVerifyEmailOtp(email.trim(), otp) }, enabled = otp.length == 6 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Verify and continue") }
                         }
