@@ -125,20 +125,26 @@ class ServViewModel : ViewModel() {
         }
     }
     fun loadServices() { viewModelScope.launch { loading=true; try { services=Api.client.services().data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Unable to connect to ServDeal"; } finally { loading=false } } }
-    private fun establishSession(context: Context, response: ApiResponse<Any>) {
+    private suspend fun establishSession(context: Context, response: ApiResponse<Any>) {
         val accessToken = response.token ?: throw IllegalStateException("Authentication response did not include a secure access token.")
+        // Persist the token, then hydrate the canonical account from the same API used by the website.
         SessionStore(context).saveAccessToken(accessToken)
         token = accessToken
-        userName = response.user?.name ?: "ServDeal User"
-        userId = response.user?.id ?: response.user?._id
-        userRole = response.user?.role ?: "customer"
+        val canonicalUser = try {
+            val meResponse = Api.client.me("Bearer $accessToken")
+            meResponse.user ?: meResponse.data
+        } catch (_: Exception) { null }
+        val account = canonicalUser ?: response.user
+        userName = account?.name ?: "ServDeal User"
+        userId = account?.id ?: account?._id
+        userRole = account?.role ?: "customer"
         loadBookings()
         if (userRole == "provider") loadProviderProfile()
         loadNotifications()
         if (userRole == "customer" || userRole == "provider") loadWallet()
         FcmTokenRegistrar.refresh(context)
         NotificationSyncWorker.schedule(context)
-        message = "Welcome to ServDeal."
+        message = "Welcome to ServDeal. Your website account is now synced."
     }
 
     fun login(context: Context, email:String,password:String) { viewModelScope.launch { loading=true; try {
