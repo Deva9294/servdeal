@@ -35,6 +35,8 @@ const userSchema = new mongoose.Schema(
     deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     otp: { type: String, select: false },
     otpExpires: { type: Date, select: false },
+    otpAttempts: { type: Number, default: 0, min: 0, max: 5, select: false },
+    otpLockedUntil: { type: Date, default: null, select: false },
     refreshToken: { type: String, select: false },
     addresses: [addressSchema],
     walletBalance: { type: Number, default: 0 },
