@@ -9,7 +9,7 @@ export const updateMe = catchAsync(async (req, res) => {
   const emailChanged = req.body.email !== undefined
     && String(req.body.email).trim().toLowerCase() !== String(req.user.email || '').trim().toLowerCase();
   const phoneChanged = req.body.phone !== undefined
-    && String(req.body.phone).replace(/\\D/g, '') !== String(req.user.phone || '').replace(/\\D/g, '');
+    && String(req.body.phone).replace(/\D/g, '') !== String(req.user.phone || '').replace(/\D/g, '');
   if (emailChanged || phoneChanged) {
     throw new AppError('Email and mobile number changes require a separate verification process.', 403);
   }
