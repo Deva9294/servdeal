@@ -19,6 +19,7 @@ import { sendOtpEmail } from '../services/emailOtpService.js';
 import { sendSmsOtp } from '../services/smsService.js';
 import BookingOTP from '../models/BookingOTP.js';
 import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
+import { hasAllowedImageSignature } from '../utils/imageSignature.js';
 
 const distanceKm = (a, b) => {
   const toRad = (v) => (v * Math.PI) / 180;
@@ -728,6 +729,9 @@ export const updateJobLocation = catchAsync(async (req, res) => {
 
 export const uploadWorkPhoto = catchAsync(async (req, res) => {
   if (!req.file) throw new AppError('Choose a JPG, PNG or WEBP photo (max 8 MB).', 400);
+  if (!hasAllowedImageSignature(req.file.buffer, req.file.mimetype)) {
+    throw new AppError('Uploaded work photo is not a valid JPG, PNG or WEBP image.', 400);
+  }
   if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
     throw new AppError('Work photo uploads are temporarily unavailable. Cloudinary is not configured.', 503);
   }
