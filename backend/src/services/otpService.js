@@ -51,7 +51,7 @@ export const verifyOTP = async (user, otp) => {
   const eligibleAccount = {
     _id: user._id,
     otpExpires: { $gt: now },
-    otpAttempts: { $lt: 5 },
+    $and: [{ $or: [{ otpAttempts: { $lt: 5 } }, { otpAttempts: { $exists: false } }] }],
     $or: [
       { otpLockedUntil: { $exists: false } },
       { otpLockedUntil: null },
