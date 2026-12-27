@@ -128,6 +128,7 @@ class ServViewModel : ViewModel() {
         if (userRole == "provider") loadProviderProfile()
         loadNotifications()
         if (userRole == "customer" || userRole == "provider") loadWallet()
+        FcmTokenRegistrar.refresh(context)
         NotificationSyncWorker.schedule(context)
         message = "Welcome to ServDeal."
     }
