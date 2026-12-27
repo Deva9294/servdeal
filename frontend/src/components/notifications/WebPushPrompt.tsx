@@ -58,11 +58,11 @@ export function WebPushPrompt() {
   useEffect(() => {
     setSupported(typeof window !== 'undefined' && 'Notification' in window
       && 'serviceWorker' in navigator && 'PushManager' in window);
-    setEnabled(typeof window !== 'undefined' && Notification.permission === 'granted');
+    setEnabled(false);
   }, []);
 
   const enablePush = async () => {
-    if (!user?.id || busy) return;
+    if (!user?.id || !['customer', 'provider', 'worker'].includes(user.role) || busy) return;
     const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
     if (!vapidKey) {
       toast.error('Push notification configuration is incomplete. Please contact support.');
@@ -91,7 +91,7 @@ export function WebPushPrompt() {
   };
 
   useEffect(() => {
-    if (!user?.id || !supported || !enabled || !window.firebase) return;
+    if (!user?.id || !['customer', 'provider', 'worker'].includes(user.role) || !supported || !enabled || !window.firebase) return;
     const unsubscribe = window.firebase.messaging().onMessage((payload) => {
       const title = payload.notification?.title || 'ServDeal';
       const body = payload.notification?.body || 'You have a new update.';
@@ -100,7 +100,7 @@ export function WebPushPrompt() {
     return unsubscribe;
   }, [user?.id, supported, enabled]);
 
-  if (!user?.id || !supported || enabled) return null;
+  if (!user?.id || !['customer', 'provider', 'worker'].includes(user.role) || !supported || enabled) return null;
   return (
     <div className="fixed bottom-4 right-4 z-[100] max-w-[calc(100vw-2rem)] rounded-xl border border-orange-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-900">
       <div className="flex items-center gap-3">
