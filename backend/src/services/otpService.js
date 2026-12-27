@@ -12,8 +12,30 @@ export const generateOTP = () =>
   randomInt(100000, 999999).toString();
 
 export const saveOTP = async (userId, otp) => {
-  const expires = new Date(Date.now() + (process.env.OTP_EXPIRE_MINUTES || 10) * 60 * 1000);
-  await User.findByIdAndUpdate(userId, { otp: hashAccountOTP(userId, otp), otpExpires: expires });
+  const now = new Date();
+  const expires = new Date(now.getTime() + Number(process.env.OTP_EXPIRE_MINUTES || 10) * 60 * 1000);
+  // A resend must not clear an active brute-force lockout.
+  const updated = await User.findOneAndUpdate(
+    {
+      _id: userId,
+      $or: [
+        { otpLockedUntil: { $exists: false } },
+        { otpLockedUntil: null },
+        { otpLockedUntil: { $lte: now } },
+      ],
+    },
+    {
+      $set: { otp: hashAccountOTP(userId, otp), otpExpires: expires, otpAttempts: 0 },
+      $unset: { otpLockedUntil: 1 },
+    },
+    { returnDocument: 'after' }
+  );
+  if (!updated) {
+    const error = new Error('Too many incorrect OTP attempts. Please wait 15 minutes before requesting another code.');
+    error.statusCode = 429;
+    error.isOperational = true;
+    throw error;
+  }
   return otp;
 };
 
@@ -25,15 +47,52 @@ export const verifyOTP = async (user, otp) => {
   const hashedOtp = hashAccountOTP(user._id, otp);
   // Accept a still-live legacy plaintext OTP once during rollout, then always
   // store new OTPs as keyed hashes so a database read cannot reveal live codes.
+  const now = new Date();
+  const eligibleAccount = {
+    _id: user._id,
+    otpExpires: { $gt: now },
+    $and: [{ $or: [{ otpAttempts: { $lt: 5 } }, { otpAttempts: { $exists: false } }] }],
+    $or: [
+      { otpLockedUntil: { $exists: false } },
+      { otpLockedUntil: null },
+      { otpLockedUntil: { $lte: now } },
+    ],
+  };
   const verifiedUser = await User.findOneAndUpdate(
-    { _id: user._id, otp: { $in: [hashedOtp, otp] }, otpExpires: { $gt: new Date() } },
-    { $unset: { otp: 1, otpExpires: 1 }, $set: { isVerified: true } },
+    { ...eligibleAccount, otp: { $in: [hashedOtp, otp] } },
+    {
+      $unset: { otp: 1, otpExpires: 1, otpLockedUntil: 1 },
+      $set: { isVerified: true, otpAttempts: 0 },
+    },
     { returnDocument: 'after' }
   );
-  if (!verifiedUser) return false;
+  if (!verifiedUser) {
+    // Increment failed attempts atomically. The fifth failure consumes the OTP
+    // and locks new OTP requests and verification for 15 minutes.
+    const lockUntil = new Date(now.getTime() + 15 * 60 * 1000);
+    await User.updateOne(
+      { ...eligibleAccount, otp: { $exists: true } },
+      [
+        { $set: { otpAttempts: { $add: [{ $ifNull: ['$otpAttempts', 0] }, 1] } } },
+        {
+          $set: {
+            otpLockedUntil: {
+              $cond: [{ $gte: ['$otpAttempts', 5] }, lockUntil, { $ifNull: ['$otpLockedUntil', null] }],
+            },
+            otp: { $cond: [{ $gte: ['$otpAttempts', 5] }, '$$REMOVE', '$otp'] },
+            otpExpires: { $cond: [{ $gte: ['$otpAttempts', 5] }, '$$REMOVE', '$otpExpires'] },
+          },
+        },
+      ],
+      { updatePipeline: true }
+    );
+    return false;
+  }
 
   user.otp = undefined;
   user.otpExpires = undefined;
+  user.otpLockedUntil = undefined;
+  user.otpAttempts = 0;
   user.isVerified = true;
   return true;
 };

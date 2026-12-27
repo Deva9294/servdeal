@@ -220,6 +220,26 @@ test('account OTPs are stored as keyed hashes and can be consumed only once', as
   assert.equal(replay, false);
 });
 
+test('account OTP locks after five incorrect attempts and resend cannot bypass the lock', async () => {
+  const User = mongoose.model('User');
+  const { saveOTP, verifyOTP } = await import('../src/services/otpService.js');
+  const lockedUser = await User.create({
+    name: 'OTP Lockout Test',
+    email: 'servdeal-otp-lockout-test@example.com',
+    phone: '9000000099',
+    password: 'TestPassword123!',
+  });
+  await saveOTP(lockedUser._id, '123456');
+  const stored = await User.findById(lockedUser._id).select('+otp +otpExpires +otpAttempts +otpLockedUntil');
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    assert.equal(await verifyOTP(stored, '999999'), false);
+  }
+  const locked = await User.findById(lockedUser._id).select('+otp +otpExpires +otpAttempts +otpLockedUntil');
+  assert.equal(locked.otp, undefined);
+  assert.equal(locked.otpAttempts, 5);
+  assert.ok(locked.otpLockedUntil > new Date());
+  await assert.rejects(() => saveOTP(lockedUser._id, '123456'), (error) => error.statusCode === 429);
+});
 test('profile update response never exposes OTP or refresh-token fields', async () => {
   await mongoose.model('User').findByIdAndUpdate(user._id, {
     otp: 'legacy-otp',
