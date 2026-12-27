@@ -20,13 +20,19 @@ export const getMyReferrals = catchAsync(async (req, res) => {
 });
 
 export const claimReferral = catchAsync(async (req, res) => {
-  const { code } = req.body;
+  const code = String(req.body.code || '').trim().toUpperCase();
+  if (!code) throw new AppError('Enter a referral code', 400);
   const referrer = await User.findOne({ referralCode: code });
   if (!referrer) throw new AppError('Invalid referral code', 400);
   if (String(referrer._id) === String(req.user._id)) throw new AppError('Cannot use your own code', 400);
 
   const existing = await ReferralReward.findOne({ referee: req.user._id });
   if (existing) throw new AppError('You have already used a referral code', 400);
+  const linked = await User.updateOne(
+    { _id: req.user._id, referredBy: { $exists: false } },
+    { $set: { referredBy: referrer._id } }
+  );
+  if (!linked.modifiedCount) throw new AppError('A referral code has already been applied to this account', 409);
 
   const reward = await ReferralReward.create({
     referrer: referrer._id,
