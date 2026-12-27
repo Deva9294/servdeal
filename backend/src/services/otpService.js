@@ -84,7 +84,7 @@ export const verifyOTP = async (user, otp) => {
           },
         },
       ],
-      updatePipeline: true,
+      { updatePipeline: true }
     );
     return false;
   }
