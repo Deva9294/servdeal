@@ -8,8 +8,10 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.launch
 
 private const val SERVDEAL_CHANNEL_ID = "servdeal_updates"
 private const val FCM_PREFS = "servdeal_fcm"
@@ -59,6 +61,10 @@ class ServDealFirebaseMessagingService : FirebaseMessagingService() {
 }
 
 object FcmTokenRegistrar {
+    fun refresh(context: Context) {
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { token -> register(context, token) }
+    }
+
     fun register(context: Context, token: String) {
         val accessToken = SessionStore(context).readAccessToken() ?: return
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
