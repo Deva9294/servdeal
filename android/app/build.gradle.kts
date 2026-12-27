@@ -14,7 +14,7 @@ android {
         versionCode = 4
         versionName = "1.3.0"
         buildConfigField("String", "API_BASE_URL", "\"https://servdeal-backend.onrender.com/api/v1/\"")
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"992286981756-tk4kdnknutehuj14b6kb7jeje25sgni9.apps.googleusercontent.com\"")
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
