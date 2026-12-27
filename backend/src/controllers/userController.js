@@ -6,7 +6,11 @@ import { uploadToCloudinary } from '../utils/cloudinaryUpload.js';
 export const updateMe = catchAsync(async (req, res) => {
   // Email and phone are login identifiers. They must only change through a
   // dedicated ownership-verification flow, never through generic profile edits.
-  if (req.body.email !== undefined || req.body.phone !== undefined) {
+  const emailChanged = req.body.email !== undefined
+    && String(req.body.email).trim().toLowerCase() !== String(req.user.email || '').trim().toLowerCase();
+  const phoneChanged = req.body.phone !== undefined
+    && String(req.body.phone).replace(/\\D/g, '') !== String(req.user.phone || '').replace(/\\D/g, '');
+  if (emailChanged || phoneChanged) {
     throw new AppError('Email and mobile number changes require a separate verification process.', 403);
   }
   const allowed = ['name', 'city', 'state', 'preferredLanguage', 'notificationsEnabled', 'emailNotificationsEnabled', 'smsNotificationsEnabled', 'themePreference', 'avatar'];
