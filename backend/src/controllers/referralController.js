@@ -1,9 +1,70 @@
 import ReferralReward from '../models/ReferralReward.js';
 import User from '../models/User.js';
 import Wallet from '../models/Wallet.js';
+import WalletTransaction from '../models/WalletTransaction.js';
+import Booking from '../models/Booking.js';
 import Notification from '../models/Notification.js';
 import { AppError } from '../utils/AppError.js';
 import { catchAsync } from '../utils/catchAsync.js';
+
+const commitReferralCredit = async ({ referrerId, refereeId, code, amount, trigger, bookingId = null }) => {
+  const session = await Wallet.startSession();
+  let reward;
+  try {
+    await session.withTransaction(async () => {
+      const existing = await ReferralReward.findOne({ referee: refereeId, trigger }).session(session);
+      if (existing) {
+        reward = existing;
+        return;
+      }
+
+      const transactionId = trigger === 'signup'
+        ? `REF-SIGNUP-${refereeId}`
+        : `REF-FIRSTBOOKING-${bookingId}`;
+      const wallet = await Wallet.findOneAndUpdate(
+        { user: referrerId },
+        { $inc: { balance: amount } },
+        { new: true, upsert: true, setDefaultsOnInsert: true, session }
+      );
+      const created = await ReferralReward.create([{
+        referrer: referrerId,
+        referee: refereeId,
+        referrerCode: code,
+        amount,
+        trigger,
+        booking: bookingId,
+        status: 'credited',
+        creditedAt: new Date(),
+      }], { session });
+      await WalletTransaction.create([{
+        user: referrerId,
+        wallet: wallet._id,
+        transactionId,
+        amount,
+        type: 'credit',
+        status: 'success',
+        description: trigger === 'signup' ? 'Referral signup reward' : 'Referral first paid booking reward',
+        metadata: { source: 'referral', trigger, refereeId: String(refereeId), bookingId: bookingId ? String(bookingId) : undefined },
+        processedAt: new Date(),
+      }], { session });
+      await User.findByIdAndUpdate(referrerId, { $inc: { walletBalance: amount } }, { session });
+      await Notification.create([{
+        user: referrerId,
+        title: trigger === 'signup' ? 'Referral Reward' : 'Referral Booking Reward',
+        message: trigger === 'signup'
+          ? 'You earned ₹50 for a new signup!'
+          : 'You earned ₹100 for your referral’s first paid booking!',
+        type: 'referral',
+        link: '/dashboard/refer',
+        metadata: { refereeId: String(refereeId), bookingId: bookingId ? String(bookingId) : undefined },
+      }], { session });
+      reward = created[0];
+    });
+  } finally {
+    await session.endSession();
+  }
+  return reward;
+};
 
 export const getMyReferrals = catchAsync(async (req, res) => {
   const rewards = await ReferralReward.find({ referrer: req.user._id })
@@ -22,45 +83,37 @@ export const getMyReferrals = catchAsync(async (req, res) => {
 export const claimReferral = catchAsync(async (req, res) => {
   const code = String(req.body.code || '').trim().toUpperCase();
   if (!code) throw new AppError('Enter a referral code', 400);
-  const referrer = await User.findOne({ referralCode: code });
+  const referrer = await User.findOne({ referralCode: code }).select('_id referralCode');
   if (!referrer) throw new AppError('Invalid referral code', 400);
   if (String(referrer._id) === String(req.user._id)) throw new AppError('Cannot use your own code', 400);
 
   const existing = await ReferralReward.findOne({ referee: req.user._id });
   if (existing) throw new AppError('You have already used a referral code', 400);
+
   const linked = await User.updateOne(
     { _id: req.user._id, referredBy: { $exists: false } },
     { $set: { referredBy: referrer._id } }
   );
   if (!linked.modifiedCount) throw new AppError('A referral code has already been applied to this account', 409);
 
-  const reward = await ReferralReward.create({
-    referrer: referrer._id,
-    referee: req.user._id,
-    referrerCode: code,
-    amount: 50,
-    trigger: 'signup',
-  });
-
-  // Credit referrer
-  let wallet = await Wallet.findOne({ user: referrer._id });
-  if (!wallet) wallet = await Wallet.create({ user: referrer._id });
-  wallet.balance += 50;
-  wallet.transactions.push({ type: 'credit', amount: 50, description: 'Referral reward' });
-  await wallet.save();
-
-  reward.status = 'credited';
-  reward.creditedAt = new Date();
-  await reward.save();
+  let reward;
+  try {
+    reward = await commitReferralCredit({
+      referrerId: referrer._id,
+      refereeId: req.user._id,
+      code,
+      amount: 50,
+      trigger: 'signup',
+    });
+  } catch (error) {
+    await User.updateOne(
+      { _id: req.user._id, referredBy: referrer._id },
+      { $unset: { referredBy: 1 } }
+    );
+    throw error;
+  }
 
   const io = req.app.get('io');
-  await Notification.create({
-    user: referrer._id,
-    title: 'Referral Reward',
-    message: 'You earned ₹50 for a new signup!',
-    type: 'referral',
-    link: '/dashboard/refer',
-  });
   io?.to(`user:${referrer._id}`).emit('notification', {
     title: 'Referral Reward',
     message: 'You earned ₹50 for a new signup!',
@@ -70,43 +123,45 @@ export const claimReferral = catchAsync(async (req, res) => {
 });
 
 export const processBookingReferral = catchAsync(async (req, res) => {
-  const { userId, bookingId } = req.body;
-  const user = await User.findById(userId);
+  const bookingId = String(req.body.bookingId || '').trim();
+  if (!bookingId) throw new AppError('Booking reference is required.', 400);
+
+  const booking = await Booking.findOne({
+    _id: bookingId,
+    customer: req.user._id,
+    status: { $in: ['completed', 'paid'] },
+    $or: [{ paymentStatus: 'paid' }, { finalPaymentStatus: 'paid' }],
+  }).select('_id customer createdAt');
+  if (!booking) throw new AppError('Only your completed and fully paid booking can qualify for a referral reward.', 403);
+
+  const user = await User.findById(req.user._id).select('referredBy');
   if (!user?.referredBy) return res.json({ success: true, message: 'No referrer' });
 
-  const existing = await ReferralReward.findOne({ referee: userId, trigger: 'first_booking' });
-  if (existing) return res.json({ success: true, message: 'Already processed' });
+  const earlierPaidBooking = await Booking.findOne({
+    customer: req.user._id,
+    _id: { $ne: booking._id },
+    createdAt: { $lt: booking.createdAt },
+    status: { $in: ['completed', 'paid'] },
+    $or: [{ paymentStatus: 'paid' }, { finalPaymentStatus: 'paid' }],
+  }).select('_id').lean();
+  if (earlierPaidBooking) throw new AppError('This is not the customer’s first completed paid booking.', 409);
 
-  const reward = await ReferralReward.create({
-    referrer: user.referredBy,
-    referee: userId,
-    referrerCode: user.referralCode || '',
+  const referrer = await User.findById(user.referredBy).select('referralCode');
+  if (!referrer) throw new AppError('Referral owner account was not found.', 404);
+
+  const reward = await commitReferralCredit({
+    referrerId: user.referredBy,
+    refereeId: req.user._id,
+    code: referrer.referralCode || '',
     amount: 100,
     trigger: 'first_booking',
-    booking: bookingId,
+    bookingId: booking._id,
   });
-
-  let wallet = await Wallet.findOne({ user: user.referredBy });
-  if (!wallet) wallet = await Wallet.create({ user: user.referredBy });
-  wallet.balance += 100;
-  wallet.transactions.push({ type: 'credit', amount: 100, description: 'Referral booking reward' });
-  await wallet.save();
-
-  reward.status = 'credited';
-  reward.creditedAt = new Date();
-  await reward.save();
 
   const io = req.app.get('io');
-  await Notification.create({
-    user: user.referredBy,
-    title: 'Referral Booking Reward',
-    message: 'You earned ₹100 for a referral booking!',
-    type: 'referral',
-    link: '/dashboard/refer',
-  });
   io?.to(`user:${user.referredBy}`).emit('notification', {
     title: 'Referral Booking Reward',
-    message: 'You earned ₹100 for a referral booking!',
+    message: 'You earned ₹100 for a referral’s first paid booking!',
   });
 
   res.json({ success: true, reward });
