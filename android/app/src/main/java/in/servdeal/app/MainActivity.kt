@@ -1,6 +1,10 @@
 package com.servdeal.app
 
 import android.Manifest
+import android.app.Activity
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import androidx.core.app.NotificationCompat
@@ -121,26 +125,37 @@ class ServViewModel : ViewModel() {
         }
     }
     fun loadServices() { viewModelScope.launch { loading=true; try { services=Api.client.services().data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Unable to connect to ServDeal"; } finally { loading=false } } }
-    private fun establishSession(context: Context, response: ApiResponse<Any>) {
+    private suspend fun establishSession(context: Context, response: ApiResponse<Any>) {
         val accessToken = response.token ?: throw IllegalStateException("Authentication response did not include a secure access token.")
+        // Persist the token, then hydrate the canonical account from the same API used by the website.
         SessionStore(context).saveAccessToken(accessToken)
         token = accessToken
-        userName = response.user?.name ?: "ServDeal User"
-        userId = response.user?.id ?: response.user?._id
-        userRole = response.user?.role ?: "customer"
+        val canonicalUser = try {
+            val meResponse = Api.client.me("Bearer $accessToken")
+            meResponse.user ?: meResponse.data
+        } catch (_: Exception) { null }
+        val account = canonicalUser ?: response.user
+        userName = account?.name ?: "ServDeal User"
+        userId = account?.id ?: account?._id
+        userRole = account?.role ?: "customer"
         loadBookings()
         if (userRole == "provider") loadProviderProfile()
         loadNotifications()
         if (userRole == "customer" || userRole == "provider") loadWallet()
         FcmTokenRegistrar.refresh(context)
         NotificationSyncWorker.schedule(context)
-        message = "Welcome to ServDeal."
+        message = "Welcome to ServDeal. Your website account is now synced."
     }
 
     fun login(context: Context, email:String,password:String) { viewModelScope.launch { loading=true; try {
         val r=Api.client.login(mapOf("email" to email,"password" to password))
         establishSession(context, r)
     } catch(e:Exception){ message=e.message ?: "Login failed" } finally { loading=false } } }
+
+    fun googleLogin(context: Context, credential: String, phone: String) { viewModelScope.launch { loading=true; try {
+        val r = Api.client.googleLogin(mapOf("credential" to credential, "role" to "customer", "phone" to phone.trim()))
+        establishSession(context, r)
+    } catch(e:Exception) { message = e.message ?: "Google sign-in failed." } finally { loading=false } } }
 
     fun sendPhoneOtp(phone: String) { viewModelScope.launch { loading=true; phoneOtpReady=false; try {
         val r = Api.client.sendPhoneOtp(mapOf("phone" to phone.trim()))
@@ -513,8 +528,35 @@ class ServViewModel : ViewModel() {
     var tab by remember { mutableStateOf(0) }
     var selected by remember { mutableStateOf<ServiceItem?>(null) }
     var showLogin by remember { mutableStateOf(false) }
+    var pendingGooglePhone by remember { mutableStateOf("") }
     var notificationsOpen by remember { mutableStateOf(false) }
     var showOnboarding by remember { mutableStateOf(!context.getSharedPreferences("servdeal_app", Context.MODE_PRIVATE).getBoolean("onboarding_complete", false)) }
+
+    val googleSignInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            try {
+                val account = GoogleSignIn.getSignedInAccountFromIntent(result.data).getResult(ApiException::class.java)
+                val idToken = account.idToken
+                if (idToken.isNullOrBlank()) vm.message = "Google did not return an ID token. Check the Web OAuth Client ID."
+                else vm.googleLogin(context, idToken, pendingGooglePhone)
+            } catch (e: ApiException) {
+                vm.message = "Google sign-in failed (code ${e.statusCode}). Please try again."
+            }
+        } else vm.message = "Google sign-in was cancelled."
+    }
+    val startGoogleSignIn: (String) -> Unit = { phone ->
+        val webClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
+        if (webClientId.isBlank()) {
+            vm.message = "Google sign-in needs the Web OAuth Client ID in the Android build configuration."
+        } else {
+            pendingGooglePhone = phone
+            val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestEmail()
+                .requestIdToken(webClientId)
+                .build()
+            googleSignInLauncher.launch(GoogleSignIn.getClient(context, options).signInIntent)
+        }
+    }
 
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants.values.any { it }) {
@@ -652,6 +694,7 @@ class ServViewModel : ViewModel() {
     }
     if (showLogin) LoginDialog(
         onDismiss = { showLogin = false },
+        onGoogleSignIn = { phone -> startGoogleSignIn(phone) },
         onPasswordLogin = { email, password -> vm.login(context, email, password) },
         onSendPhoneOtp = { phone -> vm.sendPhoneOtp(phone) },
         onVerifyPhoneOtp = { phone, otp -> vm.verifyPhoneOtp(context, phone, otp) },
@@ -1339,6 +1382,7 @@ class ServViewModel : ViewModel() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun LoginDialog(
     onDismiss: () -> Unit,
+    onGoogleSignIn: (String) -> Unit,
     onPasswordLogin: (String, String) -> Unit,
     onSendPhoneOtp: (String) -> Unit,
     onVerifyPhoneOtp: (String, String) -> Unit,
@@ -1355,6 +1399,7 @@ class ServViewModel : ViewModel() {
     var tab by remember { mutableIntStateOf(0) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var googlePhone by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
@@ -1381,6 +1426,9 @@ class ServViewModel : ViewModel() {
                         OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                         Button(onClick = { onPasswordLogin(email.trim(), password) }, enabled = email.isNotBlank() && password.isNotBlank() && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Login") }
+                        HorizontalDivider()
+                        OutlinedTextField(googlePhone, { googlePhone = it.filter(Char::isDigit).take(10) }, label = { Text("Mobile number (new Google accounts only)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { onGoogleSignIn(googlePhone) }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text("Continue with Google") }
                     }
                     1 -> {
                         OutlinedTextField(phone, { phone = it.filter(Char::isDigit).take(10); otp = "" }, label = { Text("10-digit mobile number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
