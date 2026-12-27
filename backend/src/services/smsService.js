@@ -93,10 +93,17 @@ async function sendViaMsg91(phone10, otp, message, expiryMinutes) {
     url.searchParams.set('authkey', authKey);
     url.searchParams.set('template_id', templateId);
 
-    const res = await fetch(url.toString(), { method: 'POST' });
+    const res = await fetch(url.toString(), {
+      method: 'POST',
+      signal: AbortSignal.timeout(12000),
+    });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok && data.type !== 'success') {
-      throw new Error(data.message || 'MSG91 OTP send failed');
+    // MSG91 may return HTTP 200 for an application-level error. Treat only
+    // an explicit provider success as accepted; never tell the app OTP was sent otherwise.
+    const providerType = String(data.type || '').toLowerCase();
+    if (!res.ok || providerType !== 'success') {
+      const reason = typeof data.message === 'string' ? data.message : 'Provider did not confirm the OTP request.';
+      throw new Error(`MSG91 OTP send failed: ${reason}`);
     }
     return { success: true, provider: 'msg91-otp' };
   }
