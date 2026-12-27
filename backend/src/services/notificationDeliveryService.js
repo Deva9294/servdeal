@@ -19,7 +19,8 @@ export async function deliverNotificationChannels(notification) {
   const body = String(notification.message || '').slice(0, 500);
   const tasks = [];
 
-  if (user.notificationsEnabled !== false && user.fcmTokens?.length) {
+  if (['customer', 'provider', 'worker'].includes(user.role)
+    && user.notificationsEnabled !== false && user.fcmTokens?.length) {
     tasks.push(
       sendFirebasePush({
         tokens: user.fcmTokens,
