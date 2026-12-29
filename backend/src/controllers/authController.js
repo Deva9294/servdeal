@@ -158,15 +158,21 @@ export const verifyOtpLogin = catchAsync(async (req, res) => {
     }
 
     // New phone-based accounts are created only after successful OTP proof.
+    const allowedRoles = ['customer', 'provider', 'worker', 'employer', 'employee'];
+    const selectedRole = allowedRoles.includes(req.body.role) ? req.body.role : 'customer';
     user = await User.create({
       name: 'User',
       email: `${normalizedPhone}@servdeal.temp`,
       phone: normalizedPhone,
       password: randomBytes(32).toString('hex'),
-      role: 'customer',
+      role: selectedRole,
       isVerified: true,
     });
     await Wallet.create({ user: user._id });
+    if (selectedRole === 'provider') {
+      await Provider.create({ user: user._id, verificationStatus: 'pending_verification', city: '' });
+      await ProviderProfile.create({ user: user._id, overallStatus: 'incomplete' });
+    }
   }
 
   return sendTokens(user, res);
