@@ -7,6 +7,7 @@ import Notification from '../models/Notification.js';
 import { AppError } from '../utils/AppError.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { countUniqueReferees } from '../utils/referralMetrics.js';
+import { isBookingFullyPaidForReferral } from '../utils/referralEligibility.js';
 
 const commitReferralCredit = async ({ referrerId, refereeId, code, amount, trigger, bookingId = null }) => {
   const session = await Wallet.startSession();
@@ -126,47 +127,55 @@ export const claimReferral = catchAsync(async (req, res) => {
   res.json({ success: true, reward });
 });
 
-export const processBookingReferral = catchAsync(async (req, res) => {
-  const bookingId = String(req.body.bookingId || '').trim();
-  if (!bookingId) throw new AppError('Booking reference is required.', 400);
-
+export const awardFirstPaidBookingReferral = async ({ customerId, bookingId, io }) => {
   const booking = await Booking.findOne({
     _id: bookingId,
-    customer: req.user._id,
-    status: { $in: ['completed', 'paid'] },
-    $or: [{ paymentStatus: 'paid' }, { finalPaymentStatus: 'paid' }],
-  }).select('_id customer createdAt');
-  if (!booking) throw new AppError('Only your completed and fully paid booking can qualify for a referral reward.', 403);
+    customer: customerId,
+    status: 'completed',
+  }).select('_id customer createdAt status paymentStatus advancePaymentStatus finalAmount estimatedAmount advanceAmount finalPaymentStatus');
+  if (!booking || !isBookingFullyPaidForReferral(booking)) {
+    throw new AppError('Only a completed and fully paid booking can qualify for a referral reward.', 403);
+  }
 
-  const user = await User.findById(req.user._id).select('referredBy');
-  if (!user?.referredBy) return res.json({ success: true, message: 'No referrer' });
+  const user = await User.findById(customerId).select('referredBy');
+  if (!user?.referredBy) return null;
 
-  const earlierPaidBooking = await Booking.findOne({
-    customer: req.user._id,
+  const earlierBookings = await Booking.find({
+    customer: customerId,
     _id: { $ne: booking._id },
     createdAt: { $lt: booking.createdAt },
-    status: { $in: ['completed', 'paid'] },
-    $or: [{ paymentStatus: 'paid' }, { finalPaymentStatus: 'paid' }],
-  }).select('_id').lean();
-  if (earlierPaidBooking) throw new AppError('This is not the customer’s first completed paid booking.', 409);
+    status: 'completed',
+  }).select('status paymentStatus advancePaymentStatus finalAmount estimatedAmount advanceAmount finalPaymentStatus').lean();
+  if (earlierBookings.some(isBookingFullyPaidForReferral)) {
+    throw new AppError('This is not the customer’s first completed paid booking.', 409);
+  }
 
   const referrer = await User.findById(user.referredBy).select('referralCode');
   if (!referrer) throw new AppError('Referral owner account was not found.', 404);
 
   const reward = await commitReferralCredit({
     referrerId: user.referredBy,
-    refereeId: req.user._id,
+    refereeId: customerId,
     code: referrer.referralCode || '',
     amount: 100,
     trigger: 'first_booking',
     bookingId: booking._id,
   });
 
-  const io = req.app.get('io');
   io?.to(`user:${user.referredBy}`).emit('notification', {
     title: 'Referral Booking Reward',
     message: 'You earned ₹100 for a referral’s first paid booking!',
   });
+  return reward;
+};
 
-  res.json({ success: true, reward });
+export const processBookingReferral = catchAsync(async (req, res) => {
+  const bookingId = String(req.body.bookingId || '').trim();
+  if (!bookingId) throw new AppError('Booking reference is required.', 400);
+  const reward = await awardFirstPaidBookingReferral({
+    customerId: req.user._id,
+    bookingId,
+    io: req.app.get('io'),
+  });
+  res.json({ success: true, reward, message: reward ? undefined : 'No referrer' });
 });
