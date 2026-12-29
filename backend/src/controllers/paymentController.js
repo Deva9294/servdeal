@@ -14,6 +14,8 @@ import {
 } from '../services/paymentService.js';
 import { getBookingPaymentFailurePatch, PAYU_RETRYABLE_STATUSES } from '../services/paymentStateService.js';
 import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
+import { awardFirstPaidBookingReferral } from './referralController.js';
+import { isBookingFullyPaidForReferral } from '../utils/referralEligibility.js';
 
 // Create PayU order for a completed booking (post-service payment)
 const pushPaymentTimeline = (booking, note) => {
@@ -69,6 +71,9 @@ const reconcilePaidBooking = async (payment, io) => {
   if (payment.metadata?.paymentStage !== 'final') await dispatchPaidBookingToProvider(booking, io);
   await notifyCustomerPaymentSuccess(booking, payment, io);
   await creditProviderEarningForBooking(booking._id);
+  if (isBookingFullyPaidForReferral(booking)) {
+    await awardFirstPaidBookingReferral({ customerId: booking.customer, bookingId: booking._id, io });
+  }
   return booking;
 };
 
