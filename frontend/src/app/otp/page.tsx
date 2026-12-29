@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useDispatch } from 'react-redux';
@@ -19,6 +19,13 @@ export default function OtpPage() {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
+  const [countdown, setCountdown] = useState(0);
+
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const timer = window.setTimeout(() => setCountdown((value) => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [countdown]);
 
   const sendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,9 +36,26 @@ export default function OtpPage() {
       if (data.otp) toast(`Dev OTP: ${data.otp}`, { duration: 15000 });
       setEmail(data.email || email.trim().toLowerCase());
       setStep('otp');
+      setCountdown(60);
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: { message?: string } } };
       toast.error(axiosErr?.response?.data?.message || 'Failed to send email OTP. Please check your email address.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resendOtp = async () => {
+    if (countdown > 0 || loading) return;
+    setLoading(true);
+    try {
+      const { data } = await api.post('/auth/resend-email-otp', { email });
+      toast.success(data.message || 'A new OTP has been sent to your email');
+      if (data.otp) toast(`Dev OTP: ${data.otp}`, { duration: 15000 });
+      setCountdown(60);
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(msg || 'Could not resend email OTP');
     } finally {
       setLoading(false);
     }
@@ -99,6 +123,12 @@ export default function OtpPage() {
             <Button type="submit" className="w-full" disabled={loading || otp.length !== 6}>
               {loading ? 'Verifying...' : 'Verify & Login'}
             </Button>
+            <div className="text-center">
+              <button type="button" onClick={resendOtp} disabled={countdown > 0 || loading}
+                className="text-sm text-brand-orange hover:underline disabled:text-slate-400">
+                {countdown > 0 ? `Resend in ${countdown}s` : 'Resend OTP'}
+              </button>
+            </div>
           </form>
         )}
       </AuthCard>
