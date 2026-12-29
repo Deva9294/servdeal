@@ -118,51 +118,18 @@ export const sendOtp = catchAsync(async (req, res) => {
 });
 
 export const verifyOtpLogin = catchAsync(async (req, res) => {
-  const normalizedPhone = normalizeIndianPhone(req.body.phone);
-  if (!normalizedPhone) throw new AppError('Invalid phone number', 400);
-
-  let user = await User.findOne({ phone: normalizedPhone }).select('+otp +otpExpires');
-  if (user) {
-    if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
-    if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
-    const valid = await verifyOTP(user, String(req.body.otp || ''));
-    if (!valid) throw new AppError('Invalid or expired OTP', 400);
-  } else {
-    const otp = String(req.body.otp || '');
-    if (!/^\d{6}$/.test(otp)) throw new AppError('Invalid or expired OTP', 400);
-
-    const pending = await PendingPhoneOTP.findOneAndDelete({
-      phone: normalizedPhone,
-      otpHash: hashPendingPhoneOTP(normalizedPhone, otp),
-      expiresAt: { $gt: new Date() },
-      attempts: { $lt: 5 },
-    });
-    if (!pending) {
-      await PendingPhoneOTP.updateOne(
-        { phone: normalizedPhone, expiresAt: { $gt: new Date() }, attempts: { $lt: 5 } },
-        { $inc: { attempts: 1 } }
-      );
-      throw new AppError('Invalid or expired OTP', 400);
-    }
-
-    // New phone-based accounts are created only after successful OTP proof.
-    const allowedRoles = ['customer', 'provider', 'worker', 'employer', 'employee'];
-    const selectedRole = allowedRoles.includes(req.body.role) ? req.body.role : 'customer';
-    user = await User.create({
-      name: 'User',
-      email: `${normalizedPhone}@servdeal.temp`,
-      phone: normalizedPhone,
-      password: randomBytes(32).toString('hex'),
-      role: selectedRole,
-      isVerified: true,
-    });
-    await Wallet.create({ user: user._id });
-    if (selectedRole === 'provider') {
-      await Provider.create({ user: user._id, verificationStatus: 'pending_verification', city: '' });
-      await ProviderProfile.create({ user: user._id, overallStatus: 'incomplete' });
-    }
+  // Legacy /otp/verify endpoint now verifies email OTP only.
+  const email = normalizeEmail(req.body.email);
+  const otp = String(req.body.otp || '');
+  if (!isValidEmail(email) || email.endsWith('@servdeal.temp')) {
+    throw new AppError('Enter the registered email address used to request the OTP.', 400);
   }
-
+  const user = await User.findOne({ email }).select('+otp +otpExpires');
+  if (!user) throw new AppError('Invalid or expired OTP', 400);
+  if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
+  if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
+  const valid = await verifyOTP(user, otp);
+  if (!valid) throw new AppError('Invalid or expired OTP', 400);
   return sendTokens(user, res);
 });
 
