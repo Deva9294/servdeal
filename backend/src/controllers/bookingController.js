@@ -18,6 +18,8 @@ import { generateBookingStartOTP, verifyBookingStartOTP, generateBookingComplete
 import { sendOtpEmail } from '../services/emailOtpService.js';
 import BookingOTP from '../models/BookingOTP.js';
 import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
+import { awardFirstPaidBookingReferral } from './referralController.js';
+import { isBookingFullyPaidForReferral } from '../utils/referralEligibility.js';
 import { hasAllowedImageSignature } from '../utils/imageSignature.js';
 
 const distanceKm = (a, b) => {
@@ -794,6 +796,9 @@ export const completeJob = catchAsync(async (req, res) => {
   await booking.save();
   // Credits only if the full customer amount has actually been collected.
   await creditProviderEarningForBooking(booking._id);
+  if (isBookingFullyPaidForReferral(booking)) {
+    await awardFirstPaidBookingReferral({ customerId: booking.customer, bookingId: booking._id, io: req.app.get('io') });
+  }
 
   provider.completedJobs += 1;
   await provider.save();
@@ -832,6 +837,7 @@ export const confirmCashPayment = catchAsync(async (req, res) => {
   pushTimeline(booking, 'paid', `Cash balance of ₹${balance.toFixed(2)} received by provider`);
   await booking.save();
   await creditProviderEarningForBooking(booking._id);
+  await awardFirstPaidBookingReferral({ customerId: booking.customer, bookingId: booking._id, io: req.app.get('io') });
 
   const io = req.app.get('io');
   const payload = { bookingId: booking._id, finalPaymentStatus: 'paid', amount: balance };
