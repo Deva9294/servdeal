@@ -148,7 +148,7 @@ test('login OTP is sent to the registered email and verifies the account', async
 
   assert.equal(sent.body.success, true);
   assert.equal(sent.body.email, user.email);
-  assert.match(sent.body.otp, /^\\d{6}$/);
+  assert.match(sent.body.otp, /^\d{6}$/);
 
   const verified = await request(app)
     .post('/api/v1/auth/otp/verify')
