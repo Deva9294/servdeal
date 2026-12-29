@@ -6,6 +6,7 @@ import Booking from '../models/Booking.js';
 import Notification from '../models/Notification.js';
 import { AppError } from '../utils/AppError.js';
 import { catchAsync } from '../utils/catchAsync.js';
+import { countUniqueReferees } from '../utils/referralMetrics.js';
 
 const commitReferralCredit = async ({ referrerId, refereeId, code, amount, trigger, bookingId = null }) => {
   const session = await Wallet.startSession();
@@ -76,8 +77,11 @@ export const getMyReferrals = catchAsync(async (req, res) => {
     .reduce((sum, r) => sum + r.amount, 0);
 
   const pendingCount = rewards.filter((r) => r.status === 'pending').length;
+  // A referred customer can earn both signup and first-booking milestones.
+  // Count distinct customers, not reward ledger rows, in the "Friends joined" metric.
+  const totalCount = countUniqueReferees(rewards);
 
-  res.json({ success: true, rewards, totalEarned, pendingCount, totalCount: rewards.length });
+  res.json({ success: true, rewards, totalEarned, pendingCount, totalCount, rewardCount: rewards.length });
 });
 
 export const claimReferral = catchAsync(async (req, res) => {
