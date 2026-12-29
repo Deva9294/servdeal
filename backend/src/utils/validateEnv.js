@@ -48,9 +48,8 @@ export const validateEnvironment = () => {
     'CLOUDINARY_CLOUD_NAME',
     'CLOUDINARY_API_KEY',
     'CLOUDINARY_API_SECRET',
-    'SMTP_HOST',
-    'SMTP_USER',
-    'SMTP_PASS',
+    'RESEND_API_KEY',
+    'EMAIL_FROM',
   ];
 
   const missingRecommended = recommendedEnvVars.filter(envVar => !process.env[envVar]);
