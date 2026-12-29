@@ -17,6 +17,7 @@ export default function OtpPage() {
   const dispatch = useDispatch();
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [phone, setPhone] = useState('');
+  const [role, setRole] = useState<'customer' | 'provider' | 'worker' | 'employer' | 'employee'>('customer');
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -47,7 +48,7 @@ export default function OtpPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const { data } = await api.post('/auth/otp/verify', { phone, otp });
+      const { data } = await api.post('/auth/otp/verify', { phone, otp, role });
       dispatch(setCredentials({ user: data.user, token: data.token }));
       const isProd = window.location.protocol === 'https:';
       const sameSite = isProd ? 'None' : 'Lax';
@@ -91,6 +92,21 @@ export default function OtpPage() {
               <label className="mb-1 block text-sm font-medium text-slate-700">Mobile Number</label>
               <Input type="tel" required maxLength={10} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="9876543210" />
               <p className="text-xs text-slate-500">10-digit Indian mobile (SMS OTP)</p>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-slate-700">Account type (new mobile users)</label>
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value as typeof role)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm text-slate-800 focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange/20"
+              >
+                <option value="customer">Customer</option>
+                <option value="provider">Provider</option>
+                <option value="worker">Worker</option>
+                <option value="employer">Employer</option>
+                <option value="employee">Employee</option>
+              </select>
+              <p className="mt-1 text-xs text-slate-500">Existing accounts always keep their saved role.</p>
             </div>
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? 'Sending...' : 'Send OTP'}
