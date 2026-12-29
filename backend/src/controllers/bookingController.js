@@ -16,7 +16,6 @@ import { debitWalletForBooking, refundWalletForBooking } from './walletControlle
 import { calculateWalletPaymentSplit } from '../services/walletPaymentService.js';
 import { generateBookingStartOTP, verifyBookingStartOTP, generateBookingCompleteOTP, verifyBookingCompleteOTP } from '../services/otpService.js';
 import { sendOtpEmail } from '../services/emailOtpService.js';
-import { sendSmsOtp } from '../services/smsService.js';
 import BookingOTP from '../models/BookingOTP.js';
 import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
 import { hasAllowedImageSignature } from '../utils/imageSignature.js';
@@ -33,7 +32,7 @@ const pushTimeline = (booking, status, note) => {
   booking.timeline.push({ status, note });
 };
 
-// Booking verification codes are delivered through Resend email and MSG91 SMS.
+// All booking verification codes are delivered to the customer's registered email.
 const maskEmail = (email) => {
   const [local = '', domain = ''] = String(email || '').split('@');
   if (!local || !domain) return '';
@@ -41,23 +40,18 @@ const maskEmail = (email) => {
   return `${visible}${'*'.repeat(Math.max(2, local.length - visible.length))}@${domain}`;
 };
 
-const deliverBookingOtp = async ({ email, phone, otp, purpose, label }) => {
-  const expiryMinutes = purpose === 'service-completion' ? 60 : 30;
-  const tasks = [];
-  if (email) {
-    tasks.push(sendOtpEmail(email, otp, purpose).then(() => 'email'));
+const deliverBookingOtp = async ({ email, otp, purpose, label }) => {
+  if (!email || String(email).endsWith('@servdeal.temp')) {
+    return { sentVia: [], errorCode: 'VALID_EMAIL_REQUIRED' };
   }
-  if (phone) {
-    tasks.push(sendSmsOtp(phone, otp, expiryMinutes).then(() => 'sms'));
+  try {
+    await sendOtpEmail(email, otp, purpose);
+    return { sentVia: ['email'], sentTo: maskEmail(email) };
+  } catch (error) {
+    const errorCode = String(error?.code || 'EMAIL_DELIVERY_FAILED').slice(0, 40);
+    console.error(`[${label}] Email OTP delivery failed (${errorCode}).`);
+    return { sentVia: [], errorCode };
   }
-  const results = await Promise.allSettled(tasks);
-  const sentVia = results.filter((result) => result.status === 'fulfilled').map((result) => result.value);
-  if (sentVia.length) return { sentVia, sentTo: maskEmail(email) };
-  const failure = results.find((result) => result.status === 'rejected')?.reason;
-  // Never log the OTP, recipient address, or SMTP/SMS credentials.
-  const errorCode = String(failure?.code || 'DELIVERY_FAILED').slice(0, 40);
-  console.error(`[${label}] OTP delivery failed (${errorCode}).`);
-  return { sentVia: [], errorCode };
 };
 
 const createPayuOrderForBooking = async (booking, user, amount, req) => {
@@ -661,20 +655,20 @@ export const sendBookingStartOTP = catchAsync(async (req, res) => {
   });
   if (!booking) throw new AppError('OTP can be requested only for your booking after the provider arrives.', 404);
 
-  const customer = await User.findById(req.user._id).select('phone email');
-  if (!customer?.email && !customer?.phone) throw new AppError('Add an email address or mobile number to your account before requesting the service-start OTP.', 400);
+  const customer = await User.findById(req.user._id).select('email');
+  if (!customer?.email || customer.email.endsWith('@servdeal.temp')) throw new AppError('Add a valid email address to your account before requesting the service-start OTP.', 400);
 
   const otp = await generateBookingStartOTP(booking._id);
   const delivery = await deliverBookingOtp({
-    email: customer.email, phone: customer.phone, otp, purpose: 'service-start',
+    email: customer.email, otp, purpose: 'service-start',
     label: 'Booking start OTP',
   });
   if (!delivery.sentVia.length) {
     await BookingOTP.deleteOne({ booking: booking._id });
-    throw new AppError(`OTP delivery failed (${delivery.errorCode || 'DELIVERY_FAILED'}). Check Resend and MSG91 configuration and provider logs.`, 503);
+    throw new AppError(`OTP delivery failed (${delivery.errorCode || 'DELIVERY_FAILED'}). Check the ServDeal email sender configuration and provider logs.`, 503);
   }
 
-  res.json({ success: true, sentVia: delivery.sentVia, sentTo: delivery.sentTo, message: `Service-start OTP sent via ${delivery.sentVia.join(' and ')}.` });
+  res.json({ success: true, sentVia: delivery.sentVia, sentTo: delivery.sentTo, message: `Service-start OTP sent to your registered email.` });
 });
 
 export const startWork = catchAsync(async (req, res) => {
@@ -761,12 +755,12 @@ export const sendBookingCompletionOTP = catchAsync(async (req, res) => {
   });
   if (!booking) throw new AppError('Completion OTP can be requested only for your active booking.', 404);
 
-  const customer = await User.findById(req.user._id).select('phone email');
-  if (!customer?.email && !customer?.phone) throw new AppError('Add an email address or mobile number to your account before requesting the completion OTP.', 400);
+  const customer = await User.findById(req.user._id).select('email');
+  if (!customer?.email || customer.email.endsWith('@servdeal.temp')) throw new AppError('Add a valid email address to your account before requesting the completion OTP.', 400);
 
   const otp = await generateBookingCompleteOTP(booking._id);
   const delivery = await deliverBookingOtp({
-    email: customer.email, phone: customer.phone, otp, purpose: 'service-completion',
+    email: customer.email, otp, purpose: 'service-completion',
     label: 'Booking completion OTP',
   });
   if (!delivery.sentVia.length) {
@@ -777,7 +771,7 @@ export const sendBookingCompletionOTP = catchAsync(async (req, res) => {
     throw new AppError(`OTP delivery failed (${delivery.errorCode || 'DELIVERY_FAILED'}). Check Resend and MSG91 configuration and provider logs.`, 503);
   }
 
-  res.json({ success: true, sentVia: delivery.sentVia, sentTo: delivery.sentTo, message: `Service-completion OTP sent via ${delivery.sentVia.join(' and ')}.` });
+  res.json({ success: true, sentVia: delivery.sentVia, sentTo: delivery.sentTo, message: `Service-completion OTP sent to your registered email.` });
 });
 
 export const completeJob = catchAsync(async (req, res) => {
