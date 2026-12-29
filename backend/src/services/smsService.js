@@ -95,8 +95,12 @@ async function sendViaMsg91(phone10, otp, message, expiryMinutes) {
 
     const res = await fetch(url.toString(), { method: 'POST' });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok && data.type !== 'success') {
-      throw new Error(data.message || 'MSG91 OTP send failed');
+    // MSG91 may return HTTP 200 for an application-level rejection.
+    // Treat an explicit error response as a failed delivery so the API never
+    // tells the user an OTP was sent when MSG91 rejected the request.
+    const responseType = String(data.type || '').toLowerCase();
+    if (!res.ok || responseType === 'error' || responseType === 'failed') {
+      throw new Error(data.message || data.msg || 'MSG91 OTP send failed');
     }
     return { success: true, provider: 'msg91-otp' };
   }
