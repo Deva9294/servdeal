@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useDispatch } from 'react-redux';
@@ -15,29 +15,47 @@ import { setCredentials } from '@/store/authSlice';
 export default function OtpPage() {
   const router = useRouter();
   const dispatch = useDispatch();
-  const [step, setStep] = useState<'phone' | 'otp'>('phone');
-  const [phone, setPhone] = useState('');
+  const [step, setStep] = useState<'email' | 'otp'>('email');
+  const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
+  const [countdown, setCountdown] = useState(0);
+
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const timer = window.setTimeout(() => setCountdown((value) => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [countdown]);
 
   const sendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     try {
-      const { data } = await api.post('/auth/otp/send', { phone: phone.replace(/\D/g, '') });
-      toast.success(data.message || 'OTP sent to your mobile');
-      if (data.otp) toast(`Dev OTP (SMS off): ${data.otp}`, { duration: 15000 });
-      setPhone(data.phone || phone);
+      const { data } = await api.post('/auth/otp/send', { email });
+      toast.success(data.message || 'OTP sent to your email');
+      if (data.otp) toast(`Dev OTP: ${data.otp}`, { duration: 15000 });
+      setEmail(data.email || email.trim().toLowerCase());
       setStep('otp');
+      setCountdown(60);
     } catch (err: unknown) {
-      const axiosErr = err as { response?: { status?: number; data?: { message?: string } }; message?: string };
-      const msg = axiosErr?.response?.data?.message;
-      const status = axiosErr?.response?.status;
-      if (status === 404) {
-        toast.error('Backend API not reachable. Please try again later or contact support.');
-      } else {
-        toast.error(msg || 'Failed to send OTP. Check your number and try again.');
-      }
+      const axiosErr = err as { response?: { status?: number; data?: { message?: string } } };
+      toast.error(axiosErr?.response?.data?.message || 'Failed to send email OTP. Please check your email address.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resendOtp = async () => {
+    if (countdown > 0 || loading) return;
+    setLoading(true);
+    try {
+      const { data } = await api.post('/auth/resend-email-otp', { email });
+      toast.success(data.message || 'A new OTP has been sent to your email');
+      if (data.otp) toast(`Dev OTP: ${data.otp}`, { duration: 15000 });
+      setCountdown(60);
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(msg || 'Could not resend email OTP');
     } finally {
       setLoading(false);
     }
@@ -47,7 +65,7 @@ export default function OtpPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const { data } = await api.post('/auth/otp/verify', { phone, otp });
+      const { data } = await api.post('/auth/otp/verify', { email, otp });
       dispatch(setCredentials({ user: data.user, token: data.token }));
       const isProd = window.location.protocol === 'https:';
       const sameSite = isProd ? 'None' : 'Lax';
@@ -55,20 +73,19 @@ export default function OtpPage() {
       document.cookie = `token=${data.token}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=${sameSite}; ${secure}`.replace(/; $/, '');
       toast.success('Logged in successfully!');
       const userRole = data.user.role;
-      const dest =
-        userRole === 'admin' || userRole === 'superadmin'
-          ? '/admin'
-          : userRole === 'provider'
-            ? '/provider/dashboard'
-            : userRole === 'worker'
-              ? '/worker'
-              : userRole === 'employer'
-                ? '/employer'
-                : '/dashboard';
+      const dest = userRole === 'admin' || userRole === 'superadmin'
+        ? '/admin'
+        : userRole === 'provider'
+          ? '/provider/dashboard'
+          : userRole === 'worker'
+            ? '/worker'
+            : userRole === 'employer'
+              ? '/employer'
+              : '/dashboard';
       router.push(dest);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(msg || 'Invalid OTP');
+      toast.error(msg || 'Invalid or expired OTP');
     } finally {
       setLoading(false);
     }
@@ -77,40 +94,41 @@ export default function OtpPage() {
   return (
     <PublicLayout>
       <AuthCard
-        title="Login with OTP"
-        subtitle="Quick sign-in using your Indian mobile number"
-        footer={
-          <Link href="/login" className="text-brand-orange hover:underline">
-            Use email & password instead
-          </Link>
-        }
+        title="Login with Email OTP"
+        subtitle="Get a secure one-time password on your registered email address"
+        footer={<Link href="/login" className="text-brand-orange hover:underline">Use email & password instead</Link>}
       >
-        {step === 'phone' ? (
+        {step === 'email' ? (
           <form onSubmit={sendOtp} className="space-y-4">
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700">Mobile Number</label>
-              <Input type="tel" required maxLength={10} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="9876543210" />
-              <p className="text-xs text-slate-500">10-digit Indian mobile (SMS OTP)</p>
+              <label className="mb-1 block text-sm font-medium text-slate-700">Registered Email Address</label>
+              <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" />
             </div>
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? 'Sending...' : 'Send OTP'}
+              {loading ? 'Sending...' : 'Send Email OTP'}
             </Button>
           </form>
         ) : (
           <form onSubmit={verifyOtp} className="space-y-4">
             <p className="text-sm text-slate-600">
-              OTP sent to <strong>{phone}</strong>{' '}
-              <button type="button" className="text-brand-orange hover:underline" onClick={() => setStep('phone')}>
+              OTP sent to <strong>{email}</strong>{' '}
+              <button type="button" className="text-brand-orange hover:underline" onClick={() => { setStep('email'); setOtp(''); }}>
                 Change
               </button>
             </p>
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700">Enter OTP</label>
-              <Input required maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="6-digit code" />
+              <label className="mb-1 block text-sm font-medium text-slate-700">Enter 6-digit OTP</label>
+              <Input required maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="123456" />
             </div>
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" className="w-full" disabled={loading || otp.length !== 6}>
               {loading ? 'Verifying...' : 'Verify & Login'}
             </Button>
+            <div className="text-center">
+              <button type="button" onClick={resendOtp} disabled={countdown > 0 || loading}
+                className="text-sm text-brand-orange hover:underline disabled:text-slate-400">
+                {countdown > 0 ? `Resend in ${countdown}s` : 'Resend OTP'}
+              </button>
+            </div>
           </form>
         )}
       </AuthCard>

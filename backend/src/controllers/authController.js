@@ -1,6 +1,5 @@
 import { randomBytes } from 'crypto';
 import User from '../models/User.js';
-import PendingPhoneOTP from '../models/PendingPhoneOTP.js';
 import Wallet from '../models/Wallet.js';
 import Provider from '../models/Provider.js';
 import ProviderProfile from '../models/ProviderProfile.js';
@@ -8,11 +7,9 @@ import { AppError } from '../utils/AppError.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { signAccessToken, signRefreshToken } from '../utils/generateToken.js';
 import { generateOTP, saveOTP, verifyOTP } from '../services/otpService.js';
-import { sendSmsOtp } from '../services/smsService.js';
 import { sendEmailOtp as sendEmailOtpService, sendPasswordResetEmail } from '../services/emailService.js';
 import { normalizeIndianPhone } from '../utils/phone.js';
 import { normalizeEmail, isValidEmail, validateLoginInput, validateRegistrationInput, validateNewPassword } from '../utils/authValidation.js';
-import { hashPendingPhoneOTP } from '../utils/phoneOtpSecurity.js';
 
 const sendTokens = (user, res) => {
   const payload = { id: user._id, role: user.role };
@@ -91,84 +88,48 @@ export const login = catchAsync(async (req, res) => {
 });
 
 export const sendOtp = catchAsync(async (req, res) => {
-  const normalizedPhone = normalizeIndianPhone(req.body.phone);
-  if (!normalizedPhone) throw new AppError('Enter valid 10-digit Indian mobile number', 400);
+  // Legacy /otp/send endpoint now uses email exclusively; SMS/MSG91 is disabled.
+  const email = normalizeEmail(req.body.email);
+  if (!isValidEmail(email) || email.endsWith('@servdeal.temp')) {
+    throw new AppError('Enter the registered email address to receive your OTP.', 400);
+  }
 
-  const user = await User.findOne({ phone: normalizedPhone });
+  const user = await User.findOne({ email });
+  if (!user) {
+    return res.json({ success: true, message: 'If an account exists with this email, an OTP has been sent.', email });
+  }
+  if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
+  if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
+
   const otp = generateOTP();
-  const expiresAt = new Date(Date.now() + Number(process.env.OTP_EXPIRE_MINUTES || 10) * 60 * 1000);
-
-  if (user) {
-    await saveOTP(user._id, otp);
-  } else {
-    // Do not reserve a phone number or create an account until the owner proves
-    // possession of the number by successfully verifying this one-time code.
-    await PendingPhoneOTP.findOneAndUpdate(
-      { phone: normalizedPhone },
-      { $set: { otpHash: hashPendingPhoneOTP(normalizedPhone, otp), expiresAt, attempts: 0 } },
-      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
-    );
-  }
-
+  await saveOTP(user._id, otp);
   try {
-    await sendSmsOtp(normalizedPhone, otp);
+    await sendEmailOtpService(email, user.name, otp);
   } catch (err) {
-    console.error('[OTP SMS]', err.message);
-    if (user) {
+    console.error('[OTP Email]', err.message);
+    if (process.env.NODE_ENV === 'production') {
       await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
-    } else {
-      await PendingPhoneOTP.deleteOne({ phone: normalizedPhone });
+      throw new AppError('Could not send email OTP. Please try again later.', 503);
     }
-    throw new AppError('Could not send SMS. Check SMS_PROVIDER settings.', 503);
+    return res.json({ success: true, message: 'OTP generated for local testing (email delivery is not configured).', email, otp });
   }
 
-  res.json({
-    success: true,
-    message: 'If the number is eligible, an OTP has been sent.',
-    phone: normalizedPhone,
-  });
+  res.json({ success: true, message: 'OTP sent to your email', email });
 });
 
 export const verifyOtpLogin = catchAsync(async (req, res) => {
-  const normalizedPhone = normalizeIndianPhone(req.body.phone);
-  if (!normalizedPhone) throw new AppError('Invalid phone number', 400);
-
-  let user = await User.findOne({ phone: normalizedPhone }).select('+otp +otpExpires');
-  if (user) {
-    if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
-    if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
-    const valid = await verifyOTP(user, String(req.body.otp || ''));
-    if (!valid) throw new AppError('Invalid or expired OTP', 400);
-  } else {
-    const otp = String(req.body.otp || '');
-    if (!/^\d{6}$/.test(otp)) throw new AppError('Invalid or expired OTP', 400);
-
-    const pending = await PendingPhoneOTP.findOneAndDelete({
-      phone: normalizedPhone,
-      otpHash: hashPendingPhoneOTP(normalizedPhone, otp),
-      expiresAt: { $gt: new Date() },
-      attempts: { $lt: 5 },
-    });
-    if (!pending) {
-      await PendingPhoneOTP.updateOne(
-        { phone: normalizedPhone, expiresAt: { $gt: new Date() }, attempts: { $lt: 5 } },
-        { $inc: { attempts: 1 } }
-      );
-      throw new AppError('Invalid or expired OTP', 400);
-    }
-
-    // New phone-based accounts are created only after successful OTP proof.
-    user = await User.create({
-      name: 'User',
-      email: `${normalizedPhone}@servdeal.temp`,
-      phone: normalizedPhone,
-      password: randomBytes(32).toString('hex'),
-      role: 'customer',
-      isVerified: true,
-    });
-    await Wallet.create({ user: user._id });
+  // Legacy /otp/verify endpoint now verifies email OTP only.
+  const email = normalizeEmail(req.body.email);
+  const otp = String(req.body.otp || '');
+  if (!isValidEmail(email) || email.endsWith('@servdeal.temp')) {
+    throw new AppError('Enter the registered email address used to request the OTP.', 400);
   }
-
+  const user = await User.findOne({ email }).select('+otp +otpExpires');
+  if (!user) throw new AppError('Invalid or expired OTP', 400);
+  if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
+  if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
+  const valid = await verifyOTP(user, otp);
+  if (!valid) throw new AppError('Invalid or expired OTP', 400);
   return sendTokens(user, res);
 });
 
@@ -183,6 +144,7 @@ export const sendEmailOtp = catchAsync(async (req, res) => {
   }
 
   const user = await User.findOne({ email });
+  if (user?.email?.endsWith('@servdeal.temp')) throw new AppError('Add a valid email address to your account before using email OTP login.', 400);
   if (!user) {
     return res.json({
       success: true,
@@ -198,8 +160,8 @@ export const sendEmailOtp = catchAsync(async (req, res) => {
     await sendEmailOtpService(email, user.name, otp);
   } catch (err) {
     console.error('[Email OTP]', err.message);
-    await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
     if (process.env.NODE_ENV === 'production') {
+      await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
       throw new AppError('Could not send email OTP. Please try again later.', 503);
     }
     return res.json({
@@ -230,6 +192,7 @@ export const resendEmailOtp = catchAsync(async (req, res) => {
   const email = normalizeEmail(req.body.email);
   const user = await User.findOne({ email });
   if (!user) throw new AppError('User not found', 404);
+  if (user.email.endsWith('@servdeal.temp')) throw new AppError('Add a valid email address to your account before using email OTP login.', 400);
   if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
   if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
 
@@ -240,8 +203,8 @@ export const resendEmailOtp = catchAsync(async (req, res) => {
     await sendEmailOtpService(email, user.name, otp);
   } catch (err) {
     console.error('[Resend Email OTP]', err.message);
-    await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
     if (process.env.NODE_ENV === 'production') {
+      await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
       throw new AppError('Could not resend email OTP. Please try again later.', 503);
     }
     return res.json({

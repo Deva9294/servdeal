@@ -1,6 +1,5 @@
 import User from '../models/User.js';
 import { sendNotificationEmail } from './emailService.js';
-import { sendSmsNotification } from './smsService.js';
 import { sendFirebasePush } from './firebaseAdminService.js';
 
 /**
@@ -10,7 +9,7 @@ import { sendFirebasePush } from './firebaseAdminService.js';
  */
 export async function deliverNotificationChannels(notification) {
   const user = await User.findById(notification.user)
-    .select('name email phone role emailNotificationsEnabled smsNotificationsEnabled notificationsEnabled fcmTokens')
+    .select('name email role emailNotificationsEnabled notificationsEnabled fcmTokens')
     .lean();
 
   if (!user) return { skipped: true, reason: 'recipient_not_found' };
@@ -64,19 +63,6 @@ export async function deliverNotificationChannels(notification) {
     );
   }
 
-  if (user.phone && user.smsNotificationsEnabled !== false) {
-    tasks.push(
-      sendSmsNotification(user.phone, title, body)
-        .then(() => ({ channel: 'sms', success: true }))
-        .catch((error) => {
-          console.error('[Notification delivery] SMS failed', {
-            notificationId: String(notification._id),
-            code: String(error?.code || 'SMS_ERROR').slice(0, 40),
-          });
-          return { channel: 'sms', success: false };
-        })
-    );
-  }
 
   return Promise.all(tasks);
 }
