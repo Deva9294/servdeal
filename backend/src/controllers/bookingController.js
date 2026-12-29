@@ -768,7 +768,7 @@ export const sendBookingCompletionOTP = catchAsync(async (req, res) => {
       { booking: booking._id },
       { $unset: { completeOTP: 1, completeOTPExpires: 1 }, $set: { completeOTPVerified: false } }
     );
-    throw new AppError(`OTP delivery failed (${delivery.errorCode || 'DELIVERY_FAILED'}). Check Resend and MSG91 configuration and provider logs.`, 503);
+    throw new AppError(`OTP delivery failed (${delivery.errorCode || 'DELIVERY_FAILED'}). Check the ServDeal email sender configuration and provider logs.`, 503);
   }
 
   res.json({ success: true, sentVia: delivery.sentVia, sentTo: delivery.sentTo, message: `Service-completion OTP sent to your registered email.` });
