@@ -144,6 +144,7 @@ export const sendEmailOtp = catchAsync(async (req, res) => {
   }
 
   const user = await User.findOne({ email });
+  if (user?.email?.endsWith('@servdeal.temp')) throw new AppError('Add a valid email address to your account before using email OTP login.', 400);
   if (!user) {
     return res.json({
       success: true,
@@ -191,6 +192,7 @@ export const resendEmailOtp = catchAsync(async (req, res) => {
   const email = normalizeEmail(req.body.email);
   const user = await User.findOne({ email });
   if (!user) throw new AppError('User not found', 404);
+  if (user.email.endsWith('@servdeal.temp')) throw new AppError('Add a valid email address to your account before using email OTP login.', 400);
   if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
   if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
 
