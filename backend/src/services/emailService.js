@@ -39,7 +39,7 @@ const otpEmailTemplate = (name, otp, expiryMinutes) => `<!DOCTYPE html>
 </body>
 </html>`;
 
-const passwordResetTemplate = (name, otp) => `<!DOCTYPE html>
+const passwordResetTemplate = (name, otp, expiryMinutes) => `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -62,7 +62,7 @@ const passwordResetTemplate = (name, otp) => `<!DOCTYPE html>
     <div class="code">
       <div class="digits">${otp}</div>
     </div>
-    <p class="note">This code expires in 5 minutes. If you didn't request a password reset, please ignore this email.</p>
+    <p class="note">This code expires in ${expiryMinutes} minutes. If you didn't request a password reset, please ignore this email.</p>
     <div class="footer">
       <p>&copy; ServDeal. All rights reserved.</p>
     </div>
@@ -89,11 +89,12 @@ export const sendEmailOtp = async (to, name, otp, purpose = 'verification') => {
 
 export const sendPasswordResetEmail = async (to, name, otp) => {
   if (!resend) throw new Error('Resend not configured. Set RESEND_API_KEY env var.');
+  const expiryMinutes = Math.max(1, Number(process.env.OTP_EXPIRE_MINUTES || 10));
   const { error } = await resend.emails.send({
     from: formatFromEmail(),
     to,
     subject: 'Reset Your ServDeal Password',
-    html: passwordResetTemplate(name, otp),
+    html: passwordResetTemplate(name, otp, expiryMinutes),
   });
   if (error) throw new Error(error.message);
   return true;
