@@ -107,8 +107,8 @@ export const sendOtp = catchAsync(async (req, res) => {
     await sendEmailOtpService(email, user.name, otp);
   } catch (err) {
     console.error('[OTP Email]', err.message);
-    await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
     if (process.env.NODE_ENV === 'production') {
+      await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
       throw new AppError('Could not send email OTP. Please try again later.', 503);
     }
     return res.json({ success: true, message: 'OTP generated for local testing (email delivery is not configured).', email, otp });
@@ -160,8 +160,8 @@ export const sendEmailOtp = catchAsync(async (req, res) => {
     await sendEmailOtpService(email, user.name, otp);
   } catch (err) {
     console.error('[Email OTP]', err.message);
-    await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
     if (process.env.NODE_ENV === 'production') {
+      await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
       throw new AppError('Could not send email OTP. Please try again later.', 503);
     }
     return res.json({
@@ -203,8 +203,8 @@ export const resendEmailOtp = catchAsync(async (req, res) => {
     await sendEmailOtpService(email, user.name, otp);
   } catch (err) {
     console.error('[Resend Email OTP]', err.message);
-    await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
     if (process.env.NODE_ENV === 'production') {
+      await User.findByIdAndUpdate(user._id, { $unset: { otp: 1, otpExpires: 1 } });
       throw new AppError('Could not resend email OTP. Please try again later.', 503);
     }
     return res.json({
