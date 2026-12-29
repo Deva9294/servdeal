@@ -6,6 +6,7 @@ const roleRoutes: Record<string, string[]> = {
   provider: ['/provider'],
   worker: ['/worker'],
   employer: ['/employer'],
+  employee: ['/dashboard'],
   admin: ['/admin'],
   superadmin: ['/admin'],
 };
