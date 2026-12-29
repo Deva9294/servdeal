@@ -14,7 +14,7 @@ export const updateMe = catchAsync(async (req, res) => {
   if (emailChanged || phoneChanged) {
     throw new AppError('Email and mobile number changes require a separate verification process.', 403);
   }
-  const allowed = ['name', 'city', 'state', 'preferredLanguage', 'notificationsEnabled', 'emailNotificationsEnabled', 'smsNotificationsEnabled', 'themePreference', 'avatar'];
+  const allowed = ['name', 'city', 'state', 'preferredLanguage', 'notificationsEnabled', 'emailNotificationsEnabled', 'themePreference', 'avatar'];
   const updates = {};
   allowed.forEach((k) => {
     if (req.body[k] !== undefined) updates[k] = req.body[k];
