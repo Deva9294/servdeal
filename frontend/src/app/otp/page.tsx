@@ -94,7 +94,7 @@ export default function OtpPage() {
             </p>
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700">Enter 6-digit OTP</label>
-              <Input required maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="123456" />
+              <Input required maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="123456" />
             </div>
             <Button type="submit" className="w-full" disabled={loading || otp.length !== 6}>
               {loading ? 'Verifying...' : 'Verify & Login'}
