@@ -146,9 +146,7 @@ export const awardFirstPaidBookingReferral = async ({ customerId, bookingId, io 
     createdAt: { $lt: booking.createdAt },
     status: 'completed',
   }).select('status paymentStatus advancePaymentStatus finalAmount estimatedAmount advanceAmount finalPaymentStatus').lean();
-  if (earlierBookings.some(isBookingFullyPaidForReferral)) {
-    throw new AppError('This is not the customer’s first completed paid booking.', 409);
-  }
+  if (earlierBookings.some(isBookingFullyPaidForReferral)) return null;
 
   const referrer = await User.findById(user.referredBy).select('referralCode');
   if (!referrer) throw new AppError('Referral owner account was not found.', 404);
