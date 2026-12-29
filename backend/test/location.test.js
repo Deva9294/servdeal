@@ -140,50 +140,30 @@ test('booking start OTP can only be consumed once under concurrent requests', as
   assert.equal(results.filter((value) => !value).length, 1);
 });
 
-test('sending a first-time phone OTP does not create an unverified user', async () => {
-  const phone = '9000000003';
-  const response = await request(app)
+test('login OTP is sent to the registered email and verifies the account', async () => {
+  const sent = await request(app)
     .post('/api/v1/auth/otp/send')
-    .send({ phone })
+    .send({ email: user.email })
     .expect(200);
 
-  assert.equal(response.body.success, true);
-  const existingUser = await mongoose.model('User').findOne({ phone });
-  assert.equal(existingUser, null);
+  assert.equal(sent.body.success, true);
+  assert.equal(sent.body.email, user.email);
+  assert.match(sent.body.otp, /^\\d{6}$/);
 
-  const PendingPhoneOTP = (await import('../src/models/PendingPhoneOTP.js')).default;
-  const pending = await PendingPhoneOTP.findOne({ phone });
-  assert.ok(pending);
-  assert.notEqual(pending.otpHash, '123456');
-  assert.ok(pending.expiresAt > new Date());
+  const verified = await request(app)
+    .post('/api/v1/auth/otp/verify')
+    .send({ email: user.email, otp: sent.body.otp })
+    .expect(200);
+
+  assert.equal(verified.body.success, true);
+  assert.equal(String(verified.body.user.id), String(user._id));
+  assert.ok(verified.body.token);
 });
 
-test('first-time phone account is created only after correct OTP verification', async () => {
-  const phone = '9000000004';
-  const PendingPhoneOTP = (await import('../src/models/PendingPhoneOTP.js')).default;
-  const { hashPendingPhoneOTP } = await import('../src/utils/phoneOtpSecurity.js');
-  await PendingPhoneOTP.create({
-    phone,
-    otpHash: hashPendingPhoneOTP(phone, '654321'),
-    expiresAt: new Date(Date.now() + 60_000),
-    attempts: 0,
-  });
-
-  const response = await request(app)
-    .post('/api/v1/auth/otp/verify')
-    .send({ phone, otp: '654321' })
-    .expect(200);
-
-  assert.equal(response.body.success, true);
-  assert.equal(response.body.user.role, 'customer');
-  const createdUser = await mongoose.model('User').findOne({ phone });
-  assert.ok(createdUser);
-  assert.equal(createdUser.isVerified, true);
-  assert.ok(await mongoose.model('Wallet').findOne({ user: createdUser._id }));
-
+test('login OTP endpoint rejects phone-only requests because OTP delivery is email-only', async () => {
   await request(app)
-    .post('/api/v1/auth/otp/verify')
-    .send({ phone, otp: '654321' })
+    .post('/api/v1/auth/otp/send')
+    .send({ phone: '9000000003' })
     .expect(400);
 });
 
