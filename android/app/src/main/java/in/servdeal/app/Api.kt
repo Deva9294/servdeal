@@ -255,8 +255,6 @@ interface ServDealApi {
     @POST("auth/reset-password") suspend fun resetPassword(@Body body: Map<String, String>): ApiResponse<Any>
     @POST("auth/register") suspend fun register(@Body body: Map<String, String>): ApiResponse<Any>
     @POST("auth/login") suspend fun login(@Body body: Map<String, String>): ApiResponse<Any>
-    @POST("auth/otp/send") suspend fun sendPhoneOtp(@Body body: Map<String, String>): ApiResponse<Any>
-    @POST("auth/otp/verify") suspend fun verifyPhoneOtp(@Body body: Map<String, String>): ApiResponse<Any>
     @POST("auth/email-otp/send") suspend fun sendEmailOtp(@Body body: Map<String, String>): ApiResponse<Any>
     @POST("auth/email-otp/verify") suspend fun verifyEmailOtp(@Body body: Map<String, String>): ApiResponse<Any>
     @GET("auth/me") suspend fun me(@Header("Authorization") token: String): ApiResponse<UserDto>
