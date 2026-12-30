@@ -319,6 +319,10 @@ export const deleteMyFailedBooking = catchAsync(async (req, res) => {
     throw new AppError('Payment was confirmed while removing this booking. The booking has been restored to your history.', 409);
   }
 
+  await refundRedeemedDealCoins({
+    userId: req.user._id, bookingId: booking._id,
+    reason: `Customer removed failed booking ${booking.bookingId}`,
+  });
   res.json({ success: true, message: 'Failed booking removed from your history.' });
 });
 
