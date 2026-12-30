@@ -3,6 +3,8 @@ import JobPost from '../models/JobPost.js';
 import Skill from '../models/Skill.js';
 import { AppError } from '../utils/AppError.js';
 import { catchAsync } from '../utils/catchAsync.js';
+import { uploadToCloudinary } from '../utils/cloudinaryUpload.js';
+import { hasAllowedImageSignature } from '../utils/imageSignature.js';
 
 const normalizeLocation = (location) => {
   const coordinates = location?.coordinates;
@@ -149,4 +151,22 @@ export const downloadExperienceCertificate = catchAsync(async (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="servdeal-experience-${period}.html"`);
   res.send(html);
+});
+
+
+export const uploadWorkerDocument = catchAsync(async (req, res) => {
+  if (!req.file) throw new AppError('Choose a document to upload.', 400);
+  const type = String(req.body.type || '');
+  if (!['aadhaar', 'pan', 'photo', 'address-proof', 'skill-certificate', 'other'].includes(type)) throw new AppError('Invalid document type.', 400);
+  const isPdf = req.file.mimetype === 'application/pdf' && req.file.buffer.subarray(0, 5).toString() === '%PDF-';
+  const isImage = hasAllowedImageSignature(req.file.buffer, req.file.mimetype);
+  if (!isPdf && !isImage) throw new AppError('Only valid PDF, JPG, PNG or WEBP documents are accepted.', 400);
+  const worker = await Worker.findOne({ user: req.user._id });
+  if (!worker) throw new AppError('Worker profile not found', 404);
+  const result = await uploadToCloudinary(req.file.buffer, 'workers/' + req.user._id + '/kyc/' + type);
+  worker.kycDocuments = (worker.kycDocuments || []).filter((doc) => doc.type !== type);
+  worker.kycDocuments.push({ type, url: result.secure_url, status: 'pending', uploadedAt: new Date() });
+  worker.verificationStatus = 'pending';
+  await worker.save();
+  res.status(201).json({ success: true, document: { type, url: result.secure_url, status: 'pending' } });
 });
