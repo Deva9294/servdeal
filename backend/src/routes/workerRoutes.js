@@ -1,6 +1,9 @@
 ﻿import { Router } from 'express';
 import * as ctrl from '../controllers/workerController.js';
 import { protect, restrictTo } from '../middleware/auth.js';
+import multer from 'multer';
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
 const router = Router();
 
@@ -10,6 +13,7 @@ router.get('/me', protect, restrictTo('worker'), ctrl.getMyWorkerProfile);
 router.get('/certificates/:period', protect, restrictTo('worker'), ctrl.downloadExperienceCertificate);
 router.get('/applications', protect, restrictTo('worker'), ctrl.getMyApplications);
 router.patch('/me', protect, restrictTo('worker'), ctrl.updateMyWorkerProfile);
+router.post('/documents', protect, restrictTo('worker'), upload.single('document'), ctrl.uploadWorkerDocument);
 router.patch('/availability', protect, restrictTo('worker'), ctrl.toggleAvailability);
 
 export default router;
