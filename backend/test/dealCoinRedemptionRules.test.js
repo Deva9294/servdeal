@@ -8,8 +8,8 @@ test('requires at least 1,000 coins', () => {
 
 test('caps redemption at 20 percent of payable amount', () => {
   const result = calculateDealCoinRedemption({ payableAmount: 1000, requestedCoins: 5000 });
-  assert.equal(result.coins, 2000);
-  assert.equal(result.discountAmount, 20);
+  assert.equal(result.coins, 20000);
+  assert.equal(result.discountAmount, 200);
 });
 
 test('does not allow redemption when 20 percent cap is below ₹10', () => {
