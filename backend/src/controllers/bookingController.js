@@ -19,6 +19,7 @@ import { sendOtpEmail } from '../services/emailOtpService.js';
 import BookingOTP from '../models/BookingOTP.js';
 import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
 import { awardFirstPaidBookingReferral } from './referralController.js';
+import { awardDealCoinsForBooking } from '../services/dealCoinService.js';
 import { isBookingFullyPaidForReferral } from '../utils/referralEligibility.js';
 import { hasAllowedImageSignature } from '../utils/imageSignature.js';
 
@@ -798,6 +799,8 @@ export const completeJob = catchAsync(async (req, res) => {
   await creditProviderEarningForBooking(booking._id);
   if (isBookingFullyPaidForReferral(booking)) {
     await awardFirstPaidBookingReferral({ customerId: booking.customer, bookingId: booking._id, io: req.app.get('io') });
+  await awardDealCoinsForBooking({ bookingId: booking._id, io: req.app.get('io') });
+    await awardDealCoinsForBooking({ bookingId: booking._id, io: req.app.get('io') });
   }
 
   provider.completedJobs += 1;
