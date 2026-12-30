@@ -12,6 +12,12 @@ const workerSchema = new mongoose.Schema(
     completedWorkCount: { type: Number, default: 0, min: 0 },
     workCategories: { type: [String], default: [] },
     bio: { type: String, maxlength: 1000, default: '' },
+    profilePicture: { type: String, default: '' },
+    address: { line1: { type: String, trim: true, maxlength: 200, default: '' }, line2: { type: String, trim: true, maxlength: 200, default: '' }, landmark: { type: String, trim: true, maxlength: 120, default: '' }, city: { type: String, trim: true, maxlength: 100, default: '' }, district: { type: String, trim: true, maxlength: 100, default: '' }, state: { type: String, trim: true, maxlength: 100, default: '' }, pincode: { type: String, trim: true, maxlength: 6, default: '' } },
+    kycDocuments: [{ type: { type: String, enum: ['aadhaar', 'pan', 'photo', 'address-proof', 'skill-certificate', 'other'], required: true }, url: { type: String, required: true }, lastFour: { type: String, maxlength: 4, default: '' }, status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' }, rejectionReason: { type: String, maxlength: 300, default: '' }, uploadedAt: { type: Date, default: Date.now } }],
+    bankDetails: { accountName: { type: String, trim: true, maxlength: 100, default: '' }, accountNumber: { type: String, select: false, default: '' }, ifsc: { type: String, uppercase: true, trim: true, default: '' }, upiId: { type: String, trim: true, default: '' }, verificationStatus: { type: String, enum: ['not-submitted', 'pending', 'verified', 'rejected'], default: 'not-submitted' } },
+    locationUpdatedAt: { type: Date, default: null },
+    lastOnlineAt: { type: Date, default: null },
     expectedDailyWage: { type: Number, default: 0, min: 0 },
     expectedMonthlySalary: { type: Number, default: 0, min: 0 },
     availabilityType: {
