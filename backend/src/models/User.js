@@ -43,6 +43,8 @@ const userSchema = new mongoose.Schema(
     referralCode: { type: String, unique: true, sparse: true },
     referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     loyaltyPoints: { type: Number, default: 0 },
+    // Transactional write-lock version for concurrent Deal Coins redemptions.
+    dealCoinLedgerVersion: { type: Number, default: 0, select: false },
     preferredLanguage: { type: String, default: 'en' },
     city: { type: String, trim: true, default: '' },
     state: { type: String, trim: true, default: '' },

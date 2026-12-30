@@ -55,6 +55,8 @@ const bookingSchema = new mongoose.Schema(
     refundedAmount: { type: Number, default: 0, min: 0 },
     walletPaidAmount: { type: Number, default: 0 },
     onlinePaidAmount: { type: Number, default: 0 },
+    dealCoinsRedeemed: { type: Number, default: 0, min: 0 },
+    dealCoinDiscountAmount: { type: Number, default: 0, min: 0 },
     pricingBreakdown: { type: mongoose.Schema.Types.Mixed, default: {} },
     finalAmount: { type: Number },
     providerNotes: { type: String, maxlength: 1000 },

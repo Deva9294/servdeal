@@ -11,6 +11,7 @@ interface DealCoinTransaction {
   _id: string;
   transactionId: string;
   coins: number;
+  type: 'credit' | 'debit' | 'refund';
   description: string;
   createdAt: string;
   booking?: { bookingId?: string; category?: string };
@@ -58,12 +59,12 @@ export default function DealCoinsPage() {
         </Card>
         <Card className="flex items-start gap-3 p-5">
           <div className="rounded-xl bg-green-50 p-3 text-green-600"><Wallet className="h-6 w-6" /></div>
-          <div><h2 className="font-semibold text-brand-navy">Wallet conversion value</h2><p className="mt-1 text-sm text-slate-600">Your displayed value is indicative. Coin-to-wallet redemption is not enabled yet.</p></div>
+          <div><h2 className="font-semibold text-brand-navy">Booking redemption</h2><p className="mt-1 text-sm text-slate-600">100 coins = ₹1. Redeem from eligible bookings: minimum 1,000 coins, up to 20% of the payable amount.</p></div>
         </Card>
       </div>
 
       <Card className="p-5 sm:p-6">
-        <h2 className="mb-4 flex items-center gap-2 font-semibold text-brand-navy"><ArrowDownLeft className="h-5 w-5 text-green-600" /> Coin earning history</h2>
+        <h2 className="mb-4 flex items-center gap-2 font-semibold text-brand-navy"><ArrowDownLeft className="h-5 w-5 text-green-600" /> Deal Coins ledger</h2>
         {isLoading ? <div className="space-y-3"><Skeleton className="h-16" /><Skeleton className="h-16" /></div> : isError ? (
           <p className="rounded-lg bg-red-50 p-4 text-sm text-red-700">Deal Coins could not be loaded. Please refresh and try again.</p>
         ) : !data?.transactions?.length ? (
@@ -73,7 +74,7 @@ export default function DealCoinsPage() {
             {data.transactions.map((transaction) => (
               <div key={transaction._id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-4">
                 <div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{transaction.description || 'Booking reward'}</p><p className="mt-1 text-xs text-slate-500">{transaction.booking?.bookingId || transaction.transactionId} · {new Date(transaction.createdAt).toLocaleDateString('en-IN')}</p></div>
-                <span className="shrink-0 font-bold text-green-600">+{transaction.coins} coins</span>
+                <span className={`shrink-0 font-bold ${transaction.type === "debit" ? "text-orange-600" : "text-green-600"}`}>{transaction.type === "debit" ? "−" : "+"}{transaction.coins} coins</span>
               </div>
             ))}
           </div>

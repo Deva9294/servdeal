@@ -127,7 +127,6 @@ const applyBookingPaymentFailure = async (payment) => {
       reason: `Wallet refund for failed booking ${booking.bookingId}`,
     });
   }
-
   Object.assign(booking, patch);
   const note = paymentStage === 'final'
     ? 'Final PayU payment failed.'

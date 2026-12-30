@@ -5,9 +5,9 @@ const dealCoinTransactionSchema = new mongoose.Schema({
   booking: { type: mongoose.Schema.Types.ObjectId, ref: 'Booking', required: true, index: true },
   transactionId: { type: String, required: true, unique: true },
   coins: { type: Number, required: true, min: 1 },
-  type: { type: String, enum: ['credit'], default: 'credit', required: true },
+  type: { type: String, enum: ['credit', 'debit', 'refund'], default: 'credit', required: true },
   status: { type: String, enum: ['success'], default: 'success', required: true },
-  description: { type: String, default: 'Deal Coins earned on completed booking' },
+  description: { type: String, default: 'Deal Coins transaction' },
   metadata: { type: mongoose.Schema.Types.Mixed, default: {} },
   processedAt: { type: Date, default: Date.now },
 }, { timestamps: true });

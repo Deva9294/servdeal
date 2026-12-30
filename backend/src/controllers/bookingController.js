@@ -20,6 +20,7 @@ import BookingOTP from '../models/BookingOTP.js';
 import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
 import { awardFirstPaidBookingReferral } from './referralController.js';
 import { awardDealCoinsForBooking } from '../services/dealCoinService.js';
+import { redeemDealCoinsForBooking, refundRedeemedDealCoins } from '../services/dealCoinRedemptionService.js';
 import { isBookingFullyPaidForReferral } from '../utils/referralEligibility.js';
 import { hasAllowedImageSignature } from '../utils/imageSignature.js';
 
@@ -95,7 +96,7 @@ const createPayuOrderForBooking = async (booking, user, amount, req) => {
 };
 
 export const createBooking = catchAsync(async (req, res) => {
-  const { serviceId, providerId, scheduledAt, timeSlot, time, address, customerNotes, paymentMethod = 'payu' } = req.body;
+  const { serviceId, providerId, scheduledAt, timeSlot, time, address, customerNotes, paymentMethod = 'payu', dealCoinsToRedeem = 0 } = req.body;
   if (!providerId) throw new AppError('Select a nearby available provider.', 400);
   if (!scheduledAt || !Number.isFinite(new Date(scheduledAt).getTime()) || new Date(scheduledAt).getTime() <= Date.now()) throw new AppError('A future date and time are required.', 400);
   if (!address?.line1 || address.lat == null || address.lng == null) throw new AppError('Service address and live location are required.', 400);
@@ -118,8 +119,9 @@ export const createBooking = catchAsync(async (req, res) => {
   const { pricingQuote } = buildProviderPriceQuote(provider, service, km);
   const { travelCharge, serviceFee, labourCharge } = pricingQuote;
   const partsEstimate = serviceFee;
-  const advanceAmount = Math.round((travelCharge + labourCharge + (paymentMethod === 'payu' ? partsEstimate : 0)) * 100) / 100;
-  if (advanceAmount < 1) throw new AppError('Provider pricing is incomplete. Ask the provider to set travel and labour charges.', 400);
+  const baseAdvanceAmount = Math.round((travelCharge + labourCharge + (paymentMethod === 'payu' ? partsEstimate : 0)) * 100) / 100;
+  const baseEstimatedAmount = travelCharge + labourCharge + partsEstimate;
+  if (baseAdvanceAmount < 1) throw new AppError('Provider pricing is incomplete. Ask the provider to set travel and labour charges.', 400);
 
   const scheduleDate = new Date(scheduledAt);
 
@@ -142,34 +144,75 @@ export const createBooking = catchAsync(async (req, res) => {
   const availableWallet = walletLedgerCount === 0
     ? Math.max(walletBalance, legacyBalance)
     : walletBalance;
-  const { walletPaidAmount, onlinePaidAmount } = calculateWalletPaymentSplit(advanceAmount, availableWallet);
-  if (onlinePaidAmount > 0 && !isPayuConfigured()) {
-    throw new AppError('Online payment is not configured. Please contact support or add sufficient wallet balance.', 503);
-  }
-
   const booking = await Booking.create({
     customer: req.user._id, service: service._id, category: service.name, provider: provider._id,
     scheduledAt: scheduleDate, timeSlot: slot, address, customerNotes: customerNotes || '',
-    estimatedAmount: travelCharge + labourCharge + partsEstimate,
+    estimatedAmount: baseEstimatedAmount,
     travelDistanceKm: Math.round(km * 100) / 100, travelRatePerKm: Number(provider.travelRatePerKm || 0),
-    travelCharge, labourCharge, estimatedPartsAmount: partsEstimate, advanceAmount,
-    walletPaidAmount, onlinePaidAmount,
+    travelCharge, labourCharge, estimatedPartsAmount: partsEstimate, advanceAmount: baseAdvanceAmount,
+    walletPaidAmount: 0, onlinePaidAmount: 0, dealCoinsRedeemed: 0, dealCoinDiscountAmount: 0,
     pricingBreakdown: {
       serviceFee, travel: travelCharge, labour: labourCharge, estimatedParts: partsEstimate,
       partsPaymentMode: paymentMethod === 'cod' ? 'cash_after_work' : 'online',
-      walletPaid: walletPaidAmount, onlineDue: onlinePaidAmount,
+      walletPaid: 0, onlineDue: 0,
     },
     paymentMethod, status: 'pending',
-    paymentStatus: onlinePaidAmount === 0 ? 'paid' : 'pending',
-    advancePaymentStatus: onlinePaidAmount === 0 ? 'paid' : 'pending',
+    paymentStatus: 'pending',
+    advancePaymentStatus: 'pending',
     finalPaymentStatus: 'pending',
-    timeline: [{ status: 'pending', note: onlinePaidAmount === 0
-      ? 'Booking advance fully covered by wallet'
-      : 'Wallet applied; awaiting remaining online advance payment' }],
+    timeline: [{ status: 'pending', note: 'Booking created; payment calculation in progress' }],
   });
 
   let walletDebit;
+  let coinRedemption = null;
+  let advanceAmount = baseAdvanceAmount;
+  let walletPaidAmount = 0;
+  let onlinePaidAmount = 0;
   try {
+    const requestedCoins = Math.floor(Number(dealCoinsToRedeem) || 0);
+    if (requestedCoins > 0) {
+      // For COD, redemption is applied to the upfront advance only; the
+      // server caps it by both 20% of the full payable and the advance due.
+      const redemptionBase = Math.min(baseEstimatedAmount, baseAdvanceAmount * 5);
+      coinRedemption = await redeemDealCoinsForBooking({
+        userId: req.user._id, bookingId: booking._id,
+        payableAmount: redemptionBase, requestedCoins,
+      });
+      if (!coinRedemption.redeemed) {
+        throw new AppError(coinRedemption.reason === 'insufficient_deal_coins'
+          ? `Insufficient Deal Coins. Available: ${coinRedemption.availableCoins || 0}.`
+          : 'Deal Coins redemption requires at least 1,000 coins and must stay within the 20% booking limit.', 400);
+      }
+      advanceAmount = Math.round((baseAdvanceAmount - coinRedemption.discountAmount) * 100) / 100;
+      booking.estimatedAmount = Math.max(0, Math.round((baseEstimatedAmount - coinRedemption.discountAmount) * 100) / 100);
+      booking.advanceAmount = advanceAmount;
+      booking.dealCoinsRedeemed = coinRedemption.coins;
+      booking.dealCoinDiscountAmount = coinRedemption.discountAmount;
+      booking.pricingBreakdown = {
+        ...(booking.pricingBreakdown || {}),
+        dealCoinsRedeemed: coinRedemption.coins,
+        dealCoinDiscount: coinRedemption.discountAmount,
+      };
+    }
+
+    ({ walletPaidAmount, onlinePaidAmount } = calculateWalletPaymentSplit(advanceAmount, availableWallet));
+    if (onlinePaidAmount > 0 && !isPayuConfigured()) {
+      throw new AppError('Online payment is not configured. Please contact support or add sufficient wallet balance.', 503);
+    }
+    booking.walletPaidAmount = walletPaidAmount;
+    booking.onlinePaidAmount = onlinePaidAmount;
+    booking.paymentStatus = onlinePaidAmount === 0 ? 'paid' : 'pending';
+    booking.advancePaymentStatus = onlinePaidAmount === 0 ? 'paid' : 'pending';
+    booking.pricingBreakdown = {
+      ...(booking.pricingBreakdown || {}),
+      walletPaid: walletPaidAmount,
+      onlineDue: onlinePaidAmount,
+    };
+    booking.timeline.push({ status: 'pending', note: onlinePaidAmount === 0
+      ? 'Booking advance covered by wallet and eligible Deal Coins'
+      : 'Deal Coins and wallet applied; awaiting remaining online advance payment' });
+    await booking.save();
+
     if (walletPaidAmount > 0) {
       walletDebit = await debitWalletForBooking({
         userId: req.user._id, bookingId: booking._id, amount: walletPaidAmount,
@@ -180,6 +223,7 @@ export const createBooking = catchAsync(async (req, res) => {
       return res.status(201).json({
         success: true, data: booking, requiresPayment: true,
         advanceAmount, walletPaidAmount, onlinePaidAmount,
+        dealCoinsRedeemed: coinRedemption?.coins || 0, dealCoinDiscountAmount: coinRedemption?.discountAmount || 0,
         walletBalance: walletDebit?.balance ?? Math.max(0, availableWallet - walletPaidAmount),
         pricing: booking.pricingBreakdown, payu,
       });
@@ -201,6 +245,7 @@ export const createBooking = catchAsync(async (req, res) => {
     return res.status(201).json({
       success: true, data: booking, requiresPayment: false,
       advanceAmount, walletPaidAmount, onlinePaidAmount: 0,
+      dealCoinsRedeemed: coinRedemption?.coins || 0, dealCoinDiscountAmount: coinRedemption?.discountAmount || 0,
       walletBalance: walletDebit?.balance ?? Math.max(0, availableWallet - walletPaidAmount),
       pricing: booking.pricingBreakdown,
     });
@@ -210,6 +255,9 @@ export const createBooking = catchAsync(async (req, res) => {
         userId: req.user._id, bookingId: booking._id, amount: walletPaidAmount,
         reason: `Refund for unsuccessful booking setup ${booking.bookingId}`,
       });
+    }
+    if (coinRedemption?.redeemed) {
+      await refundRedeemedDealCoins({ userId: req.user._id, bookingId: booking._id, reason: 'Booking setup/payment initiation failed' });
     }
     booking.status = 'cancelled';
     booking.paymentStatus = 'failed';
@@ -271,6 +319,10 @@ export const deleteMyFailedBooking = catchAsync(async (req, res) => {
     throw new AppError('Payment was confirmed while removing this booking. The booking has been restored to your history.', 409);
   }
 
+  await refundRedeemedDealCoins({
+    userId: req.user._id, bookingId: booking._id,
+    reason: `Customer removed failed booking ${booking.bookingId}`,
+  });
   res.json({ success: true, message: 'Failed booking removed from your history.' });
 });
 
@@ -574,6 +626,10 @@ export const rejectBooking = catchAsync(async (req, res) => {
   await refundWalletForBooking({
     userId: existingBooking.customer, bookingId: existingBooking._id, amount: refundAmount,
     reason: `Wallet refund for provider-declined booking ${existingBooking.bookingId}`,
+  });
+  await refundRedeemedDealCoins({
+    userId: existingBooking.customer, bookingId: existingBooking._id,
+    reason: `Provider declined booking ${existingBooking.bookingId}`,
   });
 
   const booking = await Booking.findOneAndUpdate(
