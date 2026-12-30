@@ -61,6 +61,8 @@ function BookForm() {
   const [selectedProvider, setSelectedProvider] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'payu' | 'cod'>('payu');
   const [walletBalance, setWalletBalance] = useState(0);
+  const [dealCoinBalance, setDealCoinBalance] = useState(0);
+  const [dealCoinsToRedeem, setDealCoinsToRedeem] = useState(0);
   const [walletLoading, setWalletLoading] = useState(true);
   const [payuEnabled, setPayuEnabled] = useState(false);
 
@@ -69,8 +71,16 @@ function BookForm() {
   const price = selectedQuote?.serviceFee ?? service?.basePrice ?? 0;
   const requestedProvider = params.get('provider') || '';
   const estimatedAdvance = selectedQuote ? Math.round((selectedQuote.travelCharge + selectedQuote.labourCharge + (paymentMethod === 'payu' ? selectedQuote.serviceFee : 0)) * 100) / 100 : 0;
-  const walletContribution = Math.min(walletBalance, estimatedAdvance);
-  const onlineDue = Math.max(0, Math.round((estimatedAdvance - walletContribution) * 100) / 100);
+  const maxCoinRedemption = selectedQuote
+    ? Math.floor(Math.min(selectedQuote.estimatedTotal * 0.2, estimatedAdvance) * 100)
+    : 0;
+  const appliedDealCoins = dealCoinsToRedeem >= 1000
+    ? Math.min(dealCoinsToRedeem, dealCoinBalance, maxCoinRedemption)
+    : 0;
+  const dealCoinDiscount = appliedDealCoins >= 1000 ? appliedDealCoins / 100 : 0;
+  const adjustedAdvance = Math.max(0, Math.round((estimatedAdvance - dealCoinDiscount) * 100) / 100);
+  const walletContribution = Math.min(walletBalance, adjustedAdvance);
+  const onlineDue = Math.max(0, Math.round((adjustedAdvance - walletContribution) * 100) / 100);
 
   useEffect(() => {
     let active = true;
@@ -162,11 +172,12 @@ function BookForm() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.get('/payments/wallet'), api.get('/payments/config')])
-      .then(([walletRes, configRes]) => {
+    Promise.all([api.get('/payments/wallet'), api.get('/payments/config'), api.get('/deal-coins/me')])
+      .then(([walletRes, configRes, coinsRes]) => {
         if (!active) return;
         setWalletBalance(Math.max(0, Number(walletRes.data?.data?.balance || 0)));
         setPayuEnabled(Boolean(configRes.data?.payu?.enabled));
+        setDealCoinBalance(Math.max(0, Number(coinsRes.data?.data?.totalCoins || 0)));
       })
       .catch(() => { if (active) toast.error('Wallet balance could not be loaded. Please refresh before booking.'); })
       .finally(() => { if (active) setWalletLoading(false); });
@@ -202,6 +213,7 @@ function BookForm() {
         time,
         estimatedAmount: price,
         paymentMethod,
+        dealCoinsToRedeem: appliedDealCoins,
         address: {
           line1: address,
           city,
@@ -214,6 +226,7 @@ function BookForm() {
 
       const booking = data.data;
       setWalletBalance(Math.max(0, Number(data.walletBalance ?? (walletBalance - Number(data.walletPaidAmount || 0)))));
+      setDealCoinBalance((current) => Math.max(0, current - Number(data.dealCoinsRedeemed || 0)));
       if (data.requiresPayment && data.payu) {
         const walletPart = Number(data.walletPaidAmount || 0);
         const onlinePart = Number(data.onlinePaidAmount ?? data.advanceAmount ?? 0);
@@ -369,9 +382,31 @@ function BookForm() {
           <span><span className="block font-medium text-slate-800">COD for parts</span><span className="block text-xs text-slate-500">Pay travel and labour advance online. Pay parts cost in cash after the work.</span></span>
         </label>
         {selectedQuote ? (
+          <div className="rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <p className="font-semibold text-slate-900">Use Deal Coins</p>
+              <span className="text-xs text-slate-600">Balance: {dealCoinBalance.toLocaleString('en-IN')}</span>
+            </div>
+            <p className="text-xs text-slate-600">1,000 coins minimum · 100 coins = ₹1 · maximum 20% of booking payable amount.</p>
+            <Input
+              type="number"
+              min="0"
+              step="1"
+              value={dealCoinsToRedeem ? String(dealCoinsToRedeem) : ''}
+              onChange={(event) => setDealCoinsToRedeem(Math.max(0, Math.floor(Number(event.target.value) || 0)))}
+              placeholder="Enter coins to redeem (minimum 1000)"
+            />
+            {dealCoinsToRedeem > 0 && dealCoinsToRedeem < 1000 ? <p className="text-xs text-amber-700">At least 1,000 coins are required.</p> : null}
+            {dealCoinsToRedeem >= 1000 && appliedDealCoins < 1000 ? <p className="text-xs text-amber-700">Not enough eligible coins or this booking is below the minimum redemption value.</p> : null}
+            {appliedDealCoins >= 1000 ? <div className="flex justify-between font-semibold text-violet-800"><span>Deal Coins discount ({appliedDealCoins.toLocaleString('en-IN')} coins)</span><strong>− {formatCurrency(dealCoinDiscount)}</strong></div> : null}
+          </div>
+        ) : null}
+        {selectedQuote ? (
           <div className="rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm space-y-2">
             <p className="font-semibold text-brand-navy">Payment breakdown (wallet is used first)</p>
             <div className="flex justify-between"><span>Advance required</span><strong>{formatCurrency(estimatedAdvance)}</strong></div>
+            {dealCoinDiscount > 0 ? <div className="flex justify-between text-violet-800"><span>Deal Coins discount</span><strong>− {formatCurrency(dealCoinDiscount)}</strong></div> : null}
+            {dealCoinDiscount > 0 ? <div className="flex justify-between"><span>After Deal Coins</span><strong>{formatCurrency(adjustedAdvance)}</strong></div> : null}
             <div className="flex justify-between text-green-700"><span>Wallet deduction</span><strong>− {formatCurrency(walletContribution)}</strong></div>
             <div className="flex justify-between"><span>PayU amount now</span><strong>{formatCurrency(onlineDue)}</strong></div>
             <div className="border-t border-orange-200 pt-2 flex justify-between font-bold"><span>Wallet balance after booking</span><strong>{formatCurrency(Math.max(0, walletBalance - walletContribution))}</strong></div>
