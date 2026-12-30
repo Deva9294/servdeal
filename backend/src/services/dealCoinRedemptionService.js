@@ -76,6 +76,19 @@ export const redeemDealCoinsForBooking = async ({ userId, bookingId, payableAmou
         remainingCoins: available - coins, transactionId: created[0].transactionId,
       };
     });
+  } catch (error) {
+    if (error?.code !== 11000) throw error;
+    const existing = await DealCoinTransaction.findOne({ booking: bookingId, type: 'debit' }).lean();
+    if (!existing) throw error;
+    outcome = {
+      redeemed: true, duplicate: true, coins: existing.coins,
+      discountAmount: dealCoinWalletValue(existing.coins), transactionId: existing.transactionId,
+    };
+  } catch (error) {
+    if (error?.code !== 11000) throw error;
+    const existing = await DealCoinTransaction.findOne({ booking: bookingId, type: 'refund' }).lean();
+    if (!existing) throw error;
+    outcome = { refunded: true, duplicate: true, coins: existing.coins, transactionId: existing.transactionId };
   } finally {
     await session.endSession();
   }
