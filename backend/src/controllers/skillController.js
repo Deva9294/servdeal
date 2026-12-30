@@ -36,9 +36,9 @@ export const listSkills = catchAsync(async (req, res) => {
   const existingWorkerSkills = await Skill.find({ kind: 'worker', isActive: true }).lean();
   const existingKeys = new Set(existingWorkerSkills.map((skill) => skill.slug));
   const additions = [];
-  for (const [category, names] of workerSkillCatalogue) {
-    for (const name of names) {
-      const slug = 'worker-' + name.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  for (const [categoryIndex, [category, names]] of workerSkillCatalogue.entries()) {
+    for (const [nameIndex, name] of names.entries()) {
+      const slug = `worker-${categoryIndex + 1}-${nameIndex + 1}`;
       if (!existingKeys.has(slug)) additions.push({ name, slug, category, kind: 'worker', isActive: true });
     }
   }
