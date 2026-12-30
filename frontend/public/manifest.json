@@ -16,16 +16,10 @@
   ],
   "icons": [
     {
-      "src": "/images/logo-mono.png",
-      "sizes": "500x500",
+      "src": "/favicon.png",
+      "sizes": "64x64",
       "type": "image/png",
       "purpose": "any"
-    },
-    {
-      "src": "/images/logo-mono.png",
-      "sizes": "500x500",
-      "type": "image/png",
-      "purpose": "maskable"
     }
   ],
   "screenshots": [
@@ -50,8 +44,8 @@
       "url": "/services",
       "icons": [
         {
-          "src": "/images/logo-mono.png",
-          "sizes": "500x500",
+          "src": "/favicon.png",
+          "sizes": "64x64",
           "type": "image/png"
         }
       ]
@@ -63,8 +57,8 @@
       "url": "/dashboard/bookings",
       "icons": [
         {
-          "src": "/images/logo-mono.png",
-          "sizes": "500x500",
+          "src": "/favicon.png",
+          "sizes": "64x64",
           "type": "image/png"
         }
       ]
