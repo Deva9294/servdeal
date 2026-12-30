@@ -23,7 +23,7 @@ const roleTheme: Record<string, { accent: string; soft: string; label: string }>
   employee: { accent: '#1d4ed8', soft: '#eff6ff', label: 'EMPLOYEE IDENTITY' },
 };
 
-const statusLabel = (value: string) => value === 'verified' ? 'ADMIN VERIFIED' : value === 'account-verified' ? 'ACCOUNT VERIFIED' : 'VERIFICATION PENDING';
+const statusLabel = (value: string) => value === 'verified' ? 'ADMIN VERIFIED' : value === 'account-verified' ? 'ACCOUNT VERIFIED' : value === 'rejected' ? 'VERIFICATION REJECTED' : 'VERIFICATION PENDING';
 
 export default function IdentityCardPage() {
   const router = useRouter();
@@ -69,6 +69,7 @@ export default function IdentityCardPage() {
   const theme = roleTheme[data.role] || roleTheme.employee;
   const address = [data.address?.line1, data.address?.city, data.address?.state, data.address?.pincode].filter(Boolean).join(', ');
   const verified = data.verificationStatus === 'verified' || data.verificationStatus === 'account-verified';
+  const rejected = data.verificationStatus === 'rejected';
 
   return <div className="mx-auto max-w-4xl space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -82,7 +83,7 @@ export default function IdentityCardPage() {
         <div className="id-card-main">
           <div className="id-photo">{data.photo ? <img src={data.photo} alt="ID holder" /> : <span>{data.name?.slice(0, 1).toUpperCase()}</span>}</div>
           <div className="id-details"><p className="id-name">{data.name}</p><p className="id-designation">{data.designation || data.roleLabel}</p><p className="id-number">{data.cardNumber}</p><div className="id-contact"><span>{data.phone || 'Mobile not added'}</span><span>{data.email}</span></div></div>
-          <div className="id-status"><span className={verified ? 'verified-dot' : 'pending-dot'} />{statusLabel(data.verificationStatus)}</div>
+          <div className="id-status"><span className={verified ? 'verified-dot' : rejected ? 'rejected-dot' : 'pending-dot'} />{statusLabel(data.verificationStatus)}</div>
         </div>
         <div className="id-card-bottom"><div><span className="id-caption">ORGANISATION</span><strong>{data.organisation || 'ServDeal Solution Pvt Ltd'}</strong><span className="id-caption">SKILLS / ROLE</span><strong>{(data.skills || []).slice(0, 3).join(' • ') || data.roleLabel}</strong>{data.experienceYears ? <span className="id-caption">{data.experienceYears} years experience</span> : null}{address ? <span className="id-address">{address}</span> : null}</div><div className="id-signature"><span>{data.signature || 'Signature pending'}</span><small>Cardholder signature</small><small>Issued: {data.issuedAt ? new Date(data.issuedAt).toLocaleDateString('en-IN') : 'Not issued'}</small></div></div>
         <div className="id-card-footer"><span>servdeal.in</span><span>For ServDeal identification only</span></div>
@@ -102,7 +103,7 @@ export default function IdentityCardPage() {
       .id-photo{width:108px;height:126px;border:3px solid var(--card-accent);border-radius:13px;overflow:hidden;background:#e2e8f0;display:grid;place-items:center;font-size:42px;font-weight:800;color:#64748b}.id-photo img{width:100%;height:100%;object-fit:cover}
       .id-name{font-size:24px;font-weight:800;line-height:1.1;margin:0}.id-designation{margin:6px 0;color:var(--card-accent);font-size:12px;font-weight:800;letter-spacing:.7px}.id-number{font-family:monospace;font-size:14px;font-weight:800;letter-spacing:1px;margin:9px 0}
       .id-contact{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#475569;overflow-wrap:anywhere}.id-status{grid-column:1/-1;display:flex;align-items:center;gap:7px;font-size:9px;font-weight:800;letter-spacing:.7px;color:#334155}
-      .verified-dot,.pending-dot{height:8px;width:8px;border-radius:50%;background:#16a34a}.pending-dot{background:#f59e0b}
+      .verified-dot,.pending-dot{height:8px;width:8px;border-radius:50%;background:#16a34a} .pending-dot{background:#f59e0b}.rejected-dot{background:#dc2626}
       .id-card-bottom{border-top:1px solid #cbd5e1;padding-top:14px;display:flex;justify-content:space-between;gap:15px;font-size:10px;position:relative}.id-card-bottom>div:first-child{display:flex;flex-direction:column;gap:5px;max-width:65%}.id-caption{font-size:8px;font-weight:800;letter-spacing:1px;color:#64748b;margin-top:3px}.id-address{color:#64748b}.id-signature{min-width:130px;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;gap:4px}.id-signature span{font-family:cursive;font-size:19px;font-style:italic;color:#1e293b}.id-signature small{font-size:8px;color:#64748b}
       .id-card-footer{display:flex;justify-content:space-between;border-top:1px solid #cbd5e1;margin-top:13px;padding-top:9px;font-size:8px;color:#64748b;letter-spacing:.3px}
       @media(max-width:520px){.id-card{padding:17px;min-height:0}.id-card-top{gap:8px}.brand-mark{width:39px;height:39px}.brand-copy strong{font-size:16px}.brand-copy span{font-size:6px}.id-card-type{font-size:8px}.id-card-main{grid-template-columns:78px 1fr;gap:11px;padding:16px 0 12px}.id-photo{width:76px;height:92px}.id-name{font-size:18px}.id-designation{font-size:9px}.id-number{font-size:11px}.id-contact{font-size:9px}.id-card-bottom{font-size:9px}.id-signature{min-width:95px}.id-signature span{font-size:15px}}
