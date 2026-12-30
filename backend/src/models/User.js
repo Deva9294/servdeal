@@ -29,6 +29,8 @@ const userSchema = new mongoose.Schema(
       default: 'customer',
     },
     avatar: String,
+    identityCardSignature: { type: String, trim: true, maxlength: 80, default: '' },
+    identityCardIssuedAt: { type: Date, default: null },
     isVerified: { type: Boolean, default: false },
     isBlocked: { type: Boolean, default: false },
     deletedAt: { type: Date, default: null },
