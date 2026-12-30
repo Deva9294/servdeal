@@ -43,36 +43,48 @@ export const getMyWorkerProfile = catchAsync(async (req, res) => {
   const worker = await Worker.findOne({ user: req.user._id }).populate('skills', 'name category kind');
   if (!worker) throw new AppError('Worker profile not found', 404);
   const completedWorkCount = await JobPost.countDocuments({ applicants: worker._id, status: 'completed' });
-  res.json({ success: true, worker: { ...worker.toObject(), completedWorkCount } });
+  const WalletTransaction = (await import('../models/WalletTransaction.js')).default;
+  const User = (await import('../models/User.js')).default;
+  const [walletUser, transactions] = await Promise.all([User.findById(req.user._id).select('walletBalance'), WalletTransaction.find({ user: req.user._id }).sort('-createdAt').limit(30).select('amount type status description createdAt transactionId')]);
+  const safeWorker = worker.toObject();
+  if (safeWorker.bankDetails?.accountNumber) safeWorker.bankDetails.accountNumber = '••••' + String(safeWorker.bankDetails.accountNumber).slice(-4);
+  res.json({ success: true, worker: { ...safeWorker, completedWorkCount }, wallet: { balance: Number(walletUser?.walletBalance || 0), transactions } });
 });
 
 export const updateMyWorkerProfile = catchAsync(async (req, res) => {
   const worker = await Worker.findOne({ user: req.user._id });
   if (!worker) throw new AppError('Worker profile not found', 404);
 
-  const allowedFields = ['experienceYears', 'experienceSummary', 'experienceStartedAt', 'experienceProofUrls', 'workCategories', 'expectedDailyWage', 'expectedMonthlySalary', 'availabilityType', 'availableForWork', 'availability', 'workingRadiusKm', 'bio'];
+  const allowedFields = ['experienceYears', 'experienceSummary', 'experienceStartedAt', 'experienceProofUrls', 'workCategories', 'expectedDailyWage', 'expectedMonthlySalary', 'availabilityType', 'availableForWork', 'availability', 'workingRadiusKm', 'bio', 'profilePicture', 'address'];
   for (const field of allowedFields) {
     if (req.body[field] !== undefined) worker[field] = req.body[field];
   }
   if (req.body.experienceYears !== undefined && (!Number.isFinite(Number(req.body.experienceYears)) || Number(req.body.experienceYears) < 0 || Number(req.body.experienceYears) > 60)) throw new AppError('Experience must be between 0 and 60 years.', 400);
-  if (req.body.experienceProofUrls !== undefined && (!Array.isArray(req.body.experienceProofUrls) || req.body.experienceProofUrls.length > 10)) throw new AppError('Up to 10 experience proof links are allowed.', 400);\n  if (req.body.skills !== undefined) {
+  if (req.body.experienceProofUrls !== undefined && (!Array.isArray(req.body.experienceProofUrls) || req.body.experienceProofUrls.length > 10)) throw new AppError('Up to 10 experience proof links are allowed.', 400);\n  if (req.body.workingRadiusKm !== undefined && (!Number.isFinite(Number(req.body.workingRadiusKm)) || Number(req.body.workingRadiusKm) < 1 || Number(req.body.workingRadiusKm) > 100)) throw new AppError('Work travel range must be between 1 and 100 km.', 400);
+  if (req.body.address !== undefined) { const address = req.body.address || {}; if (address.pincode && !/^\\d{6}$/.test(String(address.pincode))) throw new AppError('Enter a valid 6-digit PIN code.', 400); worker.address = address; }
+  if (req.body.kycDocuments !== undefined) { if (!Array.isArray(req.body.kycDocuments) || req.body.kycDocuments.length > 12) throw new AppError('Upload up to 12 KYC documents.', 400); worker.kycDocuments = req.body.kycDocuments.map((doc) => { if (!['aadhaar', 'pan', 'photo', 'address-proof', 'skill-certificate', 'other'].includes(doc.type) || typeof doc.url !== 'string' || !/^https:\\/\\//i.test(doc.url)) throw new AppError('Invalid KYC document details.', 400); return { type: doc.type, url: doc.url, lastFour: String(doc.lastFour || '').slice(-4), status: 'pending' }; }); worker.verificationStatus = 'pending'; }
+  if (req.body.bankDetails !== undefined) { const bank = req.body.bankDetails || {}; const accountName = String(bank.accountName || '').trim(); const accountNumber = String(bank.accountNumber || '').replace(/\\s/g, ''); const ifsc = String(bank.ifsc || '').trim().toUpperCase(); const upiId = String(bank.upiId || '').trim(); if (accountName.length > 100) throw new AppError('Invalid bank account holder name.', 400); if (accountNumber && !/^\\d{9,18}$/.test(accountNumber)) throw new AppError('Bank account number must contain 9 to 18 digits.', 400); if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw new AppError('Enter a valid IFSC code.', 400); if (upiId && !/^[\\w.\\-]{2,256}@[\\w.-]{2,64}$/.test(upiId)) throw new AppError('Enter a valid UPI ID.', 400); if (accountNumber) worker.bankDetails = { accountName, accountNumber, ifsc, upiId, verificationStatus: 'pending' }; else if (upiId || ifsc || accountName) { worker.bankDetails.accountName = accountName; worker.bankDetails.ifsc = ifsc; worker.bankDetails.upiId = upiId; } }
+  if (req.body.skills !== undefined) {
     if (!Array.isArray(req.body.skills)) throw new AppError('Skills must be an array.', 400);
     const uniqueSkills = [...new Set(req.body.skills.map((value) => String(value)))];
     const validSkills = await Skill.find({ _id: { $in: uniqueSkills }, isActive: true }).select('_id');
     if (validSkills.length !== uniqueSkills.length) throw new AppError('One or more selected skills are not active in the master service catalogue.', 400);
     worker.skills = validSkills.map((skill) => skill._id);
   }
-  if (req.body.location !== undefined) worker.location = normalizeLocation(req.body.location);
+  if (req.body.location !== undefined) { worker.location = normalizeLocation(req.body.location); worker.locationUpdatedAt = new Date(); }
   await worker.save();
 
-  await worker.populate('skills', 'name category');
-  res.json({ success: true, worker });
+  await worker.populate('skills', 'name category kind');
+  const safeWorker = worker.toObject();
+  if (safeWorker.bankDetails?.accountNumber) safeWorker.bankDetails.accountNumber = '••••' + String(safeWorker.bankDetails.accountNumber).slice(-4);
+  res.json({ success: true, worker: safeWorker });
 });
 
 export const toggleAvailability = catchAsync(async (req, res) => {
   const worker = await Worker.findOne({ user: req.user._id });
   if (!worker) throw new AppError('Worker profile not found', 404);
   worker.availableForWork = !worker.availableForWork;
+  if (worker.availableForWork) worker.lastOnlineAt = new Date();
   await worker.save();
   res.json({ success: true, availableForWork: worker.availableForWork });
 });
