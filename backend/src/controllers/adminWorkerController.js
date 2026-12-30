@@ -17,6 +17,7 @@ export const reviewWorker = catchAsync(async (req, res) => {
   if (status === 'rejected' && reason.length < 5) throw new AppError('A rejection reason is required.', 400);
   const worker = await Worker.findById(req.params.id);
   if (!worker) throw new AppError('Worker profile not found.', 404);
+  if (status === 'verified' && !(worker.kycDocuments || []).some((doc) => ['aadhaar', 'pan', 'address-proof'].includes(doc.type))) throw new AppError('Upload at least one identity or address document before verifying this worker.', 400);
   worker.verificationStatus = status;
   if (Array.isArray(worker.kycDocuments)) {
     worker.kycDocuments.forEach((doc) => {
