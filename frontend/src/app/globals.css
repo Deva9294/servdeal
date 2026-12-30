@@ -291,3 +291,125 @@ body { background-color: var(--sd-canvas); }
 @media (prefers-reduced-motion: reduce) {
   .sd-provider-bike { animation: none !important; }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   SERVDEAL — LAYERED GLASS DESIGN SYSTEM
+   Shared visual layer for public pages, auth, customer/provider/worker,
+   employee/employer and admin workspaces. No application logic changes.
+   ═══════════════════════════════════════════════════════════════════════ */
+:root {
+  --sd-glass: rgba(255,255,255,.76);
+  --sd-glass-strong: rgba(255,255,255,.9);
+  --sd-glass-border: rgba(255,255,255,.82);
+  --sd-glass-line: rgba(148,163,184,.19);
+  --sd-glass-blur: 20px;
+  --sd-glass-shadow: 0 12px 34px rgba(11,31,77,.075), 0 2px 8px rgba(11,31,77,.035);
+  --sd-glass-shadow-hover: 0 18px 44px rgba(11,31,77,.12), 0 4px 12px rgba(11,31,77,.05);
+}
+body {
+  background-color: #f4f7fc;
+  background-image:
+    radial-gradient(ellipse at 4% 2%, rgba(255,122,0,.10), transparent 32%),
+    radial-gradient(ellipse at 94% 4%, rgba(65,111,210,.09), transparent 34%),
+    radial-gradient(ellipse at 52% 100%, rgba(255,255,255,.95), transparent 48%);
+  background-attachment: fixed;
+}
+.dark body {
+  background-color: #081426;
+  background-image:
+    radial-gradient(ellipse at 4% 2%, rgba(255,122,0,.13), transparent 34%),
+    radial-gradient(ellipse at 96% 5%, rgba(37,99,235,.13), transparent 36%);
+}
+:where(header, nav):not(.sd-solid-nav) {
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+:where(main) :where(.bg-white, .bg-white\/80, .bg-white\/90) {
+  background-color: var(--sd-glass) !important;
+  border-color: var(--sd-glass-border) !important;
+  box-shadow: var(--sd-glass-shadow);
+  backdrop-filter: blur(var(--sd-glass-blur)) saturate(145%);
+  -webkit-backdrop-filter: blur(var(--sd-glass-blur)) saturate(145%);
+}
+:where(main) :where(.bg-white, .bg-white\/80, .bg-white\/90):hover {
+  border-color: rgba(255,122,0,.2) !important;
+}
+:where(main) :where(.border, .border-gray-100, .border-gray-200, .border-slate-100, .border-slate-200) {
+  border-color: var(--sd-glass-line);
+}
+:where(main) :where(.shadow, .shadow-sm, .shadow-md, .shadow-lg) {
+  --tw-shadow-color: rgba(11,31,77,.07);
+}
+:where(main) :where(.rounded-xl, .rounded-2xl, .rounded-3xl) {
+  border-radius: var(--sd-card-radius, 18px);
+}
+:where(main) :where(.bg-gray-50, .bg-slate-50, .bg-orange-50) {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.52), rgba(255,255,255,.16));
+}
+:where(main) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) {
+  background-color: rgba(255,255,255,.76);
+  border: 1px solid rgba(148,163,184,.28);
+  box-shadow: inset 0 1px 2px rgba(11,31,77,.025);
+}
+:where(main) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea):focus {
+  background-color: rgba(255,255,255,.96);
+  border-color: var(--sd-orange);
+  box-shadow: 0 0 0 4px rgba(255,122,0,.12), 0 5px 18px rgba(11,31,77,.045);
+}
+:where(main) :where(button:not([class*="bg-"]), [role="button"]) {
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease, background-color .2s ease;
+}
+:where(main) :where(button:hover:not(:disabled)) {
+  transform: translateY(-1px);
+}
+:where(main) :where(.bg-brand-navy, .bg-\[\#0b1f4d\]) {
+  box-shadow: 0 8px 24px rgba(11,31,77,.18);
+}
+:where(main) :where(.bg-brand-orange, .bg-\[\#ff7a00\]) {
+  box-shadow: 0 8px 22px rgba(255,122,0,.2);
+}
+:where(main) :where(table) {
+  border-radius: 14px;
+  overflow: hidden;
+}
+:where(main) :where(thead) {
+  background: rgba(241,245,249,.76);
+  backdrop-filter: blur(12px);
+}
+:where(main) :where(tr:hover td) {
+  background-color: rgba(255,122,0,.035);
+}
+:where(main) :where(.sticky, .fixed) {
+  -webkit-backdrop-filter: blur(18px);
+}
+.dark :where(main) :where(.bg-white, .bg-white\/80, .bg-white\/90) {
+  background-color: rgba(15,31,54,.78) !important;
+  border-color: rgba(148,163,184,.16) !important;
+  box-shadow: 0 14px 38px rgba(0,0,0,.2);
+}
+.dark :where(main) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) {
+  color: #e5edf8;
+  background-color: rgba(15,31,54,.84);
+  border-color: rgba(148,163,184,.24);
+}
+.dark :where(main) :where(.bg-gray-50, .bg-slate-50, .bg-orange-50) {
+  background-image: linear-gradient(135deg, rgba(30,48,74,.7), rgba(15,31,54,.42));
+}
+@media (hover:hover) and (pointer:fine) {
+  :where(main) :where(.bg-white, .bg-white\/80, .bg-white\/90):hover {
+    box-shadow: var(--sd-glass-shadow-hover);
+    transform: translateY(-2px);
+    transition: box-shadow .22s ease, transform .22s ease, border-color .22s ease;
+  }
+}
+@media (max-width: 640px) {
+  :root { --sd-glass-blur: 14px; }
+  body { background-attachment: scroll; }
+  :where(main) :where(.bg-white, .bg-white\/80, .bg-white\/90) {
+    box-shadow: 0 7px 22px rgba(11,31,77,.06);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(main) :where(button, a, .bg-white) { transition: none !important; transform: none !important; }
+}
