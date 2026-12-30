@@ -454,3 +454,121 @@ nav.fixed.bottom-0.left-0.right-0 {
 :where(main) :where(.bg-white\/95, .bg-white\/90) {
   background-color: rgba(255,255,255,.82);
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   SERVDEAL — AMBIENT LIGHTING + 8PT SPACING + 4-STEP TYPE SCALE
+   Consistent across public, authentication and every role workspace.
+   ═══════════════════════════════════════════════════════════════════════ */
+:root {
+  /* 8-point spacing rhythm: use only multiples of 8 for layout spacing. */
+  --sd-space-1: 8px;
+  --sd-space-2: 16px;
+  --sd-space-3: 24px;
+  --sd-space-4: 32px;
+  --sd-space-5: 40px;
+  --sd-space-6: 48px;
+  --sd-space-8: 64px;
+
+  /* Four deliberate type sizes; fluid scaling keeps mobile readable. */
+  --sd-type-display: clamp(2rem, 3.4vw, 2.5rem);
+  --sd-type-heading: clamp(1.5rem, 2.4vw, 1.875rem);
+  --sd-type-subheading: 1.125rem;
+  --sd-type-body: 1rem;
+  --sd-type-caption: .875rem;
+  --sd-type-leading-tight: 1.18;
+  --sd-type-leading-normal: 1.5;
+}
+
+/* Ambient light is decorative only and never blocks clicks or scroll. */
+body {
+  position: relative;
+  isolation: isolate;
+}
+body::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(560px circle at 7% 9%, rgba(255,122,0,.105), transparent 68%),
+    radial-gradient(640px circle at 92% 13%, rgba(72,122,235,.10), transparent 70%),
+    radial-gradient(520px circle at 52% 88%, rgba(255,255,255,.68), transparent 72%);
+  opacity: .95;
+}
+.dark body::before {
+  background:
+    radial-gradient(560px circle at 7% 9%, rgba(255,122,0,.14), transparent 68%),
+    radial-gradient(640px circle at 92% 13%, rgba(59,110,220,.16), transparent 70%),
+    radial-gradient(520px circle at 52% 88%, rgba(30,54,88,.25), transparent 72%);
+  opacity: .9;
+}
+
+/* Four-step hierarchy: page title > section title > card title > body. */
+:where(main) :where(h1, .sd-page-title) {
+  font-size: var(--sd-type-display);
+  line-height: var(--sd-type-leading-tight);
+  font-weight: 800;
+  letter-spacing: -.04em;
+  color: var(--foreground);
+}
+:where(main) :where(h2, .sd-section-title) {
+  font-size: var(--sd-type-heading);
+  line-height: 1.25;
+  font-weight: 750;
+  letter-spacing: -.028em;
+}
+:where(main) :where(h3, .sd-card-title) {
+  font-size: var(--sd-type-subheading);
+  line-height: 1.35;
+  font-weight: 700;
+}
+:where(main) :where(p, li, td, input, select, textarea, button) {
+  line-height: var(--sd-type-leading-normal);
+}
+:where(main) :where(small, .text-xs, .text-sm, .sd-caption) {
+  font-size: var(--sd-type-caption);
+  line-height: 1.45;
+}
+
+/* Align common page blocks to the same 8pt rhythm. */
+:where(main) :where(section, .sd-page-section) {
+  scroll-margin-top: 96px;
+}
+:where(main) :where(.space-y-2 > :not([hidden]) ~ :not([hidden])) { margin-top: var(--sd-space-1); }
+:where(main) :where(.space-y-4 > :not([hidden]) ~ :not([hidden])) { margin-top: var(--sd-space-2); }
+:where(main) :where(.space-y-6 > :not([hidden]) ~ :not([hidden])) { margin-top: var(--sd-space-3); }
+:where(main) :where(.space-y-8 > :not([hidden]) ~ :not([hidden])) { margin-top: var(--sd-space-4); }
+:where(main) :where(.gap-2) { gap: var(--sd-space-1); }
+:where(main) :where(.gap-4) { gap: var(--sd-space-2); }
+:where(main) :where(.gap-6) { gap: var(--sd-space-3); }
+:where(main) :where(.gap-8) { gap: var(--sd-space-4); }
+
+/* Better hierarchy for labels, helper text, data and primary actions. */
+:where(main) :where(label) {
+  font-size: var(--sd-type-caption);
+  font-weight: 650;
+  color: var(--foreground);
+}
+:where(main) :where(.text-muted-foreground, .text-gray-500, .text-slate-500) {
+  line-height: 1.5;
+}
+:where(main) :where(button, [role="button"]) {
+  font-weight: 650;
+}
+:where(main) :where(.bg-brand-orange, .bg-\[\#ff7a00\]) {
+  color: #fff;
+}
+@media (max-width: 640px) {
+  :root {
+    --sd-type-display: clamp(1.75rem, 7vw, 2rem);
+    --sd-type-heading: clamp(1.375rem, 5.5vw, 1.5rem);
+    --sd-type-subheading: 1.0625rem;
+    --sd-type-body: 1rem;
+  }
+  body::before { background-attachment: scroll; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before { transition: none !important; }
+}
