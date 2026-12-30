@@ -88,6 +88,7 @@ export const updateMyWorkerProfile = catchAsync(async (req, res) => {
 export const toggleAvailability = catchAsync(async (req, res) => {
   const worker = await Worker.findOne({ user: req.user._id });
   if (!worker) throw new AppError('Worker profile not found', 404);
+  if (!worker.availableForWork && worker.verificationStatus !== 'verified') throw new AppError('Complete Worker KYC and wait for Admin verification before going online.', 403);
   worker.availableForWork = !worker.availableForWork;
   if (worker.availableForWork) worker.lastOnlineAt = new Date();
   await worker.save();
