@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { Search, CreditCard } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import Link from 'next/link';
 
 type ServiceItem = { _id: string; name: string; slug: string; basePrice: number; shortDescription?: string; category?: { name?: string } };
 
@@ -38,7 +39,7 @@ export default function EmployeeCataloguePage() {
 
   return (
     <main className="mx-auto min-h-screen max-w-6xl space-y-5 bg-slate-50 p-4 sm:p-6">
-      <div><p className="text-xs font-semibold uppercase tracking-widest text-brand-orange">ServDeal Employee Workspace</p><h1 className="mt-1 text-2xl font-bold text-brand-navy">Master Service Catalogue</h1><p className="mt-1 text-sm text-slate-600">Browse the same active services customers can discover and providers can offer.</p></div>
+      <div><p className="text-xs font-semibold uppercase tracking-widest text-brand-orange">ServDeal Employee Workspace</p><div className="flex flex-wrap items-center justify-between gap-3"><h1 className="mt-1 text-2xl font-bold text-brand-navy">Master Service Catalogue</h1><Link href="/identity-card" className="inline-flex items-center gap-2 rounded-xl bg-brand-orange px-4 py-2 text-sm font-semibold text-white"><CreditCard className="h-4 w-4" />My Employee ID</Link></div><p className="mt-1 text-sm text-slate-600">Browse the same active services customers can discover and providers can offer.</p></div>
       <Card className="p-4"><p className="text-xs text-slate-500">Active services available</p><p className="text-3xl font-bold text-brand-navy">{services.length}</p></Card>
       <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search all services" className="pl-10" /></div>
       {isLoading ? <p className="text-sm text-slate-500">Loading catalogue…</p> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{visible.map((service) => <Card key={service._id} className="p-4"><p className="font-semibold text-brand-navy">{service.name}</p><p className="mt-1 text-xs text-slate-500">{service.category?.name || 'Service'}</p><p className="mt-2 text-sm text-slate-600">{service.shortDescription || 'Professional service available through ServDeal.'}</p><p className="mt-3 text-sm font-bold text-brand-orange">Starting at ₹{service.basePrice}</p></Card>)}</div>}
