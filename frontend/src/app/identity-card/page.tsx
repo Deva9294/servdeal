@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, ShieldCheck, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -33,7 +33,7 @@ export default function IdentityCardPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const response = await api.get('/identity-cards/me');
@@ -43,13 +43,13 @@ export default function IdentityCardPage() {
       const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
       toast.error(message || 'ID Card profile could not be loaded.');
     } finally { setLoading(false); }
-  };
+  }, []);
 
   useEffect(() => {
     if (!isInitializing && !isLoggedIn) router.replace('/login?redirect=/identity-card');
     else if (!isInitializing && isLoggedIn && ['provider', 'worker', 'employee'].includes(user?.role || '')) void load();
     else if (!isInitializing && isLoggedIn) router.replace('/dashboard');
-  }, [isInitializing, isLoggedIn, user?.role, router]);
+  }, [isInitializing, isLoggedIn, user?.role, router, load]);
 
   const saveSignature = async () => {
     setSaving(true);
@@ -64,7 +64,7 @@ export default function IdentityCardPage() {
   };
 
   if (isInitializing || !isLoggedIn || loading) return <div className="mx-auto max-w-3xl p-8 text-sm text-slate-500">Loading your ServDeal ID Card…</div>;
-  if (!data) return <div className="mx-auto max-w-3xl p-6"><Card className="space-y-3 p-6"><h1 className="text-xl font-bold text-brand-navy">Complete your profile first</h1><p className="text-sm text-slate-600">Your ID Card is generated from your verified ServDeal account and role profile. Complete the profile details, then reload this page.</p><Button onClick={() => router.push(data?.role === 'worker' ? '/worker/profile' : '/provider/profile')}>Open Profile</Button><Button variant="outline" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Try again</Button></Card></div>;
+  if (!data) return <div className="mx-auto max-w-3xl p-6"><Card className="space-y-3 p-6"><h1 className="text-xl font-bold text-brand-navy">Complete your profile first</h1><p className="text-sm text-slate-600">Your ID Card is generated from your verified ServDeal account and role profile. Complete the profile details, then reload this page.</p><Button onClick={() => router.push(user?.role === 'worker' ? '/worker/profile' : user?.role === 'provider' ? '/provider/profile' : '/employee')}>Open Profile</Button><Button variant="outline" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Try again</Button></Card></div>;
 
   const theme = roleTheme[data.role] || roleTheme.employee;
   const address = [data.address?.line1, data.address?.city, data.address?.state, data.address?.pincode].filter(Boolean).join(', ');
@@ -84,7 +84,7 @@ export default function IdentityCardPage() {
           <div className="id-details"><p className="id-name">{data.name}</p><p className="id-designation">{data.designation || data.roleLabel}</p><p className="id-number">{data.cardNumber}</p><div className="id-contact"><span>{data.phone || 'Mobile not added'}</span><span>{data.email}</span></div></div>
           <div className="id-status"><span className={verified ? 'verified-dot' : 'pending-dot'} />{statusLabel(data.verificationStatus)}</div>
         </div>
-        <div className="id-card-bottom"><div><span className="id-caption">ORGANISATION</span><strong>{data.organisation || 'ServDeal Solution Pvt Ltd'}</strong><span className="id-caption">SKILLS / ROLE</span><strong>{(data.skills || []).slice(0, 3).join(' • ') || data.roleLabel}</strong>{data.experienceYears ? <span className="id-caption">{data.experienceYears} years experience</span> : null}{address ? <span className="id-address">{address}</span> : null}</div><div className="id-signature"><span>{data.signature || 'Signature pending'}</span><small>Cardholder signature</small><small>Issued: {data.issuedAt ? new Date(data.issuedAt).toLocaleDateString('en-IN') : 'On approval'}</small></div></div>
+        <div className="id-card-bottom"><div><span className="id-caption">ORGANISATION</span><strong>{data.organisation || 'ServDeal Solution Pvt Ltd'}</strong><span className="id-caption">SKILLS / ROLE</span><strong>{(data.skills || []).slice(0, 3).join(' • ') || data.roleLabel}</strong>{data.experienceYears ? <span className="id-caption">{data.experienceYears} years experience</span> : null}{address ? <span className="id-address">{address}</span> : null}</div><div className="id-signature"><span>{data.signature || 'Signature pending'}</span><small>Cardholder signature</small><small>Issued: {data.issuedAt ? new Date(data.issuedAt).toLocaleDateString('en-IN') : 'Not issued'}</small></div></div>
         <div className="id-card-footer"><span>servdeal.in</span><span>For ServDeal identification only</span></div>
       </div>
     </div>
