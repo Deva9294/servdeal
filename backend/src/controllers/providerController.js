@@ -107,7 +107,6 @@ export const registerProvider = catchAsync(async (req, res) => {
     bio: skills || '',
     skills: Array.isArray(skills) ? skills : (skills ? skills.split(',').map(s => s.trim()) : []),
     experienceYears: experienceYears || 0,
-    bankDetails: bankDetails || {},
     verificationStatus: 'pending_verification',
     rejectionReason: '',
     serviceRadiusKm: Math.min(20, Math.max(1, Number(maxServiceRadius) || 20)),
@@ -129,6 +128,11 @@ export const registerProvider = catchAsync(async (req, res) => {
       && savedCoordinates.every(Number.isFinite)
       && !(savedCoordinates[0] === 0 && savedCoordinates[1] === 0);
     Object.assign(provider, payload);
+    // Re-registration must not clear a previously saved payout account when
+    // the registration form omits bank details.
+    if (bankDetails && typeof bankDetails === 'object' && Object.keys(bankDetails).length) {
+      provider.bankDetails = bankDetails;
+    }
     provider.isOnline = false;
     if (!hasSavedPin) {
       provider.currentLocation = { type: 'Point', coordinates: requestedCoordinates };
@@ -148,6 +152,7 @@ export const registerProvider = catchAsync(async (req, res) => {
     provider = await Provider.create({
       user: req.user._id,
       ...payload,
+      ...(bankDetails && typeof bankDetails === 'object' && Object.keys(bankDetails).length ? { bankDetails } : {}),
       currentLocation: { type: 'Point', coordinates: [Number(location.lng), Number(location.lat)] },
       locationUpdatedAt: new Date(),
       shopLocationVerificationStatus: 'pending',
