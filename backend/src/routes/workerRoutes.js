@@ -12,6 +12,7 @@ router.post('/register', protect, restrictTo('worker'), ctrl.registerWorker);
 router.get('/me', protect, restrictTo('worker'), ctrl.getMyWorkerProfile);
 router.get('/certificates/:period', protect, restrictTo('worker'), ctrl.downloadExperienceCertificate);
 router.get('/applications', protect, restrictTo('worker'), ctrl.getMyApplications);
+router.get('/earnings', protect, restrictTo('worker'), ctrl.getWorkerEarnings);
 router.patch('/me', protect, restrictTo('worker'), ctrl.updateMyWorkerProfile);
 router.post('/documents', protect, restrictTo('worker'), upload.single('document'), ctrl.uploadWorkerDocument);
 router.patch('/availability', protect, restrictTo('worker'), ctrl.toggleAvailability);
