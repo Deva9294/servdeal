@@ -1,6 +1,7 @@
 import Worker from '../models/Worker.js';
 import JobPost from '../models/JobPost.js';
 import Skill from '../models/Skill.js';
+import Wallet from '../models/Wallet.js';
 import { AppError } from '../utils/AppError.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { uploadToCloudinary } from '../utils/cloudinaryUpload.js';
@@ -38,6 +39,7 @@ export const registerWorker = catchAsync(async (req, res) => {
     location: normalizeLocation(location),
   });
 
+  await Wallet.findOneAndUpdate({ user: req.user._id }, { $setOnInsert: { user: req.user._id, role: 'worker', balance: 0, pendingBalance: 0, totalEarnings: 0, totalWithdrawn: 0 } }, { upsert: true, returnDocument: 'after' });
   res.status(201).json({ success: true, worker });
 });
 
@@ -46,11 +48,10 @@ export const getMyWorkerProfile = catchAsync(async (req, res) => {
   if (!worker) throw new AppError('Worker profile not found', 404);
   const completedWorkCount = await JobPost.countDocuments({ applicants: worker._id, status: 'completed' });
   const WalletTransaction = (await import('../models/WalletTransaction.js')).default;
-  const User = (await import('../models/User.js')).default;
-  const [walletUser, transactions] = await Promise.all([User.findById(req.user._id).select('walletBalance'), WalletTransaction.find({ user: req.user._id }).sort('-createdAt').limit(30).select('amount type status description createdAt transactionId')]);
+  const [walletUser, transactions] = await Promise.all([Wallet.findOne({ user: req.user._id }).select('balance pendingBalance totalEarnings totalWithdrawn'), WalletTransaction.find({ user: req.user._id }).sort('-createdAt').limit(30).select('amount type status description createdAt transactionId')]);
   const safeWorker = worker.toObject();
   if (safeWorker.bankDetails?.accountNumber) safeWorker.bankDetails.accountNumber = '••••' + String(safeWorker.bankDetails.accountNumber).slice(-4);
-  res.json({ success: true, worker: { ...safeWorker, completedWorkCount }, wallet: { balance: Number(walletUser?.walletBalance || 0), transactions } });
+  res.json({ success: true, worker: { ...safeWorker, completedWorkCount }, wallet: { balance: Number(walletUser?.balance || 0), pendingBalance: Number(walletUser?.pendingBalance || 0), totalEarnings: Number(walletUser?.totalEarnings || 0), totalWithdrawn: Number(walletUser?.totalWithdrawn || 0), transactions } });
 });
 
 export const updateMyWorkerProfile = catchAsync(async (req, res) => {
@@ -176,10 +177,9 @@ export const uploadWorkerDocument = catchAsync(async (req, res) => {
 export const getWorkerEarnings = catchAsync(async (req, res) => {
   const worker = await Worker.findOne({ user: req.user._id });
   if (!worker) throw new AppError('Worker profile not found', 404);
-  const User = (await import('../models/User.js')).default;
   const WalletTransaction = (await import('../models/WalletTransaction.js')).default;
-  const [user, transactions] = await Promise.all([
-    User.findById(req.user._id).select('walletBalance'),
+  const [wallet, transactions] = await Promise.all([
+    Wallet.findOne({ user: req.user._id }).select('balance pendingBalance totalEarnings totalWithdrawn'),
     WalletTransaction.find({ user: req.user._id, status: 'success' }).sort('-createdAt').limit(100).lean(),
   ]);
   const credits = transactions.filter((tx) => ['credit', 'refund'].includes(tx.type));
@@ -192,7 +192,7 @@ export const getWorkerEarnings = catchAsync(async (req, res) => {
   const sumSince = (start) => credits.filter((tx) => new Date(tx.createdAt) >= start).reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
   res.json({
     success: true,
-    walletBalance: Number(user?.walletBalance || 0),
+    walletBalance: Number(wallet?.balance || 0),
     earnings: { total, today: sumSince(startToday), thisWeek: sumSince(startWeek), thisMonth: sumSince(startMonth) },
     transactions: transactions.map((tx) => ({ _id: String(tx._id), transactionId: tx.transactionId, description: tx.description, date: tx.createdAt, amount: tx.amount, type: tx.type, status: tx.status })),
   });
