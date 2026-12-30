@@ -623,6 +623,10 @@ export const rejectBooking = catchAsync(async (req, res) => {
     userId: existingBooking.customer, bookingId: existingBooking._id, amount: refundAmount,
     reason: `Wallet refund for provider-declined booking ${existingBooking.bookingId}`,
   });
+  await refundRedeemedDealCoins({
+    userId: existingBooking.customer, bookingId: existingBooking._id,
+    reason: `Provider declined booking ${existingBooking.bookingId}`,
+  });
 
   const booking = await Booking.findOneAndUpdate(
     { _id: existingBooking._id, provider: provider._id, status: 'pending', paymentStatus: 'paid' },
