@@ -54,7 +54,8 @@ export const updateMyWorkerProfile = catchAsync(async (req, res) => {
   for (const field of allowedFields) {
     if (req.body[field] !== undefined) worker[field] = req.body[field];
   }
-  if (req.body.experienceYears !== undefined && (!Number.isFinite(Number(req.body.experienceYears)) || Number(req.body.experienceYears) < 0 || Number(req.body.experienceYears) > 60)) throw new AppError('Experience must be between 0 and 60 years.', 400);\n  if (req.body.experienceProofUrls !== undefined && (!Array.isArray(req.body.experienceProofUrls) || req.body.experienceProofUrls.length > 10)) throw new AppError('Up to 10 experience proof links are allowed.', 400);\n  if (req.body.skills !== undefined) {
+  if (req.body.experienceYears !== undefined && (!Number.isFinite(Number(req.body.experienceYears)) || Number(req.body.experienceYears) < 0 || Number(req.body.experienceYears) > 60)) throw new AppError('Experience must be between 0 and 60 years.', 400);
+  if (req.body.experienceProofUrls !== undefined && (!Array.isArray(req.body.experienceProofUrls) || req.body.experienceProofUrls.length > 10)) throw new AppError('Up to 10 experience proof links are allowed.', 400);\n  if (req.body.skills !== undefined) {
     if (!Array.isArray(req.body.skills)) throw new AppError('Skills must be an array.', 400);
     const uniqueSkills = [...new Set(req.body.skills.map((value) => String(value)))];
     const validSkills = await Skill.find({ _id: { $in: uniqueSkills }, isActive: true }).select('_id');
