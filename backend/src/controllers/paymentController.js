@@ -16,7 +16,6 @@ import { getBookingPaymentFailurePatch, PAYU_RETRYABLE_STATUSES } from '../servi
 import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
 import { awardFirstPaidBookingReferral } from './referralController.js';
 import { awardDealCoinsForBooking } from '../services/dealCoinService.js';
-import { refundRedeemedDealCoins } from '../services/dealCoinRedemptionService.js';
 import { isBookingFullyPaidForReferral } from '../utils/referralEligibility.js';
 
 // Create PayU order for a completed booking (post-service payment)
@@ -128,13 +127,6 @@ const applyBookingPaymentFailure = async (payment) => {
       reason: `Wallet refund for failed booking ${booking.bookingId}`,
     });
   }
-  if (paymentStage === 'advance') {
-    await refundRedeemedDealCoins({
-      userId: payment.user, bookingId: booking._id,
-      reason: `Advance payment failed for booking ${booking.bookingId}`,
-    });
-  }
-
   Object.assign(booking, patch);
   const note = paymentStage === 'final'
     ? 'Final PayU payment failed.'
