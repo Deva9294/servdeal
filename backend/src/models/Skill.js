@@ -6,6 +6,7 @@ const skillSchema = new mongoose.Schema(
     slug: { type: String, trim: true, lowercase: true, sparse: true, unique: true },
     service: { type: mongoose.Schema.Types.ObjectId, ref: 'Service', sparse: true, unique: true },
     category: { type: String, default: 'general', trim: true },
+    kind: { type: String, enum: ['service', 'worker'], default: 'service', index: true },
     icon: String,
     isActive: { type: Boolean, default: true },
   },
