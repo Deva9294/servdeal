@@ -413,3 +413,44 @@ body {
 @media (prefers-reduced-motion: reduce) {
   :where(main) :where(button, a, .bg-white) { transition: none !important; transform: none !important; }
 }
+
+
+/* Shared shell details: public navigation, role sidebars and mobile dock. */
+header.sticky.top-0.z-50 {
+  background: rgba(11,31,77,.88) !important;
+  border-bottom-color: rgba(255,255,255,.13) !important;
+  box-shadow: 0 10px 30px rgba(7,20,48,.16);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+}
+aside.sticky.top-0.z-30:not([class*="bg-brand-navy"]) {
+  background: rgba(255,255,255,.78) !important;
+  border-right-color: rgba(255,255,255,.8) !important;
+  box-shadow: 10px 0 36px rgba(11,31,77,.055);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+}
+aside.sticky.top-0.z-30[class*="bg-brand-navy"] {
+  background: rgba(11,31,77,.92) !important;
+  border-right-color: rgba(255,255,255,.1) !important;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+nav.fixed.bottom-0.left-0.right-0 {
+  background: rgba(255,255,255,.82) !important;
+  border-top-color: rgba(255,255,255,.9) !important;
+  box-shadow: 0 -12px 34px rgba(11,31,77,.09);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+}
+.dark nav.fixed.bottom-0.left-0.right-0 {
+  background: rgba(9,22,40,.88) !important;
+  border-top-color: rgba(148,163,184,.16) !important;
+}
+.dark aside.sticky.top-0.z-30:not([class*="bg-brand-navy"]) {
+  background: rgba(15,31,54,.88) !important;
+  border-right-color: rgba(148,163,184,.16) !important;
+}
+:where(main) :where(.bg-white\/95, .bg-white\/90) {
+  background-color: rgba(255,255,255,.82);
+}
