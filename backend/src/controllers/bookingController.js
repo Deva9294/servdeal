@@ -841,6 +841,7 @@ export const confirmCashPayment = catchAsync(async (req, res) => {
   await booking.save();
   await creditProviderEarningForBooking(booking._id);
   await awardFirstPaidBookingReferral({ customerId: booking.customer, bookingId: booking._id, io: req.app.get('io') });
+  await awardDealCoinsForBooking({ bookingId: booking._id, io: req.app.get('io') });
 
   const io = req.app.get('io');
   const payload = { bookingId: booking._id, finalPaymentStatus: 'paid', amount: balance };
