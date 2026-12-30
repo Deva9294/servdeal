@@ -22,10 +22,10 @@ export const getMyIdentityCard = catchAsync(async (req, res) => {
   let details = {};
   let verificationStatus = user.isVerified ? 'account-verified' : 'pending';
   if (user.role === 'provider') {
-    const provider = await Provider.findOne({ user: user._id }).select('fullName shopName skills categories experienceYears verificationStatus shopLocationVerificationStatus shopAddress');
+    const provider = await Provider.findOne({ user: user._id }).select('fullName shopName profilePicture skills categories experienceYears verificationStatus shopLocationVerificationStatus shopAddress');
     if (!provider) throw new AppError('Complete your Provider profile before generating the ID Card.', 409);
     details = { designation: roleMeta.provider.title, organisation: provider.shopName || 'Independent Service Provider', photo: provider.profilePicture || user.avatar || '', skills: provider.skills || [], categories: provider.categories || [], experienceYears: provider.experienceYears || 0, address: provider.shopAddress || {} };
-    verificationStatus = provider.verificationStatus === 'verified' && provider.shopLocationVerificationStatus === 'verified' ? 'verified' : provider.verificationStatus || 'pending_verification';
+    verificationStatus = provider.verificationStatus === 'verified' && provider.shopLocationVerificationStatus === 'verified'\n      ? 'verified'\n      : provider.verificationStatus === 'rejected' || provider.shopLocationVerificationStatus === 'rejected'\n        ? 'rejected'\n        : 'pending_verification';
   } else if (user.role === 'worker') {
     const worker = await Worker.findOne({ user: user._id }).populate('skills', 'name');
     if (!worker) throw new AppError('Complete your Worker profile before generating the ID Card.', 409);
