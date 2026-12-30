@@ -799,7 +799,6 @@ export const completeJob = catchAsync(async (req, res) => {
   await creditProviderEarningForBooking(booking._id);
   if (isBookingFullyPaidForReferral(booking)) {
     await awardFirstPaidBookingReferral({ customerId: booking.customer, bookingId: booking._id, io: req.app.get('io') });
-  await awardDealCoinsForBooking({ bookingId: booking._id, io: req.app.get('io') });
     await awardDealCoinsForBooking({ bookingId: booking._id, io: req.app.get('io') });
   }
 
