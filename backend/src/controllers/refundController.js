@@ -6,6 +6,7 @@ import WalletTransaction from '../models/WalletTransaction.js';
 import User from '../models/User.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
+import { refundRedeemedDealCoins } from '../services/dealCoinRedemptionService.js';
 
 
 export const getCollectedBreakdown = (booking) => {
@@ -19,6 +20,8 @@ export const getCollectedBreakdown = (booking) => {
     ? Math.round(Math.max(0, Number(booking.finalAmount || 0) - Number(booking.advanceAmount || 0)) * 100) / 100 : 0;
   return { advancePaid, finalPaid, totalPaid: Math.round((advancePaid + finalPaid) * 100) / 100 };
 };
+
+export const shouldRestoreDealCoinsAfterRefund = (booking) => booking?.advancePaymentStatus === 'refunded';
 
 // Refunds are allocated to the advance first, then to the final-payment stage.
 // paymentStatus is a legacy alias for the advance-payment state.
@@ -180,6 +183,16 @@ export const processRefund = catchAsync(async (req, res) => {
     });
   } finally {
     await session.endSession();
+  }
+  const refundedBooking = outcome?.refund?.booking
+    ? await Booking.findById(outcome.refund.booking).select('customer bookingId advancePaymentStatus').lean()
+    : null;
+  if (shouldRestoreDealCoinsAfterRefund(refundedBooking)) {
+    await refundRedeemedDealCoins({
+      userId: refundedBooking.customer,
+      bookingId: refundedBooking._id,
+      reason: `Approved refund completed for booking ${refundedBooking.bookingId}`,
+    });
   }
   res.json({ success: true, data: outcome });
 });
