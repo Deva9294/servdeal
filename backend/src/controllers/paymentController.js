@@ -15,6 +15,7 @@ import {
 import { getBookingPaymentFailurePatch, PAYU_RETRYABLE_STATUSES } from '../services/paymentStateService.js';
 import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
 import { awardFirstPaidBookingReferral } from './referralController.js';
+import { awardDealCoinsForBooking } from '../services/dealCoinService.js';
 import { isBookingFullyPaidForReferral } from '../utils/referralEligibility.js';
 
 // Create PayU order for a completed booking (post-service payment)
@@ -73,6 +74,7 @@ const reconcilePaidBooking = async (payment, io) => {
   await creditProviderEarningForBooking(booking._id);
   if (isBookingFullyPaidForReferral(booking)) {
     await awardFirstPaidBookingReferral({ customerId: booking.customer, bookingId: booking._id, io });
+    await awardDealCoinsForBooking({ bookingId: booking._id, io });
   }
   return booking;
 };
