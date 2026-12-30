@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  LayoutDashboard, Calendar, Wallet, MapPin, Star, Tag, Bell, HelpCircle, Settings, Gift, MessageCircle, LogOut,
+  LayoutDashboard, Calendar, Wallet, MapPin, Star, Tag, Bell, HelpCircle, Settings, Gift, Coins, MessageCircle, LogOut,
   Wrench, GraduationCap, Navigation, RotateCcw, Receipt, ShieldCheck, Percent, RefreshCw,
 } from 'lucide-react';
 import { DashboardSidebar } from '@/components/layout/DashboardSidebar';
@@ -18,6 +18,7 @@ const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/dashboard/bookings', label: 'My Bookings', icon: Calendar },
   { href: '/dashboard/wallet', label: 'Wallet', icon: Wallet },
+  { href: '/dashboard/deal-coins', label: 'Deal Coins', icon: Coins },
   { href: '/dashboard/cashback', label: 'Cashback', icon: Percent },
   { href: '/dashboard/refunds', label: 'My Refunds', icon: RotateCcw },
   { href: '/dashboard/warranties', label: 'Warranties', icon: ShieldCheck },
