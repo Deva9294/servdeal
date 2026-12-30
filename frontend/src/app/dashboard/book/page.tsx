@@ -387,7 +387,7 @@ function BookForm() {
               <p className="font-semibold text-slate-900">Use Deal Coins</p>
               <span className="text-xs text-slate-600">Balance: {dealCoinBalance.toLocaleString('en-IN')}</span>
             </div>
-            <p className="text-xs text-slate-600">1,000 coins minimum · 100 coins = ₹1 · maximum 20% of booking payable amount.</p>
+            <p className="text-xs text-slate-600">1,000 coins minimum · 100 coins = ₹1 · maximum 20% of booking payable amount. Coins stay reserved while a PayU retry is available; they return when the failed booking is removed.</p>
             <Input
               type="number"
               min="0"
