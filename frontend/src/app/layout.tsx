@@ -16,9 +16,9 @@ export const metadata: Metadata = {
   description: 'Discover active local services, compare available professionals and manage bookings with ServDeal.',
   keywords: ['home services', 'local professionals', 'service booking', 'ServDeal'],
   icons: {
-    icon: [{ url: '/favicon.png', type: 'image/png', sizes: '64x64' }],
-    shortcut: [{ url: '/favicon.png', type: 'image/png', sizes: '64x64' }],
-    apple: [{ url: '/favicon.png', type: 'image/png', sizes: '64x64' }],
+    icon: [{ url: '/favicon.png?v=20261230', type: 'image/png', sizes: '64x64' }],
+    shortcut: [{ url: '/favicon.png?v=20261230', type: 'image/png', sizes: '64x64' }],
+    apple: [{ url: '/favicon.png?v=20261230', type: 'image/png', sizes: '64x64' }],
   },
   verification: {
     google: 'pk5_eaVyybHjzd-Z80vsqn1W_KQkGD0h5igmLeioSV0',
