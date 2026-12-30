@@ -117,14 +117,8 @@ export const upsertProfile = catchAsync(async (req, res) => {
     shopPhoto: profile.shopPhoto || '',
     profilePicture: profile.profilePicture || '',
     shopAddress: profile.shopAddress || undefined,
-    bankDetails: profile.bankDetails
-      ? {
-          accountName: profile.bankDetails.accountHolderName,
-          accountNumber: profile.bankDetails.accountNumber,
-          ifsc: profile.bankDetails.ifscCode,
-          upiId: profile.bankDetails.upiId,
-        }
-      : undefined,
+    // Bank details live only on the canonical Provider record. Never overwrite
+    // them from the legacy ProviderProfile during routine profile saves.
     // Provider KYC is approved on the canonical Provider record by Admin.
     // A routine ProviderProfile edit must not downgrade that independent approval.
     verificationStatus: requestVerification
