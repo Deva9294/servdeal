@@ -14,6 +14,8 @@ import {
 } from '../services/paymentService.js';
 import { getBookingPaymentFailurePatch, PAYU_RETRYABLE_STATUSES } from '../services/paymentStateService.js';
 import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
+import { awardFirstPaidBookingReferral } from './referralController.js';
+import { isBookingFullyPaidForReferral } from '../utils/referralEligibility.js';
 
 // Create PayU order for a completed booking (post-service payment)
 const pushPaymentTimeline = (booking, note) => {
@@ -69,6 +71,9 @@ const reconcilePaidBooking = async (payment, io) => {
   if (payment.metadata?.paymentStage !== 'final') await dispatchPaidBookingToProvider(booking, io);
   await notifyCustomerPaymentSuccess(booking, payment, io);
   await creditProviderEarningForBooking(booking._id);
+  if (isBookingFullyPaidForReferral(booking)) {
+    await awardFirstPaidBookingReferral({ customerId: booking.customer, bookingId: booking._id, io });
+  }
   return booking;
 };
 
@@ -853,35 +858,10 @@ export const payuCallback = catchAsync(async (req, res) => {
       await creditWallet({ userId: payment.user, paymentId: payment._id, amount: Number(payment.amount), gateway: 'payu', gatewayOrderId: payment.gatewayOrderId, gatewayPaymentId: String(mihpayid || ''), description: 'Wallet top-up via PayU', processedBy: 'payu_callback', ip: req.ip, userAgent: req.get('user-agent') });
       return res.redirect(clientUrl + '/dashboard/wallet?payment=success');
     }
-    const booking = await Booking.findByIdAndUpdate(
-      payment.metadata?.bookingId,
-      { paymentStatus: 'paid', payuTxnId: String(mihpayid) },
-      { returnDocument: 'after' }
-    );
-    if (booking) {
-      if (payment.metadata?.paymentStage !== 'final') {
-        // Restore a hidden failed booking if PayU later confirms the payment.
-        booking.deletedAt = null;
-        booking.deletedBy = null;
-        booking.deletionReason = '';
-      }
-      if (payment.metadata?.paymentStage === 'final') {
-        booking.finalPaymentStatus = 'paid';
-      } else {
-        booking.advancePaymentStatus = 'paid';
-        booking.paymentStatus = 'paid';
-      }
-      if (payment.metadata?.paymentStage !== 'final') {
-        await dispatchPaidBookingToProvider(booking, req.app.get('io'));
-      }
-      booking.timeline ||= [];
-      pushPaymentTimeline(booking, 'Payment received via PayU callback');
-      await booking.save();
-      await creditProviderEarningForBooking(booking._id);
-      const io = req.app.get('io');
-      await notifyCustomerPaymentSuccess(booking, payment, io);
-      return res.redirect(`${clientUrl}/dashboard/bookings/success/${booking._id}`);
-    }
+    const booking = await reconcilePaidBooking(claimedPayment, req.app.get('io'));
+    return booking
+      ? res.redirect(`${clientUrl}/dashboard/bookings/success/${booking._id}`)
+      : res.redirect(`${clientUrl}/dashboard?payment=failed`);
   }
 
   return res.redirect(`${clientUrl}/dashboard?payment=failed`);
