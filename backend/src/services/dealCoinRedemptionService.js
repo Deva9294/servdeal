@@ -56,6 +56,7 @@ export const redeemDealCoinsForBooking = async ({ userId, bookingId, payableAmou
         outcome = { redeemed: false, reason: 'booking_amount_below_minimum_or_20_percent_cap' };
         return;
       }
+
       // Force concurrent redemptions for one customer to contend on the same
       // document. MongoDB transaction retries then re-read the updated ledger.
       const lock = await User.updateOne(
@@ -96,11 +97,6 @@ export const redeemDealCoinsForBooking = async ({ userId, bookingId, payableAmou
       redeemed: true, duplicate: true, coins: existing.coins,
       discountAmount: dealCoinWalletValue(existing.coins), transactionId: existing.transactionId,
     };
-  } catch (error) {
-    if (error?.code !== 11000) throw error;
-    const existing = await DealCoinTransaction.findOne({ booking: bookingId, type: 'refund' }).lean();
-    if (!existing) throw error;
-    outcome = { refunded: true, duplicate: true, coins: existing.coins, transactionId: existing.transactionId };
   } finally {
     await session.endSession();
   }
@@ -137,6 +133,11 @@ export const refundRedeemedDealCoins = async ({ userId, bookingId, reason = 'Boo
       }], { session });
       outcome = { refunded: true, coins: debit.coins, transactionId: created[0].transactionId };
     });
+  } catch (error) {
+    if (error?.code !== 11000) throw error;
+    const existing = await DealCoinTransaction.findOne({ booking: bookingId, type: 'refund' }).lean();
+    if (!existing) throw error;
+    outcome = { refunded: true, duplicate: true, coins: existing.coins, transactionId: existing.transactionId };
   } finally {
     await session.endSession();
   }
