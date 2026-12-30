@@ -103,6 +103,7 @@ export const getNearbyWorkers = catchAsync(async (req, res) => {
 
   const workers = await Worker.find({
     availableForWork: true,
+    verificationStatus: 'verified',
     location: {
       $near: {
         $geometry: { type: 'Point', coordinates: [lng, lat] },
