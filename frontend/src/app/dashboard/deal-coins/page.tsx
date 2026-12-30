@@ -59,7 +59,7 @@ export default function DealCoinsPage() {
         </Card>
         <Card className="flex items-start gap-3 p-5">
           <div className="rounded-xl bg-green-50 p-3 text-green-600"><Wallet className="h-6 w-6" /></div>
-          <div><h2 className="font-semibold text-brand-navy">Wallet conversion value</h2><p className="mt-1 text-sm text-slate-600">100 coins = ₹1. Redeem from eligible bookings: minimum 1,000 coins, up to 20% of the payable amount.</p></div>
+          <div><h2 className="font-semibold text-brand-navy">Booking redemption</h2><p className="mt-1 text-sm text-slate-600">100 coins = ₹1. Redeem from eligible bookings: minimum 1,000 coins, up to 20% of the payable amount.</p></div>
         </Card>
       </div>
 
