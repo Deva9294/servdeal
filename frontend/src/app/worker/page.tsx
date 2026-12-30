@@ -30,8 +30,10 @@ export default function WorkerPage() {
   const [locationUpdating, setLocationUpdating] = useState(false);
 
   const loadData = useCallback(async () => {
-    const [skillsRes, profileRes] = await Promise.all([api.get('/skills'), api.get('/workers/me')]);
+    const skillsRes = await api.get('/skills');
     setSkills(skillsRes.data.skills || []);
+    let profileRes;
+    try { profileRes = await api.get('/workers/me'); } catch { setData(null); return; }
     const payload = profileRes.data as DashboardData;
     setData(payload);
     setSelectedSkills((payload.worker.skills || []).map((skill) => skill._id));
@@ -46,6 +48,8 @@ export default function WorkerPage() {
     if (!navigator.geolocation) return reject(new Error('GPS is not supported on this device.'));
     navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   });
+
+  const createProfile = async () => { try { const pos = await getGps(); await api.post('/workers/register', { skills: selectedSkills, experienceYears: Number(experienceYears), expectedDailyWage: Number(expectedDailyWage), availabilityType: 'daily', workingRadiusKm: Number(workingRadiusKm), location: { type: 'Point', coordinates: [pos.coords.longitude, pos.coords.latitude] } }); await loadData(); toast.success('Worker profile created. Complete KYC for verification.'); } catch (err: unknown) { const e = err as { response?: { data?: { message?: string } } }; toast.error(e.response?.data?.message || (err instanceof Error ? err.message : 'Registration failed.')); } };
 
   const updateGps = async () => {
     setLocationUpdating(true);
@@ -89,7 +93,7 @@ export default function WorkerPage() {
   };
 
   if (loading) return <div className="p-6 text-sm text-slate-500">Loading your Worker workspace...</div>;
-  if (!data) return <Card className="p-8 text-center"><h1 className="text-xl font-bold text-brand-navy">Worker profile not found</h1><p className="mt-2 text-sm text-slate-500">Register your worker profile to start finding work.</p><Link href="/worker/register"><Button className="mt-4">Create profile</Button></Link></Card>;
+  if (!data) return <Card className="space-y-5 p-6"><h1 className="text-xl font-bold text-brand-navy">Create your Worker profile</h1><p className="text-sm text-slate-500">Select your work skills, experience, expected wage and travel range. GPS is required to discover nearby work.</p><div className="flex flex-wrap gap-2">{skills.map((skill) => { const active = selectedSkills.includes(skill._id); return <button key={skill._id} type="button" onClick={() => setSelectedSkills((old) => active ? old.filter((id) => id !== skill._id) : [...old, skill._id])} className={'rounded-full border px-3 py-2 text-sm ' + (active ? 'border-brand-orange bg-orange-50 text-brand-orange' : 'border-slate-200')}>{skill.name}</button>; })}</div><div className="grid gap-3 sm:grid-cols-3"><label className="text-sm">Experience years<input className="mt-1 w-full rounded-xl border p-2" type="number" value={experienceYears} onChange={(e) => setExperienceYears(e.target.value)} /></label><label className="text-sm">Daily wage ₹<input className="mt-1 w-full rounded-xl border p-2" type="number" value={expectedDailyWage} onChange={(e) => setExpectedDailyWage(e.target.value)} /></label><label className="text-sm">Travel range km<input className="mt-1 w-full rounded-xl border p-2" type="number" min="1" max="100" value={workingRadiusKm} onChange={(e) => setWorkingRadiusKm(e.target.value)} /></label></div><Button onClick={createProfile} disabled={selectedSkills.length === 0}>Create worker profile using GPS</Button></Card>;
 
   const worker = data.worker;
   const balance = data.wallet?.balance || 0;
