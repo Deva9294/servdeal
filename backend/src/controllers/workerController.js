@@ -47,6 +47,7 @@ export const getMyWorkerProfile = catchAsync(async (req, res) => {
   const worker = await Worker.findOne({ user: req.user._id }).populate('skills', 'name category kind');
   if (!worker) throw new AppError('Worker profile not found', 404);
   const completedWorkCount = await JobPost.countDocuments({ applicants: worker._id, status: 'completed' });
+  await Wallet.findOneAndUpdate({ user: req.user._id }, { $setOnInsert: { user: req.user._id, role: 'worker', balance: 0, pendingBalance: 0, totalEarnings: 0, totalWithdrawn: 0 } }, { upsert: true, returnDocument: 'after' });
   const WalletTransaction = (await import('../models/WalletTransaction.js')).default;
   const [walletUser, transactions] = await Promise.all([Wallet.findOne({ user: req.user._id }).select('balance pendingBalance totalEarnings totalWithdrawn'), WalletTransaction.find({ user: req.user._id }).sort('-createdAt').limit(30).select('amount type status description createdAt transactionId')]);
   const safeWorker = worker.toObject();
