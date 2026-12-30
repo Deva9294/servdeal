@@ -171,3 +171,29 @@ export const uploadWorkerDocument = catchAsync(async (req, res) => {
   await worker.save();
   res.status(201).json({ success: true, document: { type, url: result.secure_url, status: 'pending' } });
 });
+
+
+export const getWorkerEarnings = catchAsync(async (req, res) => {
+  const worker = await Worker.findOne({ user: req.user._id });
+  if (!worker) throw new AppError('Worker profile not found', 404);
+  const User = (await import('../models/User.js')).default;
+  const WalletTransaction = (await import('../models/WalletTransaction.js')).default;
+  const [user, transactions] = await Promise.all([
+    User.findById(req.user._id).select('walletBalance'),
+    WalletTransaction.find({ user: req.user._id, status: 'success' }).sort('-createdAt').limit(100).lean(),
+  ]);
+  const credits = transactions.filter((tx) => ['credit', 'refund'].includes(tx.type));
+  const total = credits.reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startWeek = new Date(startToday);
+  startWeek.setDate(startWeek.getDate() - ((startWeek.getDay() + 6) % 7));
+  const startMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const sumSince = (start) => credits.filter((tx) => new Date(tx.createdAt) >= start).reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+  res.json({
+    success: true,
+    walletBalance: Number(user?.walletBalance || 0),
+    earnings: { total, today: sumSince(startToday), thisWeek: sumSince(startWeek), thisMonth: sumSince(startMonth) },
+    transactions: transactions.map((tx) => ({ _id: String(tx._id), transactionId: tx.transactionId, description: tx.description, date: tx.createdAt, amount: tx.amount, type: tx.type, status: tx.status })),
+  });
+});
