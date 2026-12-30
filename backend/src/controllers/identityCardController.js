@@ -5,7 +5,7 @@ import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 
 const roleMeta = {
-  provider: { prefix: 'PROV', label: 'SERVICE PROVIDER', title: 'Verified Service Provider' },
+  provider: { prefix: 'PROV', label: 'SERVICE PROVIDER', title: 'Service Provider' },
   worker: { prefix: 'WRK', label: 'SKILLED WORKER', title: 'Skilled Worker' },
   employee: { prefix: 'EMP', label: 'EMPLOYEE', title: 'ServDeal Employee' },
 };
@@ -24,12 +24,12 @@ export const getMyIdentityCard = catchAsync(async (req, res) => {
   if (user.role === 'provider') {
     const provider = await Provider.findOne({ user: user._id }).select('fullName shopName skills categories experienceYears verificationStatus shopLocationVerificationStatus shopAddress');
     if (!provider) throw new AppError('Complete your Provider profile before generating the ID Card.', 409);
-    details = { designation: roleMeta.provider.title, organisation: provider.shopName || 'Independent Service Provider', skills: provider.skills || [], categories: provider.categories || [], experienceYears: provider.experienceYears || 0, address: provider.shopAddress || {} };
+    details = { designation: roleMeta.provider.title, organisation: provider.shopName || 'Independent Service Provider', photo: provider.profilePicture || user.avatar || '', skills: provider.skills || [], categories: provider.categories || [], experienceYears: provider.experienceYears || 0, address: provider.shopAddress || {} };
     verificationStatus = provider.verificationStatus === 'verified' && provider.shopLocationVerificationStatus === 'verified' ? 'verified' : provider.verificationStatus || 'pending_verification';
   } else if (user.role === 'worker') {
     const worker = await Worker.findOne({ user: user._id }).populate('skills', 'name');
     if (!worker) throw new AppError('Complete your Worker profile before generating the ID Card.', 409);
-    details = { designation: roleMeta.worker.title, organisation: 'ServDeal Worker Network', skills: (worker.skills || []).map((skill) => skill.name), experienceYears: worker.experienceYears || 0, address: worker.address || {} };
+    details = { designation: roleMeta.worker.title, organisation: 'ServDeal Worker Network', photo: worker.profilePicture || user.avatar || '', skills: (worker.skills || []).map((skill) => skill.name), experienceYears: worker.experienceYears || 0, address: worker.address || {} };
     verificationStatus = worker.verificationStatus || 'pending';
   } else {
     details = { designation: roleMeta.employee.title, organisation: 'ServDeal Solution Pvt Ltd', skills: [], experienceYears: 0, address: { city: user.city || '', state: user.state || '' } };
@@ -42,9 +42,9 @@ export const getMyIdentityCard = catchAsync(async (req, res) => {
     name: user.name,
     email: user.email,
     phone: user.phone,
-    photo: user.avatar || '',
+    photo: details.photo || user.avatar || '',
     signature: user.identityCardSignature || '',
-    issuedAt: user.identityCardIssuedAt || user.createdAt,
+    issuedAt: user.identityCardIssuedAt || null,
     verificationStatus,
     ...details,
   } });
