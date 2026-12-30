@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Booking from '../models/Booking.js';
+import User from '../models/User.js';
 import DealCoinTransaction from '../models/DealCoinTransaction.js';
 import { dealCoinWalletValue } from '../utils/dealCoinRules.js';
 
@@ -53,6 +54,17 @@ export const redeemDealCoinsForBooking = async ({ userId, bookingId, payableAmou
       const coins = Math.min(requested, maxCoins);
       if (coins < MIN_DEAL_COIN_REDEMPTION) {
         outcome = { redeemed: false, reason: 'booking_amount_below_minimum_or_20_percent_cap' };
+        return;
+      }
+      // Force concurrent redemptions for one customer to contend on the same
+      // document. MongoDB transaction retries then re-read the updated ledger.
+      const lock = await User.updateOne(
+        { _id: userId },
+        { $inc: { dealCoinLedgerVersion: 1 } },
+        { session }
+      );
+      if (!lock.matchedCount) {
+        outcome = { redeemed: false, reason: 'customer_not_found' };
         return;
       }
       const available = await getAvailableCoins(userId, session);
