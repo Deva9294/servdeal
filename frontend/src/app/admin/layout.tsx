@@ -2,7 +2,7 @@
 
 import {
   LayoutDashboard, Users, Wrench, Calendar, DollarSign, Star, FileText, Bell, Settings, Ticket, LogOut, Wallet, Receipt, AlertTriangle,
-  RotateCcw, ShieldCheck, BarChart3,
+  RotateCcw, ShieldCheck, BarChart3, HardHat,
 } from 'lucide-react';
 import { DashboardSidebar } from '@/components/layout/DashboardSidebar';
 import { Input } from '@/components/ui/Input';
@@ -22,6 +22,8 @@ const baseNavItems = [
   { href: '/admin/bookings', label: 'Bookings', icon: Calendar },
   { href: '/admin/earnings', label: 'Earnings', icon: DollarSign },
   { href: '/admin/provider-payouts', label: 'Provider Payouts', icon: Wallet },
+  { href: '/admin/workers', label: 'Worker KYC Review', icon: HardHat },
+  { href: '/admin/worker-payouts', label: 'Worker Payouts', icon: Wallet },
   { href: '/admin/reviews', label: 'Reviews', icon: Star },
   { href: '/admin/wallet/transactions', label: 'Wallet Transactions', icon: Wallet },
   { href: '/admin/wallet/payment-logs', label: 'Payment Logs', icon: Receipt },
