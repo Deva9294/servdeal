@@ -17,12 +17,6 @@ services:
         value: https://servdeal-backend.onrender.com
       - key: OTP_EXPOSE_IN_RESPONSE
         value: false
-      - key: SMS_PROVIDER
-        sync: false
-      - key: MSG91_AUTH_KEY
-        sync: false
-      - key: MSG91_OTP_TEMPLATE_ID
-        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: CLOUDINARY_CLOUD_NAME
