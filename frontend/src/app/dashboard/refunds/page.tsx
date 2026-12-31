@@ -1,13 +1,37 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { RotateCcw, Clock, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import api from '@/lib/api';
 
 export default function RefundsPage() {
   const [status, setStatus] = useState('all');
+  const [bookingId, setBookingId] = useState('');
+  const [reason, setReason] = useState('');
+  const queryClient = useQueryClient();
+
+  const { data: bookings = [] } = useQuery({
+    queryKey: ['refund-eligible-bookings'],
+    queryFn: async () => {
+      const res = await api.get('/bookings/my?status=all');
+      return (res.data.data || []).filter((b: { _id: string; status: string; paymentStatus?: string; advancePaymentStatus?: string; finalPaymentStatus?: string; refundedAmount?: number; refundReservedAmount?: number; walletPaidAmount?: number; onlinePaidAmount?: number; advanceAmount?: number; finalAmount?: number }) => {
+        const paid = b.paymentStatus === 'paid' || b.advancePaymentStatus === 'paid' || b.finalPaymentStatus === 'paid';
+        const collected = Number(b.walletPaidAmount || 0) + Number(b.onlinePaidAmount || 0) + (b.finalPaymentStatus === 'paid' ? Math.max(0, Number(b.finalAmount || 0) - Number(b.advanceAmount || 0)) : 0);
+        return paid && !['completed', 'paid'].includes(b.status) && collected > Number(b.refundedAmount || 0) + Number(b.refundReservedAmount || 0);
+      });
+    },
+  });
+
+  const requestMutation = useMutation({
+    mutationFn: () => api.post('/refunds/request', { bookingId, reason: reason.trim() }),
+    onSuccess: () => {
+      setBookingId(''); setReason('');
+      queryClient.invalidateQueries({ queryKey: ['refunds'] });
+      queryClient.invalidateQueries({ queryKey: ['refund-eligible-bookings'] });
+    },
+  });
 
   const { data: refunds, isLoading } = useQuery({
     queryKey: ['refunds', status],
@@ -48,6 +72,22 @@ export default function RefundsPage() {
         <h1 className="text-2xl font-bold text-slate-900">My Refunds</h1>
         <p className="text-slate-500">Track your refund requests and status</p>
       </div>
+
+      <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="font-semibold text-slate-900">Request a refund</h2>
+        <p className="mt-1 text-sm text-slate-500">Choose a paid booking that has not been completed and explain the issue. Approved refunds are credited to your ServDeal wallet.</p>
+        <div className="mt-4 grid gap-3 md:grid-cols-[1fr_1.5fr_auto]">
+          <select value={bookingId} onChange={(e) => setBookingId(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800">
+            <option value="">Select eligible booking</option>
+            {bookings.map((b: { _id: string; bookingId: string; category?: string }) => <option key={b._id} value={b._id}>{b.bookingId} · {b.category || 'Service booking'}</option>)}
+          </select>
+          <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} placeholder="Reason for refund request" className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800" />
+          <button onClick={() => requestMutation.mutate()} disabled={!bookingId || reason.trim().length < 5 || requestMutation.isPending} className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{requestMutation.isPending ? 'Submitting…' : 'Submit request'}</button>
+        </div>
+        {requestMutation.isError && <p role="alert" className="mt-2 text-sm text-red-600">{(requestMutation.error as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Could not submit refund request.'}</p>}
+        {requestMutation.isSuccess && <p role="status" className="mt-2 text-sm text-emerald-700">Refund request submitted for Admin review.</p>}
+        {!bookings.length && <p className="mt-2 text-xs text-slate-500">No eligible paid bookings are currently available for a refund request.</p>}
+      </section>
 
       <div className="mb-4 flex gap-2">
         {['all', 'pending', 'approved', 'processing', 'completed', 'rejected'].map((s) => (
