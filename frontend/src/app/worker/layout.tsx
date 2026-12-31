@@ -83,7 +83,7 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
             <p className="text-sm text-slate-500">Welcome back, {displayName}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <button aria-label="Notifications" className="relative rounded-xl p-2 hover:bg-slate-100">
+            <button aria-label="Notifications" onClick={() => router.push('/worker/notifications')} className="relative rounded-xl p-2 hover:bg-slate-100">
               <BellIcon className="h-5 w-5" />
             </button>
             {user?.avatar ? (
