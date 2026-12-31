@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ import { formatCurrency } from '@/lib/utils';
 import api from '@/lib/api';
 import { payWithPayU } from '@/lib/payu';
 import { getSocket } from '@/lib/socket';
+import { playServDealSound } from '@/lib/notificationSound';
 import { CheckCircle, Circle, ShieldCheck } from 'lucide-react';
 
 const timeline = [
@@ -34,6 +35,24 @@ export default function BookingDetailPage() {
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
   const [otpRequesting, setOtpRequesting] = useState<'start' | 'completion' | null>(null);
   const [otpNotice, setOtpNotice] = useState('');
+
+  const previousStatusRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!booking?.status) return;
+    const previous = previousStatusRef.current;
+    previousStatusRef.current = booking.status;
+    if (!previous || previous === booking.status) return;
+    const soundByStatus: Record<string, 'booking_accepted' | 'on_the_way' | 'arrived' | 'completed'> = {
+      upcoming: 'booking_accepted',
+      on_the_way: 'on_the_way',
+      arrived: 'arrived',
+      completed: 'completed',
+    };
+    const sound = soundByStatus[booking.status];
+    if (sound) playServDealSound(sound);
+  }, [booking?.status]);
+
 
   const { data: booking, isLoading } = useQuery({
     queryKey: ['booking', id],
