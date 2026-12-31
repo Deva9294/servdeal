@@ -1,7 +1,7 @@
 'use client';
 
 import { MapContainer, TileLayer, CircleMarker, Popup, Polyline, Marker, useMap } from 'react-leaflet';
-import { divIcon } from 'leaflet';
+import { divIcon, type LeafletEvent } from 'leaflet';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 type Props = {
@@ -23,7 +23,7 @@ function FitBounds({ points, followPosition }: { points: [number, number][]; fol
   const pauseFollowUntil = useRef(0);
 
   useEffect(() => {
-    const pauseFollow = (event: L.LeafletEvent) => {
+    const pauseFollow = (event: LeafletEvent) => {
       if (event.originalEvent) pauseFollowUntil.current = Date.now() + 12000;
     };
     map.on('dragstart zoomstart', pauseFollow);
