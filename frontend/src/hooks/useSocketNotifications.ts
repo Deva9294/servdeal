@@ -35,6 +35,12 @@ export function useSocketNotifications() {
 
     socket.emit('join:user', user.id);
 
+    socket.on('booking:new', (booking: { bookingId?: string }) => {
+      if (user.role !== 'provider') return;
+      playServDealSound('booking_accepted');
+      toast.success(`New booking request received${booking.bookingId ? ` · #${booking.bookingId}` : ''}`, { duration: 6000 });
+    });
+
     socket.on('notification', ({ title, message, type }: { title: string; message: string; type?: string }) => {
       const soundEvent = getServDealSoundEvent(`${type || ''} ${title} ${message}`);
       playServDealSound(soundEvent);
