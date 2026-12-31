@@ -9,16 +9,12 @@
   "orientation": "portrait",
   "scope": "/",
   "lang": "en",
-  "categories": [
-    "business",
-    "lifestyle",
-    "utilities"
-  ],
+  "categories": ["business", "lifestyle", "utilities"],
   "icons": [
     {
-      "src": "/favicon.png?v=20261231",
-      "sizes": "64x64",
-      "type": "image/png",
+      "src": "/servdeal-logo.jpg?v=20261231-2",
+      "sizes": "192x192",
+      "type": "image/jpeg",
       "purpose": "any"
     }
   ],
@@ -28,26 +24,14 @@
       "short_name": "Book",
       "description": "Quickly book a home service",
       "url": "/services",
-      "icons": [
-        {
-          "src": "/favicon.png?v=20261231",
-          "sizes": "64x64",
-          "type": "image/png"
-        }
-      ]
+      "icons": [{ "src": "/servdeal-logo.jpg?v=20261231-2", "sizes": "192x192", "type": "image/jpeg" }]
     },
     {
       "name": "My Bookings",
       "short_name": "Bookings",
       "description": "View your upcoming bookings",
       "url": "/dashboard/bookings",
-      "icons": [
-        {
-          "src": "/favicon.png?v=20261231",
-          "sizes": "64x64",
-          "type": "image/png"
-        }
-      ]
+      "icons": [{ "src": "/servdeal-logo.jpg?v=20261231-2", "sizes": "192x192", "type": "image/jpeg" }]
     }
   ]
 }

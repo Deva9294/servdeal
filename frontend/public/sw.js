@@ -1,5 +1,5 @@
-const CACHE_NAME = 'servdeal-v5';
-const OFFLINE_ASSETS = ['/manifest.json', '/favicon.png?v=20261231'];
+const CACHE_NAME = 'servdeal-v6-brand-icon';
+const OFFLINE_ASSETS = ['/manifest.json', '/servdeal-logo.jpg?v=20261231-2'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -21,12 +21,9 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
-
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_next/')) return;
-
-  // Always request fresh HTML so deployments never mix old cached pages with new JS chunks.
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(async () => {
@@ -39,8 +36,6 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-
-  // Cache only small, same-origin static assets; never cache application documents or scripts.
   if (request.destination === 'image' || request.destination === 'font') {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
@@ -59,8 +54,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || 'ServDeal', {
       body: data.body || 'You have a new notification',
-      icon: '/favicon.png?v=20261231',
-      badge: '/favicon.png?v=20261231',
+      icon: '/servdeal-logo.jpg?v=20261231-2',
+      badge: '/servdeal-logo.jpg?v=20261231-2',
       tag: data.tag || 'general',
       data: data.data || {},
       actions: data.actions || [],
