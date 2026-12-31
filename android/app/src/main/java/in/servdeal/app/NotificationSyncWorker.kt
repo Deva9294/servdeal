@@ -6,6 +6,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.media.AudioAttributes
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -53,7 +55,15 @@ class NotificationSyncWorker(context: Context, params: WorkerParameters) : Corou
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "ServDeal updates", NotificationManager.IMPORTANCE_DEFAULT))
+            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "ServDeal alerts", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Payment, booking and worker job updates"
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 180, 90, 180)
+                setSound(Settings.System.DEFAULT_NOTIFICATION_URI, AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build())
+            })
         }
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
         val pending = intent?.let { PendingIntent.getActivity(context, id, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
@@ -81,7 +91,7 @@ class NotificationSyncWorker(context: Context, params: WorkerParameters) : Corou
     companion object {
         private const val PREFS = "servdeal_notification_sync"
         private const val KEY_LAST_SYNC = "last_sync_at"
-        private const val CHANNEL_ID = "servdeal_updates"
+        private const val CHANNEL_ID = "servdeal_updates_v2"
 
         fun schedule(context: Context) {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
