@@ -13,6 +13,7 @@ type Application = {
   description?: string;
   city?: string;
   status: string;
+  applicationStatus?: 'pending' | 'accepted' | 'rejected';
   workType: string;
   paymentType: string;
   budgetMin?: number;
@@ -75,7 +76,9 @@ export default function WorkerApplicationsPage() {
                   <p className="mt-1 text-sm text-slate-600">{application.description || 'No description provided.'}</p>
                   <p className="mt-2 text-xs text-slate-500">{application.employer?.companyName || 'Employer'} · {application.city || 'Location not specified'}</p>
                 </div>
-                <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">Applied</span>
+                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${application.applicationStatus === 'accepted' ? 'bg-green-50 text-green-700' : application.applicationStatus === 'rejected' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>
+                  {application.applicationStatus === 'accepted' ? 'Accepted' : application.applicationStatus === 'rejected' ? 'Not selected' : 'Awaiting response'}
+                </span>
                 <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium capitalize text-slate-600">Job: {application.status}</span>
               </div>
               <div className="mt-4 flex flex-wrap gap-4 text-xs text-slate-500">
