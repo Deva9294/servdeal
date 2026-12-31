@@ -333,10 +333,10 @@ interface ServDealApi {
 object Api {
     val client: ServDealApi by lazy {
         val http = OkHttpClient.Builder()
-            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(45, java.util.concurrent.TimeUnit.SECONDS)
-            .writeTimeout(45, java.util.concurrent.TimeUnit.SECONDS)
-            .callTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+            .connectTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .writeTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(40, java.util.concurrent.TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .addInterceptor(Interceptor { chain ->
                 chain.proceed(chain.request().newBuilder().header("Accept", "application/json").build())
