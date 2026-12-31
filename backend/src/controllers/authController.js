@@ -11,6 +11,10 @@ import { sendEmailOtp as sendEmailOtpService, sendPasswordResetEmail } from '../
 import { normalizeIndianPhone } from '../utils/phone.js';
 import { normalizeEmail, isValidEmail, validateLoginInput, validateRegistrationInput, validateNewPassword } from '../utils/authValidation.js';
 
+const isRequestedRoleMatch = (userRole, requestedRole) => requestedRole === 'admin'
+  ? ['admin', 'superadmin'].includes(userRole)
+  : userRole === requestedRole;
+
 const sendTokens = (user, res) => {
   const payload = { id: user._id, role: user.role };
   const token = signAccessToken(payload);
@@ -79,7 +83,7 @@ export const register = catchAsync(async (req, res) => {
 export const login = catchAsync(async (req, res) => {
   const { email, password } = validateLoginInput(req.body);
   const requestedRole = String(req.body.role || '').trim();
-  const allowedRoles = ['customer', 'provider', 'worker', 'employer', 'employee'];
+  const allowedRoles = ['customer', 'provider', 'worker', 'employer', 'employee', 'admin'];
   if (requestedRole && !allowedRoles.includes(requestedRole)) throw new AppError('Invalid login role selected.', 400);
   const user = await User.findOne({ email }).select('+password');
   if (user?.deletedAt) throw new AppError('This account has been deleted.', 403);
@@ -87,7 +91,7 @@ export const login = catchAsync(async (req, res) => {
   if (!user || !user.password || !(await user.comparePassword(password))) {
     throw new AppError('Invalid email or password', 401);
   }
-  if (requestedRole && user.role !== requestedRole) throw new AppError(`This account is registered as ${user.role}. Please select the ${user.role} login.`, 403);
+  if (requestedRole && !isRequestedRoleMatch(user.role, requestedRole)) throw new AppError(`This account is registered as ${user.role}. Please select the ${user.role} login.`, 403);
   return sendTokens(user, res);
 });
 
@@ -131,9 +135,9 @@ export const verifyOtpLogin = catchAsync(async (req, res) => {
   const user = await User.findOne({ email }).select('+otp +otpExpires');
   if (!user) throw new AppError('Invalid or expired OTP', 400);
   const requestedRole = String(req.body.role || '').trim();
-  const allowedRoles = ['customer', 'provider', 'worker', 'employer', 'employee'];
+  const allowedRoles = ['customer', 'provider', 'worker', 'employer', 'employee', 'admin'];
   if (requestedRole && !allowedRoles.includes(requestedRole)) throw new AppError('Invalid login role selected.', 400);
-  if (requestedRole && user.role !== requestedRole) throw new AppError(`This account is registered as ${user.role}. Please select the ${user.role} login.`, 403);
+  if (requestedRole && !isRequestedRoleMatch(user.role, requestedRole)) throw new AppError(`This account is registered as ${user.role}. Please select the ${user.role} login.`, 403);
   if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
   if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
   const valid = await verifyOTP(user, otp);
@@ -295,7 +299,7 @@ export const googleLogin = catchAsync(async (req, res) => {
   const email = String(claims.email).trim().toLowerCase();
   let user = await User.findOne({ $or: [{ googleId: String(claims.sub) }, { email }] });
   if (user) {
-    if (role && user.role !== role) throw new AppError(`This account is registered as ${user.role}. Please select the ${user.role} login.`, 403);
+    if (role && !isRequestedRoleMatch(user.role, role)) throw new AppError(`This account is registered as ${user.role}. Please select the ${user.role} login.`, 403);
     if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
     if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
     if (user.googleId && user.googleId !== String(claims.sub)) {
@@ -312,6 +316,7 @@ export const googleLogin = catchAsync(async (req, res) => {
     return sendTokens(user, res);
   }
 
+  if (role === 'admin') throw new AppError('Admin accounts cannot be created through public Google sign-in.', 403);
   const normalizedPhone = normalizeIndianPhone(phone);
   if (!normalizedPhone) throw new AppError('Enter your 10-digit mobile number to create a new account.', 400);
   if (await User.findOne({ phone: normalizedPhone })) {
