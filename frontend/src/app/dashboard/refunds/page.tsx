@@ -18,7 +18,9 @@ export default function RefundsPage() {
       const res = await api.get('/bookings/my?status=all');
       return (res.data.data || []).filter((b: { _id: string; status: string; paymentStatus?: string; advancePaymentStatus?: string; finalPaymentStatus?: string; refundedAmount?: number; refundReservedAmount?: number; walletPaidAmount?: number; onlinePaidAmount?: number; advanceAmount?: number; finalAmount?: number }) => {
         const paid = b.paymentStatus === 'paid' || b.advancePaymentStatus === 'paid' || b.finalPaymentStatus === 'paid';
-        const collected = Number(b.walletPaidAmount || 0) + Number(b.onlinePaidAmount || 0) + (b.finalPaymentStatus === 'paid' ? Math.max(0, Number(b.finalAmount || 0) - Number(b.advanceAmount || 0)) : 0);
+        const recordedAdvance = Number(b.walletPaidAmount || 0) + Number(b.onlinePaidAmount || 0);
+        const collectedAdvance = recordedAdvance > 0 ? recordedAdvance : (b.paymentStatus === 'paid' || b.advancePaymentStatus === 'paid' ? Number(b.advanceAmount || 0) : 0);
+        const collected = collectedAdvance + (b.finalPaymentStatus === 'paid' ? Math.max(0, Number(b.finalAmount || 0) - Number(b.advanceAmount || 0)) : 0);
         return paid && !['completed', 'paid'].includes(b.status) && collected > Number(b.refundedAmount || 0) + Number(b.refundReservedAmount || 0);
       });
     },
