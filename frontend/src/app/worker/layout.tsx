@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  LayoutDashboard, User, Briefcase, Wallet, Star, Clock, Bell, Settings, LogOut, Wrench,
+  LayoutDashboard, User, Briefcase, Wallet, Star, Clock, Bell, Settings, LogOut, Wrench, IdCard,
 } from 'lucide-react';
 import { DashboardSidebar } from '@/components/layout/DashboardSidebar';
 import { useRouter } from 'next/navigation';
@@ -13,6 +13,7 @@ import { useIdleTimer } from '@/hooks/useIdleTimer';
 const navItems = [
   { href: '/worker', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/worker/profile', label: 'My Profile', icon: User },
+  { href: '/worker/card', label: 'My ID Card', icon: IdCard },
   { href: '/worker/jobs', label: 'Find Jobs', icon: Briefcase },
   { href: '/worker/bookings', label: 'My Bookings', icon: Wrench },
   { href: '/worker/earnings', label: 'Earnings', icon: Wallet },
