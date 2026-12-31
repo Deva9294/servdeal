@@ -2,7 +2,7 @@
 
 import { MapContainer, TileLayer, CircleMarker, Popup, Polyline, Marker, useMap } from 'react-leaflet';
 import { divIcon } from 'leaflet';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 type Props = {
   center: [number, number];
@@ -17,17 +17,55 @@ type Props = {
 
 type RoadRoute = { positions: [number, number][]; distanceKm: number; durationMinutes: number };
 
-function FitBounds({ points }: { points: [number, number][] }) {
+function FitBounds({ points, followPosition }: { points: [number, number][]; followPosition?: [number, number] }) {
   const map = useMap();
+  const hasInitialFit = useRef(false);
+  const pauseFollowUntil = useRef(0);
+
+  useEffect(() => {
+    const pauseFollow = (event: L.LeafletEvent) => {
+      if (event.originalEvent) pauseFollowUntil.current = Date.now() + 12000;
+    };
+    map.on('dragstart zoomstart', pauseFollow);
+    return () => { map.off('dragstart zoomstart', pauseFollow); };
+  }, [map]);
+
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       map.invalidateSize();
-      if (points.length > 1) map.fitBounds(points, { padding: [44, 44], maxZoom: 16 });
-      else if (points.length === 1) map.setView(points[0], 15);
+      if (!hasInitialFit.current) {
+        if (points.length > 1) map.fitBounds(points, { padding: [48, 48], maxZoom: 15, animate: true, duration: 0.8 });
+        else if (points.length === 1) map.setView(points[0], 15, { animate: true });
+        hasInitialFit.current = true;
+        return;
+      }
+      // Follow fresh GPS fixes without repeatedly changing zoom. Respect manual map exploration.
+      if (followPosition && Date.now() > pauseFollowUntil.current) {
+        map.panTo(followPosition, { animate: true, duration: 0.8 });
+      }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [map, points]);
+  }, [map, points, followPosition?.[0], followPosition?.[1]]);
+
   return null;
+}
+
+function RecenterControl({ points, followPosition }: { points: [number, number][]; followPosition?: [number, number] }) {
+  const map = useMap();
+  const recenter = () => {
+    if (points.length > 1) map.fitBounds(points, { padding: [48, 48], maxZoom: 15, animate: true, duration: 0.8 });
+    else if (followPosition) map.setView(followPosition, 16, { animate: true });
+    else if (points.length === 1) map.setView(points[0], 15, { animate: true });
+  };
+  return (
+    <div className="leaflet-top leaflet-right sd-map-recenter-wrap">
+      <div className="leaflet-control">
+        <button type="button" onClick={recenter} className="sd-map-recenter" aria-label="Recenter live tracking map" title="Recenter map">
+          <span aria-hidden="true">◎</span><span>Recenter</span>
+        </button>
+      </div>
+    </div>
+  );
 }
 
 const escapeAttribute = (value: string) => value.replace(/[&<>"']/g, (char) => {
@@ -163,7 +201,7 @@ export function TrackingMap({
     () => providerPosition ? [center, providerPosition] : [center],
     [center, providerPosition]
   );
-  const fitPoints = route?.positions?.length ? route.positions : points;
+  const fitPoints = points;
   const roadDistance = route ? formatDistance(route.distanceKm) : null;
   const directDistance = providerPosition ? formatDistance(distanceBetween(providerPosition, center)) : null;
   const etaLabel = isArrived ? 'Arrived' : route ? `${route.durationMinutes} min`
@@ -177,15 +215,22 @@ export function TrackingMap({
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
-          <FitBounds points={fitPoints} />
+          <FitBounds points={fitPoints} followPosition={animatedProviderPosition || providerPosition} />
+          <RecenterControl points={fitPoints} followPosition={animatedProviderPosition || providerPosition} />
           <CircleMarker center={center} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }}>
             <Popup>Customer location</Popup>
           </CircleMarker>
           {providerPosition && (
-            <Polyline
-              positions={route?.positions || [providerPosition, center]}
-              pathOptions={{ color: '#ff7a00', weight: 6, opacity: 0.92, lineCap: 'round', lineJoin: 'round', ...(route ? {} : { dashArray: '9 9' }) }}
-            />
+            <>
+              <Polyline
+                positions={route?.positions || [providerPosition, center]}
+                pathOptions={{ color: '#0b1f4d', weight: 10, opacity: 0.12, lineCap: 'round', lineJoin: 'round' }}
+              />
+              <Polyline
+                positions={route?.positions || [providerPosition, center]}
+                pathOptions={{ color: '#ff7a00', weight: 6, opacity: 0.96, lineCap: 'round', lineJoin: 'round', className: 'sd-route-animated', ...(route ? { dashArray: '14 18' } : { dashArray: '8 12' }) }}
+              />
+            </>
           )}
           {markerPosition && (
             <Marker position={markerPosition} icon={markerIcon}>
