@@ -91,13 +91,10 @@ export function HeroSection() {
               <span className="ml-2 text-[11px] font-semibold tabular-nums text-slate-500">{String(active + 1).padStart(2, '0')} / 04</span>
             </div>
           </div>
-          <div className="relative min-h-[245px] overflow-hidden bg-[#eaf0f8] sm:min-h-full" onTouchStart={(event) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null; }} onTouchEnd={(event) => { const startX = touchStartX.current; const endX = event.changedTouches[0]?.clientX; touchStartX.current = null; if (startX === null || endX === undefined) return; const delta = endX - startX; if (Math.abs(delta) > 45) move(delta < 0 ? 1 : -1); }}>
-            {slides.map((slide, index) => (
-              <div key={slide.image} aria-hidden={active !== index} className={`absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none ${active === index ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
-                <img src={slide.image} alt={slide.alt} loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} className="h-full w-full object-contain" style={{ objectPosition: slide.position }} />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#f6f9ff]/35 via-transparent to-[#0b1f4d]/10 sm:from-[#f6f9ff]/10" />
-              </div>
-            ))}
+          <div className="relative flex min-h-[245px] items-center justify-center overflow-hidden bg-[#eaf0f8] sm:min-h-[490px]" onTouchStart={(event) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null; }} onTouchEnd={(event) => { const startX = touchStartX.current; const endX = event.changedTouches[0]?.clientX; touchStartX.current = null; if (startX === null || endX === undefined) return; const delta = endX - startX; if (Math.abs(delta) > 45) move(delta < 0 ? 1 : -1); }}>
+            <div key={current.image} className="relative flex w-full items-center justify-center">
+              <img src={current.image} alt={current.alt} loading="eager" fetchPriority="high" className="block h-auto w-full object-contain" style={{ objectPosition: current.position }} />
+            </div>
             <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#0b1f4d]/35 to-transparent sm:hidden" />
             <div className="absolute bottom-4 right-4 z-10 flex gap-2">
               <button type="button" aria-label="Previous slide" onClick={() => move(-1)} className="grid h-10 w-10 place-items-center rounded-full border border-white/70 bg-white/85 text-[#0b1f4d] shadow-lg backdrop-blur transition hover:bg-white"><ArrowLeft className="h-4 w-4" /></button>
