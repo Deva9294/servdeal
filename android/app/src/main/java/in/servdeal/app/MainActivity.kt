@@ -106,8 +106,7 @@ class ServViewModel : ViewModel() {
                 userRole = user.role ?: "customer"
                 loadBookings()
                 if (userRole == "provider") loadProviderProfile()
-                loadNotifications()
-                if (userRole == "customer" || userRole == "provider") loadWallet()
+                // Notifications and wallet are loaded once by ServDealApp's token observer.
                 FcmTokenRegistrar.refresh(context)
                 NotificationSyncWorker.schedule(context)
             } catch (_: Exception) {
@@ -129,8 +128,7 @@ class ServViewModel : ViewModel() {
         userRole = response.user?.role ?: "customer"
         loadBookings()
         if (userRole == "provider") loadProviderProfile()
-        loadNotifications()
-        if (userRole == "customer" || userRole == "provider") loadWallet()
+        // Notifications and wallet are loaded once by ServDealApp's token observer.
         FcmTokenRegistrar.refresh(context)
         NotificationSyncWorker.schedule(context)
         message = "Welcome to ServDeal."
