@@ -30,6 +30,8 @@ const jobPostSchema = new mongoose.Schema(
       default: 'open',
     },
     applicants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Worker' }],
+    acceptedApplicants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Worker' }],
+    rejectedApplicants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Worker' }],
   },
   { timestamps: true }
 );
