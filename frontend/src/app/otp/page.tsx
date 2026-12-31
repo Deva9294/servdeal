@@ -20,6 +20,7 @@ export default function OtpPage() {
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [countdown, setCountdown] = useState(0);
+  const requestedRole = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('role') || 'customer' : 'customer';
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -65,7 +66,11 @@ export default function OtpPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const { data } = await api.post('/auth/otp/verify', { email, otp });
+      const { data } = await api.post('/auth/otp/verify', { email, otp, role: requestedRole });
+      if (data.user?.role !== requestedRole) {
+        toast.error(`This email belongs to a ${data.user?.role || 'different'} account. Please return and select the correct role.`);
+        return;
+      }
       dispatch(setCredentials({ user: data.user, token: data.token }));
       const isProd = window.location.protocol === 'https:';
       const sameSite = isProd ? 'None' : 'Lax';
