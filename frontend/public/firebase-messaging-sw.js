@@ -17,8 +17,8 @@ messaging.onBackgroundMessage((payload) => {
   const title = data.title || payload.notification?.title || 'ServDeal';
   const options = {
     body: data.body || payload.notification?.body || 'You have a new update.',
-    icon: '/images/logo-mono.png',
-    badge: '/images/logo-mono.png',
+    icon: '/favicon.png?v=20261231',
+    badge: '/favicon.png?v=20261231',
     tag: data.notificationId || 'servdeal-update',
     data: { link: data.link || '/' },
   };
