@@ -25,7 +25,8 @@ export function HeroSection() {
       <div className="mx-auto max-w-7xl px-4 lg:px-6">
         <div className="sd-espresso relative isolate overflow-hidden rounded-[28px] border border-white/15 px-5 py-9 shadow-[0_24px_70px_rgba(11,31,77,.22)] sm:rounded-[32px] sm:px-10 sm:py-14">
           <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full border-[36px] border-white/5" />
-          <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 right-1/4 h-64 w-64 rounded-full bg-orange-400/15 blur-3xl" />\n          <div aria-hidden="true" className="pointer-events-none absolute -right-10 top-1/3 h-40 w-40 rounded-full border border-white/10 bg-white/[.03] blur-[1px]" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 right-1/4 h-64 w-64 rounded-full bg-orange-400/15 blur-3xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute -right-10 top-1/3 h-40 w-40 rounded-full border border-white/10 bg-white/[.03] blur-[1px]" />
           <div className="relative max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-orange-100">
               <Sparkles className="h-3.5 w-3.5" /> Your local service marketplace
