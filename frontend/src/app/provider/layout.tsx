@@ -68,8 +68,6 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
     else if (!isInitializing && isLoggedIn && user?.role !== 'provider') router.replace(user?.role === 'admin' || user?.role === 'superadmin' ? '/admin' : '/dashboard');
   }, [isLoggedIn, isInitializing, router, user?.role]);
 
-  if (isInitializing || !isLoggedIn || user?.role !== 'provider') return null;
-  const displayName = user?.name || 'Provider';
   const { data: providerBookings } = useQuery({
     queryKey: ['provider-bookings'],
     queryFn: async () => (await api.get('/bookings/provider')).data.data,
@@ -81,6 +79,8 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
     ? { ...item, badge: newBookingCount }
     : item);
 
+  if (isInitializing || !isLoggedIn || user?.role !== 'provider') return null;
+  const displayName = user?.name || 'Provider';
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 lg:flex-row">
       <ProviderJourneyTracker />
