@@ -26,6 +26,27 @@ type Worker = {
   location?: { coordinates?: number[] };
 };
 
+type JobApplicant = {
+  _id: string;
+  user?: { name?: string; phone?: string; city?: string };
+  experienceYears?: number;
+  expectedDailyWage?: number;
+  ratingAvg?: number;
+  skills?: Array<{ name?: string }>;
+};
+
+type EmployerJob = {
+  _id: string;
+  title: string;
+  status: string;
+  budgetMin?: number;
+  budgetMax?: number;
+  workerCount?: number;
+  applicants?: JobApplicant[];
+  acceptedApplicants?: Array<{ _id: string }>;
+  rejectedApplicants?: Array<{ _id: string }>;
+};
+
 const NearbyMap = dynamic(
   () => import('@/components/maps/NearbyMap').then((mod) => mod.NearbyMap),
   { ssr: false }
@@ -34,6 +55,8 @@ const NearbyMap = dynamic(
 export default function EmployerPage() {
   const [skills, setSkills] = useState<Skill[]>([]);
   const [workers, setWorkers] = useState<Worker[]>([]);
+  const [myJobs, setMyJobs] = useState<EmployerJob[]>([]);
+  const [updatingApplicant, setUpdatingApplicant] = useState<string | null>(null);
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [companyName, setCompanyName] = useState('');
   const [employerRegistered, setEmployerRegistered] = useState(false);
@@ -46,12 +69,14 @@ export default function EmployerPage() {
   const [message, setMessage] = useState('');
 
   const loadPageData = async () => {
-    const [skillsRes, employerRes] = await Promise.all([
+    const [skillsRes, employerRes, jobsRes] = await Promise.all([
       api.get('/skills'),
       api.get('/employers/me').catch(() => null),
+      api.get('/jobs/mine').catch(() => null),
     ]);
     setSkills(skillsRes.data.skills || []);
     setEmployerRegistered(Boolean(employerRes?.data?.employer));
+    setMyJobs((jobsRes?.data?.jobs || []) as EmployerJob[]);
 
     if (!navigator.geolocation) {
       setWorkers([]);
@@ -139,11 +164,29 @@ export default function EmployerPage() {
       toast.success('Job posted successfully.');
       setJobTitle('');
       setJobDescription('');
+      const jobsRes = await api.get('/jobs/mine').catch(() => null);
+      setMyJobs((jobsRes?.data?.jobs || []) as EmployerJob[]);
     } catch (err: unknown) {
       const error = err as { response?: { data?: { message?: string } } };
       const errMsg = error.response?.data?.message || 'Job post failed.';
       setMessage(errMsg);
       toast.error(errMsg);
+    }
+  };
+
+  const updateApplicant = async (jobId: string, workerId: string, action: 'accept' | 'reject') => {
+    const key = jobId + ':' + workerId;
+    setUpdatingApplicant(key);
+    try {
+      await api.patch('/jobs/' + jobId + '/applicants/' + workerId, { action });
+      toast.success(action === 'accept' ? 'Worker accepted successfully.' : 'Application rejected.');
+      const jobsRes = await api.get('/jobs/mine');
+      setMyJobs((jobsRes.data.jobs || []) as EmployerJob[]);
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { message?: string } } };
+      toast.error(error.response?.data?.message || 'Could not update this application.');
+    } finally {
+      setUpdatingApplicant(null);
     }
   };
 
@@ -237,6 +280,62 @@ export default function EmployerPage() {
           Post Job
         </Button>
         {!employerRegistered && <p className="mt-2 text-xs text-amber-700">Create your employer profile first to enable job posting.</p>}
+      </Card>
+
+      <Card className="p-6">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-brand-navy">My Posted Jobs & Applications</h2>
+            <p className="text-sm text-slate-500">Review applicants and accept or reject workers for your openings.</p>
+          </div>
+          <Button size="sm" variant="outline" onClick={async () => {
+            const jobsRes = await api.get('/jobs/mine').catch(() => null);
+            setMyJobs((jobsRes?.data?.jobs || []) as EmployerJob[]);
+          }}>Refresh</Button>
+        </div>
+        <div className="space-y-4">
+          {myJobs.map((job) => {
+            const acceptedIds = new Set((job.acceptedApplicants || []).map((item) => item._id));
+            const rejectedIds = new Set((job.rejectedApplicants || []).map((item) => item._id));
+            return (
+              <div key={job._id} className="rounded-2xl border border-slate-200 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold text-brand-navy">{job.title}</h3>
+                    <p className="text-xs text-slate-500">₹{job.budgetMin || 0}–₹{job.budgetMax || 0} · {job.applicants?.length || 0} applicants · {acceptedIds.size}/{job.workerCount || 1} selected</p>
+                  </div>
+                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold capitalize text-slate-600">{job.status}</span>
+                </div>
+                <div className="mt-3 space-y-2">
+                  {(job.applicants || []).map((applicant) => {
+                    const accepted = acceptedIds.has(applicant._id);
+                    const rejected = rejectedIds.has(applicant._id);
+                    const actionKey = job._id + ':' + applicant._id;
+                    return (
+                      <div key={applicant._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3">
+                        <div className="min-w-0">
+                          <p className="font-medium text-slate-800">{applicant.user?.name || 'Worker applicant'}</p>
+                          <p className="text-xs text-slate-500">{applicant.experienceYears || 0} years · ₹{applicant.expectedDailyWage || 0}/day · Rating {Number(applicant.ratingAvg || 0).toFixed(1)}</p>
+                          <p className="text-xs text-slate-500">{applicant.skills?.map((skill) => skill.name).filter(Boolean).join(', ') || applicant.user?.city || 'Skills not listed'}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {accepted ? <span className="text-xs font-semibold text-emerald-700">Accepted</span> : rejected ? <span className="text-xs font-semibold text-slate-500">Rejected</span> : (
+                            <>
+                              <Button size="sm" disabled={updatingApplicant === actionKey || job.status !== 'open'} onClick={() => void updateApplicant(job._id, applicant._id, 'accept')}>Accept</Button>
+                              <Button size="sm" variant="outline" disabled={updatingApplicant === actionKey || job.status !== 'open'} onClick={() => void updateApplicant(job._id, applicant._id, 'reject')}>Reject</Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {!job.applicants?.length && <p className="text-sm text-slate-500">No applications yet.</p>}
+                </div>
+              </div>
+            );
+          })}
+          {!myJobs.length && <p className="text-sm text-slate-500">You have not posted any jobs yet.</p>}
+        </div>
       </Card>
 
       <Card className="p-6">
