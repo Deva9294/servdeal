@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Apple, ArrowUpRight, Download, Mail, MapPin, Phone, Smartphone } from 'lucide-react';
+import { Apple, Mail, MapPin, Phone, Smartphone } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import { BRAND } from '@/lib/constants';
 
@@ -77,35 +77,15 @@ export function Footer() {
           <FooterLinks title="For professionals" links={professionalLinks} />
         </div>
 
-        <section aria-labelledby="footer-apps-title" className="mt-14 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.09] via-white/[0.045] to-white/[0.025] p-5 shadow-[0_22px_70px_rgba(0,0,0,0.18)] backdrop-blur-xl sm:p-7">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-xl">
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-orange-300">ServDeal on mobile</p>
-              <h2 id="footer-apps-title" className="mt-2 text-xl font-bold tracking-tight text-white sm:text-2xl">Your trusted services, one tap away.</h2>
-              <p className="mt-2 text-sm leading-6 text-white/60">We’re preparing the mobile app experience for Android and iOS. Official store and APK download links will appear here when releases are published.</p>
-            </div>
-            <div className="grid w-full gap-3 sm:grid-cols-2 lg:max-w-[470px]">
-              <div className="flex min-h-[82px] items-center gap-3 rounded-2xl border border-white/10 bg-[#071735]/70 px-4 py-3">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#ff7a00]/15 text-orange-300"><Smartphone className="h-5 w-5" /></span>
-                <span className="min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">Android app</span>
-                  <span className="mt-1 block text-sm font-semibold text-white">Coming soon</span>
-                  <span className="mt-0.5 block text-xs text-white/45">Official APK release</span>
-                </span>
-                <Download className="ml-auto h-4 w-4 shrink-0 text-white/35" />
-              </div>
-              <div className="flex min-h-[82px] items-center gap-3 rounded-2xl border border-white/10 bg-[#071735]/70 px-4 py-3">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white"><Apple className="h-5 w-5" /></span>
-                <span className="min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">iOS app</span>
-                  <span className="mt-1 block text-sm font-semibold text-white">Coming soon</span>
-                  <span className="mt-0.5 block text-xs text-white/45">App Store release</span>
-                </span>
-                <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-white/35" />
-              </div>
-            </div>
-          </div>
-        </section>
+        <div className="mt-9 flex flex-wrap items-center gap-3 border-t border-white/10 pt-6">
+          <p className="mr-1 text-xs font-semibold uppercase tracking-[0.16em] text-white/55">Get the app</p>
+          <span title="Android app download coming soon" aria-label="Android app download coming soon" className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-white/[0.06] text-white/85">
+            <Smartphone className="h-5 w-5" />
+          </span>
+          <span title="iOS app download coming soon" aria-label="iOS app download coming soon" className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-white/[0.06] text-white/85">
+            <Apple className="h-5 w-5" />
+          </span>
+        </div>
       </div>
 
       <div className="relative border-t border-white/10">
