@@ -32,7 +32,7 @@ export default function AdminWorkersPage() {
       await api.patch('/admin/workers/' + worker._id + '/verify', { status: next, reason, ...(bankStatus[worker._id] ? { bankStatus: bankStatus[worker._id] } : {}) });
       setNotice('Worker verification update हो गया।');
       await qc.invalidateQueries({ queryKey: ['admin-workers'] });
-    } catch (e: any) { setNotice(e?.response?.data?.message || 'Update नहीं हो पाया।'); }
+    } catch (e: unknown) { setNotice(e instanceof Error ? e.message : 'Update नहीं हो पाया।'); }
     finally { setBusy(''); }
   };
   return <div className="space-y-5">
