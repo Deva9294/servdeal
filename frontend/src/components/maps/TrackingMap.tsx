@@ -1,7 +1,7 @@
 'use client';
 
 import { MapContainer, TileLayer, CircleMarker, Popup, Polyline, Marker, useMap } from 'react-leaflet';
-import { divIcon, type LeafletEvent } from 'leaflet';
+import { divIcon } from 'leaflet';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 type Props = {
@@ -24,12 +24,16 @@ function FitBounds({ points, followPosition }: { points: [number, number][]; fol
   const pauseFollowUntil = useRef(0);
 
   useEffect(() => {
-    const pauseFollow = (event: LeafletEvent) => {
-      if (event.originalEvent) pauseFollowUntil.current = Date.now() + 12000;
+    const pauseFollow = () => {
+      pauseFollowUntil.current = Date.now() + 12000;
     };
-    map.on('dragstart zoomstart', pauseFollow);
-    return () => { map.off('dragstart zoomstart', pauseFollow); };
+    // Leaflet dragstart is user initiated; programmatic panTo does not emit it.
+    map.on('dragstart', pauseFollow);
+    return () => { map.off('dragstart', pauseFollow); };
   }, [map]);
+
+  const followLat = followPosition?.[0];
+  const followLng = followPosition?.[1];
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -51,12 +55,12 @@ function FitBounds({ points, followPosition }: { points: [number, number][]; fol
         return;
       }
       // Follow fresh GPS fixes without repeatedly changing zoom. Respect manual map exploration.
-      if (followPosition && Date.now() > pauseFollowUntil.current) {
-        map.panTo(followPosition, { animate: true, duration: 0.8 });
+      if (followLat != null && followLng != null && Date.now() > pauseFollowUntil.current) {
+        map.panTo([followLat, followLng], { animate: true, duration: 0.8 });
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [map, points, followPosition?.[0], followPosition?.[1]]);
+  }, [map, points, followLat, followLng]);
 
   return null;
 }
@@ -128,8 +132,12 @@ export function TrackingMap({
   const [routeUnavailable, setRouteUnavailable] = useState(false);
   const [animatedProviderPosition, setAnimatedProviderPosition] = useState<[number, number] | undefined>(providerPosition);
   // Quantize GPS updates so tiny location jitter does not repeatedly cancel OSRM requests.
-  const routeKey = providerPosition
-    ? [...providerPosition, ...center].map((value) => Number(value).toFixed(4)).join(':')
+  const providerLat = providerPosition?.[0];
+  const providerLng = providerPosition?.[1];
+  const customerLat = center[0];
+  const customerLng = center[1];
+  const routeKey = providerLat != null && providerLng != null
+    ? [providerLat, providerLng, customerLat, customerLng].map((value) => Number(value).toFixed(4)).join(':')
     : '';
 
   // Smoothly interpolate each fresh GPS fix instead of making the vehicle icon jump.
@@ -161,7 +169,7 @@ export function TrackingMap({
   }, [providerPosition?.[0], providerPosition?.[1]]);
 
   useEffect(() => {
-    if (!providerPosition || !providerPosition.every(Number.isFinite) || !center.every(Number.isFinite)) {
+    if (providerLat == null || providerLng == null || ![providerLat, providerLng, customerLat, customerLng].every(Number.isFinite)) {
       setRoute(null);
       setRouteUnavailable(false);
       return;
@@ -171,7 +179,7 @@ export function TrackingMap({
     const controller = new AbortController();
     // Debounce moving GPS fixes and keep the last valid road route visible while refreshing.
     const timer = window.setTimeout(() => {
-      const url = `https://router.project-osrm.org/route/v1/driving/${providerPosition[1]},${providerPosition[0]};${center[1]},${center[0]}?overview=full&geometries=geojson&steps=false`;
+      const url = `https://router.project-osrm.org/route/v1/driving/${providerLng},${providerLat};${customerLng},${customerLat}?overview=full&geometries=geojson&steps=false`;
       fetch(url, { signal: controller.signal, cache: 'no-store' })
         .then((response) => {
           if (!response.ok) throw new Error('Route service unavailable');
@@ -200,7 +208,7 @@ export function TrackingMap({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [routeKey]);
+  }, [routeKey, providerLat, providerLng, customerLat, customerLng]);
 
   const isArrived = status === 'arrived';
   const markerPosition = animatedProviderPosition || (isArrived ? center : undefined);
