@@ -43,11 +43,29 @@ export const getMyCard = catchAsync(async (req, res) => {
 
 export const getCardById = catchAsync(async (req, res) => {
   const card = await WorkerCard.findOne({ cardId: req.params.cardId })
-    .populate('worker', 'experienceYears availabilityType')
-    .populate('verifiedBy', 'name');
+    .populate('worker', 'experienceYears availabilityType');
 
-  if (!card || !card.isActive) throw new AppError('Card not found', 404);
-  res.json({ success: true, card });
+  if (!card || !card.isActive || (card.expiryDate && card.expiryDate.getTime() < Date.now())) {
+    throw new AppError('Card not found or expired', 404);
+  }
+  // Public QR verification must never disclose personal contact details,
+  // signature, emergency contact or blood group.
+  res.json({
+    success: true,
+    card: {
+      cardId: card.cardId,
+      name: card.name,
+      photo: card.photo,
+      skills: card.skills,
+      verified: card.verified,
+      isActive: card.isActive,
+      issueDate: card.issueDate,
+      expiryDate: card.expiryDate,
+      verificationDate: card.verificationDate,
+      experienceYears: card.worker?.experienceYears,
+      availabilityType: card.worker?.availabilityType,
+    },
+  });
 });
 
 export const updateCard = catchAsync(async (req, res) => {
