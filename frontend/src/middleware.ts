@@ -6,7 +6,7 @@ const roleRoutes: Record<string, string[]> = {
   provider: ['/provider'],
   worker: ['/worker'],
   employer: ['/employer'],
-  employee: ['/dashboard'],
+  employee: ['/employee'],
   admin: ['/admin'],
   superadmin: ['/admin'],
 };
@@ -28,7 +28,7 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const token = request.cookies.get('token')?.value;
 
-  const protectedPaths = ['/dashboard', '/provider', '/admin', '/worker', '/employer'];
+  const protectedPaths = ['/dashboard', '/provider', '/admin', '/worker', '/employer', '/employee'];
   const isProtected = protectedPaths.some(path => pathname.startsWith(path));
 
   if (isProtected && !token) {
@@ -57,5 +57,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/provider/:path*', '/admin/:path*', '/worker/:path*', '/employer/:path*'],
+  matcher: ['/dashboard/:path*', '/provider/:path*', '/admin/:path*', '/worker/:path*', '/employer/:path*', '/employee/:path*'],
 };
