@@ -1,0 +1,39 @@
+name: Extract ServDeal hero images
+
+on:
+  push:
+    branches:
+      - feature/hero-user-slides
+    paths:
+      - frontend/public/images/servdeal-hero-images.zip
+      - .github/workflows/extract-hero-assets.yml
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout hero branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/hero-user-slides
+          fetch-depth: 0
+      - name: Extract hero images
+        run: |
+          mkdir -p frontend/public/images/hero
+          unzip -o frontend/public/images/servdeal-hero-images.zip -d frontend/public/images/hero
+          test -s frontend/public/images/hero/hero-pest-control.webp
+          test -s frontend/public/images/hero/hero-all-services.webp
+          test -s frontend/public/images/hero/hero-farm-workers.webp
+          test -s frontend/public/images/hero/hero-house-help.webp
+      - name: Commit extracted images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/public/images/hero/*.webp
+          if ! git diff --cached --quiet; then
+            git commit -m "assets(home): add requested four hero slide images"
+            git push origin HEAD:feature/hero-user-slides
+          fi
