@@ -128,6 +128,7 @@ export const getMyApplications = catchAsync(async (req, res) => {
   const jobs = await JobPost.find({ applicants: worker._id })
     .populate('skills', 'name')
     .populate({ path: 'employer', select: 'companyName employerType' })
+    .select('title description city status workType paymentType budgetMin budgetMax applicants acceptedApplicants rejectedApplicants createdAt updatedAt employer skills')
     .sort('-updatedAt');
   res.json({ success: true, count: jobs.length, applications: jobs });
 });
