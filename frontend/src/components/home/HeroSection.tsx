@@ -19,13 +19,17 @@ export function HeroSection() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const showPrevious = () => setActive((index) => (index - 1 + slides.length) % slides.length);
+  const showNext = () => setActive((index) => (index + 1) % slides.length);
+
   const handleTouchEnd = (endX: number) => {
     const startX = touchStartX.current;
     touchStartX.current = null;
     if (startX === null) return;
     const delta = endX - startX;
     if (Math.abs(delta) < 45) return;
-    setActive((index) => (index + (delta < 0 ? 1 : -1) + slides.length) % slides.length);
+    if (delta < 0) showNext();
+    else showPrevious();
   };
 
   const current = slides[active];
@@ -33,7 +37,7 @@ export function HeroSection() {
   return (
     <section
       aria-label="ServDeal services"
-      className="relative h-[260px] w-full overflow-hidden bg-white sm:h-[400px] lg:h-[520px]"
+      className="relative h-[260px] w-full overflow-hidden bg-[#0b1f4d] sm:h-[400px] lg:h-[520px]"
       onTouchStart={(event) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null; }}
       onTouchEnd={(event) => { const endX = event.changedTouches[0]?.clientX; if (endX !== undefined) handleTouchEnd(endX); }}
     >
@@ -43,9 +47,31 @@ export function HeroSection() {
         alt={current.alt}
         loading={active === 0 ? 'eager' : 'lazy'}
         fetchPriority={active === 0 ? 'high' : 'auto'}
-        className="block h-full w-full object-contain"
+        className="absolute inset-0 block h-full w-full object-cover object-center"
         draggable={false}
       />
+
+      <button
+        type="button"
+        onClick={showPrevious}
+        aria-label="Previous slide"
+        className="absolute left-3 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/50 bg-[#0b1f4d]/65 text-white shadow-lg backdrop-blur-sm transition hover:bg-[#0b1f4d]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:left-5 sm:h-12 sm:w-12"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        onClick={showNext}
+        aria-label="Next slide"
+        className="absolute right-3 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/50 bg-[#0b1f4d]/65 text-white shadow-lg backdrop-blur-sm transition hover:bg-[#0b1f4d]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:right-5 sm:h-12 sm:w-12"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m9 18 6-6-6-6" />
+        </svg>
+      </button>
     </section>
   );
 }

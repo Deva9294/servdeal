@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Apple, Mail, MapPin, Phone, Smartphone } from 'lucide-react';
+import { Apple, Camera, Globe, Mail, MapPin, MessageCircle, Phone, Smartphone } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import { BRAND } from '@/lib/constants';
 
@@ -23,6 +23,12 @@ const professionalLinks = [
   { href: '/provider/register', label: 'Join as a professional' },
   { href: '/provider', label: 'Professional sign in' },
   { href: '/training', label: 'Learning centre' },
+];
+
+const socialLinks = [
+  { href: 'https://www.facebook.com/share/1PYzJeW99g/', label: 'Facebook', Icon: Globe },
+  { href: 'https://www.instagram.com/servdeal.in?dmpr=MWhvcDJ1cndjZHYxNw==', label: 'Instagram', Icon: Camera },
+  { href: 'https://wa.me/919294899787', label: 'WhatsApp', Icon: MessageCircle },
 ];
 
 function FooterLinks({ title, links }: { title: string; links: { href: string; label: string }[] }) {
@@ -63,12 +69,31 @@ export function Footer() {
                   <p className="mt-1 leading-6 text-white/60">Rehti, District Sehore, M.P. 466446, India</p>
                 </div>
               </div>
-              <a href={`tel:${BRAND.phone.replace(/\s/g, '')}`} className="flex items-center gap-3 transition-colors hover:text-white">
+              <a href={`tel:${BRAND.phone.replaceAll(' ', '')}`} className="flex items-center gap-3 transition-colors hover:text-white">
                 <Phone className="h-4 w-4 shrink-0 text-orange-300" />{BRAND.phone}
               </a>
               <a href={`mailto:${BRAND.email}`} className="flex items-center gap-3 transition-colors hover:text-white">
                 <Mail className="h-4 w-4 shrink-0 text-orange-300" />{BRAND.email}
               </a>
+            </div>
+
+            <div className="mt-7">
+              <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-white/90">Follow ServDeal</h2>
+              <div className="mt-4 flex items-center gap-3">
+                {socialLinks.map(({ href, label, Icon }) => (
+                  <a
+                    key={label}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Open ServDeal on ${label}`}
+                    title={label}
+                    className="grid h-11 w-11 place-items-center rounded-xl border border-white/15 bg-white/[0.06] text-white/80 transition-colors hover:border-orange-300/50 hover:bg-orange-500/15 hover:text-white"
+                  >
+                    <Icon className="h-5 w-5" />
+                  </a>
+                ))}
+              </div>
             </div>
           </div>
 
