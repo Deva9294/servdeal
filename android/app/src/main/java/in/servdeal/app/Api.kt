@@ -332,9 +332,16 @@ interface ServDealApi {
 }
 object Api {
     val client: ServDealApi by lazy {
-        val http = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
-            chain.proceed(chain.request().newBuilder().header("Accept", "application/json").build())
-        }).build()
+        val http = OkHttpClient.Builder()
+            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(45, java.util.concurrent.TimeUnit.SECONDS)
+            .writeTimeout(45, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .addInterceptor(Interceptor { chain ->
+                chain.proceed(chain.request().newBuilder().header("Accept", "application/json").build())
+            })
+            .build()
         Retrofit.Builder().baseUrl(BuildConfig.API_BASE_URL).client(http)
             .addConverterFactory(GsonConverterFactory.create()).build().create(ServDealApi::class.java)
     }
