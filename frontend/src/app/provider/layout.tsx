@@ -92,7 +92,7 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
             <p className="truncate text-xs text-slate-500 lg:text-sm">Welcome back, {displayName}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <button aria-label="Notifications" className="rounded-xl p-2 hover:bg-slate-100"><BellIcon className="h-5 w-5" /></button>
+            <button aria-label="Notifications" onClick={() => router.push('/provider/notifications')} className="rounded-xl p-2 hover:bg-slate-100"><BellIcon className="h-5 w-5" /></button>
             <button onClick={logout} className="rounded-xl p-2 hover:bg-slate-100" title="Logout" aria-label="Logout"><LogOut className="h-5 w-5 text-slate-600" /></button>
           </div>
         </header>
