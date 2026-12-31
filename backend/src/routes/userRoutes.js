@@ -6,6 +6,7 @@ import { protect } from '../middleware/auth.js';
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
 const router = Router();
+router.get('/employee-id/:id', ctrl.getPublicEmployeeCredential);
 router.use(protect);
 router.get('/me', ctrl.getMe);
 router.patch('/me', ctrl.updateMe);
