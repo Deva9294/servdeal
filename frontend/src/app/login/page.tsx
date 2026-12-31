@@ -20,6 +20,7 @@ const roles = [
   { key: 'worker', label: 'Worker', desc: 'Find local jobs' },
   { key: 'employer', label: 'Employer', desc: 'Hire workers' },
   { key: 'employee', label: 'Employee', desc: 'Manage assigned work' },
+  { key: 'admin', label: 'Admin', desc: 'Secure administration access' },
 ];
 
 function LoginForm() {
@@ -59,8 +60,8 @@ function LoginForm() {
     if (userRole === 'provider') return '/provider';
     if (userRole === 'worker') return '/worker';
     if (userRole === 'employer') return '/employer';
-    if (userRole === 'employee') return '/dashboard';
-    return redirect;
+    if (userRole === 'employee') return '/employee';
+    return '/dashboard';
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -119,12 +120,12 @@ function LoginForm() {
           <Link href="/forgot-password" className="text-brand-orange hover:underline text-sm">
             Forgot password?
           </Link>
-          <p className="mt-3 text-slate-600 text-sm">
+          {activeRole !== 'admin' && <p className="mt-3 text-slate-600 text-sm">
             New here?{' '}
             <Link href={`/signup?role=${activeRole}`} className="font-semibold text-brand-orange hover:underline">
               Create {currentRole.label} account
             </Link>
-          </p>
+          </p>}
           <p className="mt-2 text-sm">
             <Link href={`/otp?role=${activeRole}`} className="text-brand-orange hover:underline">
               Login with Email OTP
