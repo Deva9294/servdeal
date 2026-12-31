@@ -27,6 +27,11 @@ export default function AdminRefundsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-refunds'] }),
   });
 
+  const rejectMutation = useMutation({
+    mutationFn: ({ id, notes }: { id: string; notes: string }) => api.patch(`/refunds/admin/${id}/reject`, { notes }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-refunds'] }),
+  });
+
   const statusBadge = (s: string) => {
     const map: Record<string, string> = {
       pending: 'bg-amber-100 text-amber-700',
@@ -107,6 +112,15 @@ export default function AdminRefundsPage() {
                             className="rounded-lg bg-blue-500 px-3 py-1 text-xs font-medium text-white transition hover:bg-blue-600 disabled:opacity-50"
                           >
                             Approve
+                          </button>
+                        )}
+                        {r.status === 'pending' && (
+                          <button
+                            onClick={() => { const notes = window.prompt('Reason for rejecting this refund (minimum 5 characters):'); if (notes && notes.trim().length >= 5) rejectMutation.mutate({ id: r._id, notes: notes.trim() }); }}
+                            disabled={rejectMutation.isPending}
+                            className="rounded-lg border border-red-200 bg-white px-3 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                          >
+                            Reject
                           </button>
                         )}
                         {r.status === 'approved' && (
