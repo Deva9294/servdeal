@@ -18,7 +18,7 @@ export function HowItWorks() {
           <p className="mt-2 text-slate-600">Just 4 easy steps to get your work done</p>
         </div>
         <div className="mt-14 grid gap-8 md:grid-cols-4">
-          {steps.map((step, i) => (
+          {steps.map((step) => (
             <div key={step.title} className="relative text-center">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white card-shadow">
                 <step.icon className="h-8 w-8 text-brand-orange" />
