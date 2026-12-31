@@ -38,6 +38,15 @@ export default function BookingDetailPage() {
 
   const previousStatusRef = useRef<string | null>(null);
 
+  const { data: booking, isLoading } = useQuery({
+    queryKey: ['booking', id],
+    queryFn: async () => {
+      const res = await api.get(`/bookings/${id}`);
+      return res.data.data;
+    },
+    refetchInterval: 15000,
+  });
+
   useEffect(() => {
     if (!booking?.status) return;
     const previous = previousStatusRef.current;
@@ -53,15 +62,6 @@ export default function BookingDetailPage() {
     if (sound) playServDealSound(sound);
   }, [booking?.status]);
 
-
-  const { data: booking, isLoading } = useQuery({
-    queryKey: ['booking', id],
-    queryFn: async () => {
-      const res = await api.get(`/bookings/${id}`);
-      return res.data.data;
-    },
-    refetchInterval: 15000,
-  });
 
   const { data: tracking } = useQuery({
     queryKey: ['booking-tracking', id],
