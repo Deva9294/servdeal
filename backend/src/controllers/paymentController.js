@@ -874,7 +874,6 @@ export const getConfig = catchAsync(async (req, res) => {
     payu: {
       enabled: isPayuConfigured(),
       env: process.env.PAYU_ENV || (process.env.PAYU_BASE_URL?.includes('secure.payu.in') && !process.env.PAYU_BASE_URL?.includes('test.payu.in') ? 'production' : 'sandbox'),
-      key: process.env.PAYU_MERCHANT_KEY || process.env.PAYU_KEY || null,
     },
   });
 });
