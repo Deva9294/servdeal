@@ -53,6 +53,17 @@ export function useSocketNotifications() {
       toast.success(`Booking ${booking.bookingId} is now ${booking.status.replaceAll('_', ' ')}`, { duration: 5000 });
     });
 
+
+    const handleBookingEvent = (eventName: string, label: string) => (booking: { bookingId?: string; status?: string }) => {
+      const soundEvent = getServDealSoundEvent(eventName);
+      playServDealSound(soundEvent);
+      toast.success(`Booking ${booking.bookingId || ''} ${label}`.trim(), { duration: 5000 });
+    };
+    socket.on('booking:accepted', handleBookingEvent('booking_accepted', 'accepted'));
+    socket.on('booking:started', handleBookingEvent('on_the_way', 'provider is on the way'));
+    socket.on('booking:arrived', handleBookingEvent('arrived', 'provider has arrived'));
+    socket.on('booking:completed', handleBookingEvent('completed', 'service completed'));
+
     return () => {
       socket.disconnect();
     };
