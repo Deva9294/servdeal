@@ -13,6 +13,8 @@ type Skill = {
   name: string;
 };
 
+type PostedJob = { _id: string; title: string; status: string; workerCount: number; hiredWorkers?: { _id: string; user?: { name?: string } }[]; applicants?: { _id: string; user?: { name?: string; phone?: string; city?: string }; experienceYears?: number; expectedDailyWage?: number }[]; };
+
 type Worker = {
   _id: string;
   user?: {
@@ -34,6 +36,7 @@ const NearbyMap = dynamic(
 export default function EmployerPage() {
   const [skills, setSkills] = useState<Skill[]>([]);
   const [workers, setWorkers] = useState<Worker[]>([]);
+  const [postedJobs, setPostedJobs] = useState<PostedJob[]>([]);
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [companyName, setCompanyName] = useState('');
   const [employerRegistered, setEmployerRegistered] = useState(false);
@@ -52,6 +55,12 @@ export default function EmployerPage() {
     ]);
     setSkills(skillsRes.data.skills || []);
     setEmployerRegistered(Boolean(employerRes?.data?.employer));
+    if (employerRes?.data?.employer) {
+      const jobsRes = await api.get('/jobs/mine');
+      setPostedJobs(jobsRes.data.jobs || []);
+    } else {
+      setPostedJobs([]);
+    }
 
     if (!navigator.geolocation) {
       setWorkers([]);
@@ -139,11 +148,25 @@ export default function EmployerPage() {
       toast.success('Job posted successfully.');
       setJobTitle('');
       setJobDescription('');
+      const jobsRes = await api.get('/jobs/mine');
+      setPostedJobs(jobsRes.data.jobs || []);
     } catch (err: unknown) {
       const error = err as { response?: { data?: { message?: string } } };
       const errMsg = error.response?.data?.message || 'Job post failed.';
       setMessage(errMsg);
       toast.error(errMsg);
+    }
+  };
+
+  const hireWorker = async (jobId: string, workerId: string) => {
+    try {
+      await api.patch(`/jobs/${jobId}/hire/${workerId}`);
+      toast.success('Worker hired successfully.');
+      const jobsRes = await api.get('/jobs/mine');
+      setPostedJobs(jobsRes.data.jobs || []);
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { message?: string } } };
+      toast.error(error.response?.data?.message || 'Could not hire this worker.');
     }
   };
 
@@ -237,6 +260,36 @@ export default function EmployerPage() {
           Post Job
         </Button>
         {!employerRegistered && <p className="mt-2 text-xs text-amber-700">Create your employer profile first to enable job posting.</p>}
+      </Card>
+
+      <Card className="p-6">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-brand-navy">My Jobs & Applications</h2>
+          <Button variant="outline" onClick={() => loadPageData().catch(() => setMessage('Could not refresh employer data.'))}>Refresh</Button>
+        </div>
+        {postedJobs.length === 0 ? <p className="text-sm text-slate-500">You have not posted any jobs yet.</p> : (
+          <div className="space-y-4">
+            {postedJobs.map((job) => (
+              <div key={job._id} className="rounded-xl border border-slate-200 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div><p className="font-semibold text-brand-navy">{job.title}</p><p className="text-xs text-slate-500">Status: {job.status} · Hired: {job.hiredWorkers?.length || 0}/{job.workerCount}</p></div>
+                  <span className="text-xs text-slate-500">{job.applicants?.length || 0} applications</span>
+                </div>
+                <div className="mt-3 space-y-2">
+                  {(job.applicants || []).map((applicant) => {
+                    const hired = (job.hiredWorkers || []).some((worker) => worker._id === applicant._id);
+                    const full = (job.hiredWorkers?.length || 0) >= job.workerCount;
+                    return <div key={applicant._id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-3">
+                      <div><p className="text-sm font-medium">{applicant.user?.name || 'Applicant'}</p><p className="text-xs text-slate-500">{applicant.user?.city || 'Local'} · {applicant.experienceYears || 0} years · ₹{applicant.expectedDailyWage || 0}/day</p></div>
+                      <Button size="sm" variant={hired ? 'outline' : 'primary'} disabled={hired || full || job.status === 'completed' || job.status === 'cancelled'} onClick={() => hireWorker(job._id, applicant._id)}>{hired ? 'Hired' : full ? 'Slots Filled' : 'Hire Worker'}</Button>
+                    </div>;
+                  })}
+                  {!job.applicants?.length && <p className="text-xs text-slate-500">No applications yet.</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       <Card className="p-6">

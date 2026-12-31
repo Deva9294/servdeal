@@ -6,8 +6,13 @@ const toMoney = (value) => {
 /** Resolve the advance actually collected, with a guarded fallback for legacy paid bookings. */
 export const getActualBookingAdvanceCollected = (booking = {}) => {
   const total = toMoney(booking.finalAmount ?? booking.estimatedAmount ?? 0);
-  const recorded = toMoney(booking.walletPaidAmount) + toMoney(booking.onlinePaidAmount);
-  const legacyPaid = booking.advancePaymentStatus === 'paid' || booking.paymentStatus === 'paid';
+  const advanceConfirmed = ['paid', 'refunded'].includes(booking.advancePaymentStatus)
+    || ['paid', 'refunded'].includes(booking.paymentStatus);
+  // walletPaidAmount is debited synchronously during booking creation; onlinePaidAmount
+  // is only a requested PayU balance until the gateway callback confirms the advance.
+  const recorded = toMoney(booking.walletPaidAmount)
+    + (advanceConfirmed ? toMoney(booking.onlinePaidAmount) : 0);
+  const legacyPaid = advanceConfirmed;
   const legacyAdvance = legacyPaid ? toMoney(booking.advanceAmount) : 0;
   return Math.round(Math.min(total, recorded > 0 ? recorded : legacyAdvance) * 100) / 100;
 };

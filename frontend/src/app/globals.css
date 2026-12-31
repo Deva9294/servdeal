@@ -214,3 +214,38 @@ body { background-color: var(--sd-canvas); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+
+/* ServDeal brand experience — premium shared dashboard + public surfaces */
+:root {
+  --sd-navy: #0b1f4d;
+  --sd-orange: #ff7a00;
+  --sd-canvas: #f4f6fb;
+  --sd-border: #e7ebf2;
+  --sd-shadow-soft: 0 8px 28px rgba(11,31,77,.055);
+  --sd-shadow-lift: 0 18px 44px rgba(11,31,77,.11);
+}
+.sd-hero-panel {
+  background: radial-gradient(circle at 78% 15%, rgba(255,122,0,.23), transparent 28%),
+              radial-gradient(circle at 8% 100%, rgba(54,104,184,.26), transparent 38%),
+              linear-gradient(125deg,#081936 0%,#0b1f4d 54%,#173b76 100%);
+  box-shadow: 0 28px 70px rgba(11,31,77,.20);
+}
+.sd-sidebar { box-shadow: 10px 0 35px rgba(11,31,77,.035); }
+.sd-sidebar-dark { background: linear-gradient(180deg,#0b1f4d 0%,#091936 100%); }
+.sd-nav-link:focus-visible { outline: 3px solid rgba(255,122,0,.5); outline-offset: 2px; }
+.sd-dashboard-topbar {
+  min-height: 68px;
+  border-bottom: 1px solid rgba(226,232,240,.85);
+  background: rgba(255,255,255,.92);
+  box-shadow: 0 4px 20px rgba(11,31,77,.035);
+  backdrop-filter: blur(18px);
+}
+.sd-dashboard-content { background: linear-gradient(180deg,#f7f8fc 0%,#f3f5fa 100%); }
+.sd-page-title { color: var(--sd-navy); font-weight: 850; letter-spacing: -.035em; }
+.sd-brand-kicker { color: #c45d0a; font-size: 10px; font-weight: 850; letter-spacing: .18em; text-transform: uppercase; }
+:where(.sd-dashboard-content) :where(.rounded-xl,.rounded-2xl,.rounded-3xl) { transition: box-shadow .2s ease,border-color .2s ease; }
+@media (max-width: 640px) {
+  .sd-dashboard-topbar { min-height: 56px; }
+  .sd-hero-panel { border-radius: 22px; }
+}

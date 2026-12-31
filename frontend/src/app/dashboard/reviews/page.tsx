@@ -7,18 +7,19 @@ import { Star } from 'lucide-react';
 import { useState } from 'react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 export default function ReviewsPage() {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [selectedBooking, setSelectedBooking] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const { data: bookings, isLoading } = useQuery({
     queryKey: ['reviewable-bookings'],
     queryFn: async () => {
       const res = await api.get('/bookings/my');
-      return (res.data.data || []).filter((b: { status?: string; review?: unknown }) => b.status === 'completed' && !b.review);
+      return (res.data.data || []).filter((b: { status?: string; customerRating?: number | null; customerReview?: string }) => b.status === 'completed' && b.customerRating == null);
     },
   });
 
@@ -30,6 +31,7 @@ export default function ReviewsPage() {
       setRating(5);
       setComment('');
       setSelectedBooking(null);
+      await queryClient.invalidateQueries({ queryKey: ['reviewable-bookings'] });
     } catch {
       toast.error('Failed to submit review');
     }

@@ -5,6 +5,8 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Star, CheckCircle, FileText, ShieldCheck, ShieldX, Clock, Send, Upload, Camera, X } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useDispatch } from 'react-redux';
+import { updateUser } from '@/store/authSlice';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 
@@ -28,6 +30,7 @@ interface ProviderProfile {
 
 export default function ProviderProfilePage() {
   const { user } = useAuth();
+  const dispatch = useDispatch();
   const [profile, setProfile] = useState<ProviderProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -125,6 +128,7 @@ export default function ProviderProfilePage() {
     try {
       const res = await api.post('/users/avatar', fd);
       setAvatar(res.data.avatar);
+      dispatch(updateUser({ avatar: res.data.avatar }));
       toast.success('Profile photo updated');
     } catch {
       toast.error('Upload failed');

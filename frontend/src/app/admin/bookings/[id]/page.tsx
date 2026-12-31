@@ -3,11 +3,12 @@
 import { useParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 const TrackingMap = dynamic(() => import('@/components/maps/TrackingMap').then((mod) => mod.TrackingMap), { ssr: false });
 import api from '@/lib/api';
+import toast from 'react-hot-toast';
 import { getSocket } from '@/lib/socket';
 
 export default function AdminBookingDetailPage() {
@@ -17,6 +18,18 @@ export default function AdminBookingDetailPage() {
     queryKey: ['admin-booking', id],
     queryFn: async () => (await api.get(`/bookings/${id}`)).data.data,
     refetchInterval: 5000,
+  });
+  const generateSettlement = useMutation({
+    mutationFn: async () => (await api.post(`/admin/settlements/booking/${id}/generate`)).data,
+    onSuccess: (result) => {
+      toast.success(result.alreadyExists ? 'Settlement ledger already exists.' : 'Settlement ledger generated.');
+      queryClient.invalidateQueries({ queryKey: ['admin-settlements'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-settlements-summary'] });
+    },
+    onError: (error: unknown) => {
+      const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+      toast.error(message || 'Settlement is not eligible yet.');
+    },
   });
   const { data: tracking } = useQuery({
     queryKey: ['admin-booking-tracking', id],
@@ -51,6 +64,7 @@ export default function AdminBookingDetailPage() {
         <Badge status={booking.status}>{booking.status.replaceAll('_', ' ')}</Badge>
         <span className="text-sm">Payment: <strong>{booking.paymentStatus}</strong></span>
         <span className="text-sm">ETA: <strong>{tracking?.etaMinutes ?? '—'} min</strong></span>
+        {['completed','paid'].includes(booking.status) && <button onClick={() => generateSettlement.mutate()} disabled={generateSettlement.isPending} className="rounded-lg bg-brand-navy px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{generateSettlement.isPending ? 'Checking...' : 'Generate Settlement'}</button>}
       </div>
       <Card className="grid gap-3 p-5 sm:grid-cols-2">
         <div><p className="text-xs text-slate-500">Customer</p><p>{booking.customer?.name} · {booking.customer?.phone}</p></div>

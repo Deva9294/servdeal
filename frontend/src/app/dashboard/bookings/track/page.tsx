@@ -24,6 +24,9 @@ function TrackContent() {
 
   if (!id) return <p className="text-sm text-slate-500">Booking ID missing.</p>;
   if (isLoading) return <p className="text-sm text-slate-500">Loading live tracking...</p>;
+  if (tracking && tracking.status !== 'on_the_way') {
+    return <Card className="p-5"><p className="font-semibold text-brand-navy">Live location is not being shared right now.</p><p className="mt-2 text-sm text-slate-600">{['arrived', 'in_progress'].includes(tracking.status) ? 'Provider has arrived. GPS sharing is paused for privacy while the service is underway.' : 'Live GPS becomes available when the provider starts travelling to your address.'}</p><Badge status={tracking.status}>{tracking.status.replaceAll('_', ' ')}</Badge></Card>;
+  }
 
   const hasCustomerLocation = tracking?.address?.lat != null
     && tracking?.address?.lng != null
