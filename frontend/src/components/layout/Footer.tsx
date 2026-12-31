@@ -69,7 +69,7 @@ export function Footer() {
                   <p className="mt-1 leading-6 text-white/60">Rehti, District Sehore, M.P. 466446, India</p>
                 </div>
               </div>
-              <a href={`tel:${BRAND.phone.replace(/\\s/g, '')}`} className="flex items-center gap-3 transition-colors hover:text-white">
+              <a href={`tel:${BRAND.phone.replaceAll(' ', '')}`} className="flex items-center gap-3 transition-colors hover:text-white">
                 <Phone className="h-4 w-4 shrink-0 text-orange-300" />{BRAND.phone}
               </a>
               <a href={`mailto:${BRAND.email}`} className="flex items-center gap-3 transition-colors hover:text-white">
