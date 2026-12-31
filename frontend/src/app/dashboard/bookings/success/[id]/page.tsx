@@ -6,6 +6,8 @@ import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Clock3, Home, ReceiptText, ShieldCheck } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import api from '@/lib/api';
+import { useEffect, useRef } from 'react';
+import { playServDealSound } from '@/lib/notificationSound';
 
 type Booking = {
   _id: string;
@@ -45,6 +47,13 @@ export default function BookingPaymentSuccessPage() {
   });
 
   const paymentConfirmed = booking?.paymentStatus === 'paid' || booking?.advancePaymentStatus === 'paid';
+  const paymentSoundPlayed = useRef(false);
+  useEffect(() => {
+    if (paymentConfirmed && !paymentSoundPlayed.current) {
+      paymentSoundPlayed.current = true;
+      playServDealSound('payment_success');
+    }
+  }, [paymentConfirmed]);
 
   return (
     <main className="mx-auto flex min-h-[75vh] max-w-2xl items-center justify-center px-4 py-10">
