@@ -53,6 +53,7 @@ function getNearbyServices(providers: NearbyProvider[]) {
 interface NearbyProvider {
   _id: string;
   user?: { name?: string; avatar?: string };
+  shopName?: string;
   shopAddress?: { city?: string };
   isOnline?: boolean;
   rating?: number;
@@ -317,6 +318,7 @@ export default function CustomerDashboard() {
                         )}
                         <div className="flex-1 min-w-0">
                           <p className="font-semibold truncate">{p.user?.name || 'Provider'}</p>
+                          {p.shopName?.trim() && <p className="truncate text-xs font-semibold text-brand-orange">{p.shopName}</p>}
                           <div className="flex items-center gap-1 text-xs text-slate-500">
                             <MapPin className="h-3 w-3" />
                             <span className="truncate">{p.shopAddress?.city || 'Nearby'}</span>
