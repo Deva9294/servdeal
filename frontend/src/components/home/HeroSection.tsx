@@ -33,7 +33,7 @@ export function HeroSection() {
   return (
     <section
       aria-label="ServDeal services"
-      className="relative h-[260px] w-full overflow-hidden bg-white sm:h-[400px] lg:h-[520px]"
+      className="relative h-[260px] w-full overflow-hidden bg-[#0b1f4d] sm:h-[400px] lg:h-[520px]"
       onTouchStart={(event) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null; }}
       onTouchEnd={(event) => { const endX = event.changedTouches[0]?.clientX; if (endX !== undefined) handleTouchEnd(endX); }}
     >
@@ -43,7 +43,7 @@ export function HeroSection() {
         alt={current.alt}
         loading={active === 0 ? 'eager' : 'lazy'}
         fetchPriority={active === 0 ? 'high' : 'auto'}
-        className="block h-full w-full object-contain"
+        className="absolute inset-0 block h-full w-full object-cover object-center"
         draggable={false}
       />
     </section>
