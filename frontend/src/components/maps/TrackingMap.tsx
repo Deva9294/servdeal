@@ -20,6 +20,7 @@ type RoadRoute = { positions: [number, number][]; distanceKm: number; durationMi
 function FitBounds({ points, followPosition }: { points: [number, number][]; followPosition?: [number, number] }) {
   const map = useMap();
   const hasInitialFit = useRef(false);
+  const hasInitialProviderFit = useRef(false);
   const pauseFollowUntil = useRef(0);
 
   useEffect(() => {
@@ -34,9 +35,19 @@ function FitBounds({ points, followPosition }: { points: [number, number][]; fol
     const frame = window.requestAnimationFrame(() => {
       map.invalidateSize();
       if (!hasInitialFit.current) {
-        if (points.length > 1) map.fitBounds(points, { padding: [48, 48], maxZoom: 15, animate: true, duration: 0.8 });
-        else if (points.length === 1) map.setView(points[0], 15, { animate: true });
+        if (points.length > 1) {
+          map.fitBounds(points, { padding: [48, 48], maxZoom: 15, animate: true, duration: 0.8 });
+          hasInitialProviderFit.current = true;
+        } else if (points.length === 1) {
+          map.setView(points[0], 15, { animate: true });
+        }
         hasInitialFit.current = true;
+        return;
+      }
+      // If GPS arrives after the map first opened, fit both ends of the journey once.
+      if (points.length > 1 && !hasInitialProviderFit.current) {
+        map.fitBounds(points, { padding: [48, 48], maxZoom: 15, animate: true, duration: 0.8 });
+        hasInitialProviderFit.current = true;
         return;
       }
       // Follow fresh GPS fixes without repeatedly changing zoom. Respect manual map exploration.
