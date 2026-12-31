@@ -21,7 +21,8 @@ export function HeroSection() {
 
   return (
     <section className="sd-page relative overflow-hidden pb-8 pt-6 sm:pb-12 sm:pt-9">
-      <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-20 h-72 w-72 rounded-full bg-orange-300/20 blur-3xl" />\n      <div className="mx-auto max-w-7xl px-4 lg:px-6">
+      <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-20 h-72 w-72 rounded-full bg-orange-300/20 blur-3xl" />
+      <div className="mx-auto max-w-7xl px-4 lg:px-6">
         <div className="sd-espresso relative isolate overflow-hidden rounded-[28px] border border-white/15 px-5 py-9 shadow-[0_24px_70px_rgba(11,31,77,.22)] sm:rounded-[32px] sm:px-10 sm:py-14">
           <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full border-[36px] border-white/5" />
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 right-1/4 h-64 w-64 rounded-full bg-orange-400/15 blur-3xl" />\n          <div aria-hidden="true" className="pointer-events-none absolute -right-10 top-1/3 h-40 w-40 rounded-full border border-white/10 bg-white/[.03] blur-[1px]" />
