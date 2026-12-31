@@ -78,7 +78,7 @@ export const applyToJob = catchAsync(async (req, res) => {
         title,
         message,
         type: 'job_alert',
-        link: '/employer/jobs',
+        link: '/employer',
         metadata: { jobId: String(job._id), workerId: String(worker._id) },
       });
       req.app.get('io')?.to(`user:${employer.user}`).emit('notification', {
