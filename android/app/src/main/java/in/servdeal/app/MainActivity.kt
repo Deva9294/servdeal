@@ -556,6 +556,7 @@ class ServViewModel : ViewModel() {
         "worker" -> listOf("Find Jobs", "Applications", "Profile", "Account")
         "employer" -> listOf("My Jobs", "Post Job", "Profile", "Account")
         "admin", "superadmin" -> listOf("Overview", "Payouts", "Refunds", "Account")
+        "employee" -> listOf("Catalogue", "Account")
         else -> listOf("Home", "Services", "Bookings", "Wallet", "Account")
     }
 
@@ -568,7 +569,7 @@ class ServViewModel : ViewModel() {
                     icon = {
                         Icon(when (label) {
                             "Home", "Overview" -> Icons.Default.Home
-                            "Services", "Find Jobs" -> Icons.Default.Search
+                            "Services", "Find Jobs", "Catalogue" -> Icons.Default.Search
                             "Bookings", "Applications" -> Icons.Default.CalendarMonth
                             "Wallet", "Payouts" -> Icons.Default.AccountBalanceWallet
                             "Refunds" -> Icons.Default.ReceiptLong
@@ -628,6 +629,7 @@ class ServViewModel : ViewModel() {
                 vm.userRole == "worker" -> if (tab == 3) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else WorkerWorkspace(vm, context, tab, onRequestLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) })
                 vm.userRole == "employer" -> if (tab == 3) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else EmployerWorkspace(vm, context, tab, onRequestLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) })
                 vm.userRole == "admin" || vm.userRole == "superadmin" -> if (tab == 3) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else AdminWorkspace(vm, tab)
+                vm.userRole == "employee" -> if (tab == 1) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else EmployeeWorkspace(vm)
                 else -> when (tab) {
                     0, 1 -> HomeContent(vm, onSelect = { selected = it })
                     2 -> BookingContent(vm, onLogin = { showLogin = true })
