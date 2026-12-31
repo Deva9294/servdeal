@@ -15,7 +15,7 @@ const otpEmailTemplate = (name, otp, expiryMinutes) => `<!DOCTYPE html>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; margin: 0; padding: 20px; }
     .container { max-width: 480px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 40px 32px; }
     .logo { text-align: center; margin-bottom: 24px; }
-    .logo h1 { color: #1e293b; font-size: 24px; margin: 0; }
+    .logo img { display:block; width:220px; max-width:100%; height:auto; margin:0 auto; }
     .code { background: #fff7ed; border: 2px dashed #f97316; border-radius: 12px; padding: 20px; text-align: center; margin: 24px 0; }
     .code .digits { font-size: 36px; font-weight: 700; color: #1e293b; letter-spacing: 8px; }
     .note { color: #64748b; font-size: 14px; line-height: 1.6; }
@@ -24,7 +24,7 @@ const otpEmailTemplate = (name, otp, expiryMinutes) => `<!DOCTYPE html>
 </head>
 <body>
   <div class="container">
-    <div class="logo"><h1>ServDeal</h1></div>
+    <div class="logo"><img src="https://servdeal.in/images/logo.png" width="220" alt="ServDeal — Fixing Problems, Delivering Trust"></div>
     <p style="color:#334155;font-size:16px;">Hi ${name || 'there'},</p>
     <p style="color:#334155;font-size:16px;">Your verification code is:</p>
     <div class="code">
@@ -47,7 +47,7 @@ const passwordResetTemplate = (name, otp, expiryMinutes) => `<!DOCTYPE html>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; margin: 0; padding: 20px; }
     .container { max-width: 480px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 40px 32px; }
     .logo { text-align: center; margin-bottom: 24px; }
-    .logo h1 { color: #1e293b; font-size: 24px; margin: 0; }
+    .logo img { display:block; width:220px; max-width:100%; height:auto; margin:0 auto; }
     .code { background: #fef2f2; border: 2px dashed #ef4444; border-radius: 12px; padding: 20px; text-align: center; margin: 24px 0; }
     .code .digits { font-size: 36px; font-weight: 700; color: #1e293b; letter-spacing: 8px; }
     .note { color: #64748b; font-size: 14px; line-height: 1.6; }
@@ -56,7 +56,7 @@ const passwordResetTemplate = (name, otp, expiryMinutes) => `<!DOCTYPE html>
 </head>
 <body>
   <div class="container">
-    <div class="logo"><h1>ServDeal</h1></div>
+    <div class="logo"><img src="https://servdeal.in/images/logo.png" width="220" alt="ServDeal — Fixing Problems, Delivering Trust"></div>
     <p style="color:#334155;font-size:16px;">Hi ${name || 'there'},</p>
     <p style="color:#334155;font-size:16px;">We received a request to reset your password. Your reset code is:</p>
     <div class="code">
@@ -108,7 +108,7 @@ const walletRechargeTemplate = (name, amount, balance, txnId) => `<!DOCTYPE html
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; margin: 0; padding: 20px; }
     .container { max-width: 480px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 40px 32px; }
     .logo { text-align: center; margin-bottom: 24px; }
-    .logo h1 { color: #1e293b; font-size: 24px; margin: 0; }
+    .logo img { display:block; width:220px; max-width:100%; height:auto; margin:0 auto; }
     .success { background: #f0fdf4; border: 2px dashed #22c55e; border-radius: 12px; padding: 20px; text-align: center; margin: 24px 0; }
     .success .amount { font-size: 32px; font-weight: 700; color: #15803d; }
     .details { background: #f8fafc; border-radius: 12px; padding: 16px; margin: 20px 0; }
@@ -121,7 +121,7 @@ const walletRechargeTemplate = (name, amount, balance, txnId) => `<!DOCTYPE html
 </head>
 <body>
   <div class="container">
-    <div class="logo"><h1>ServDeal</h1></div>
+    <div class="logo"><img src="https://servdeal.in/images/logo.png" width="220" alt="ServDeal — Fixing Problems, Delivering Trust"></div>
     <p style="color:#334155;font-size:16px;">Hi ${name || 'there'},</p>
     <p style="color:#334155;font-size:16px;">Your wallet has been successfully recharged!</p>
     <div class="success">
@@ -167,7 +167,7 @@ export const sendNotificationEmail = async (to, title, body) => {
     to: String(to || '').trim().toLowerCase(),
     subject: `ServDeal - ${String(title || 'Notification').slice(0, 120)}`,
     text: `${String(title || 'ServDeal notification')}\\n\\n${String(body || '')}\\n\\nServDeal - Fixing Problems, Delivering Trust`,
-    html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#0b1f4d"><h2 style="color:#ff7a00">ServDeal</h2><h3>${safeTitle}</h3><p style="line-height:1.6">${safeBody}</p><hr style="border:0;border-top:1px solid #e5e7eb;margin:24px 0"><small>Fixing Problems, Delivering Trust</small></div>`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#0b1f4d"><div style="text-align:center;background:#0b1f4d;border-radius:16px;padding:18px;margin-bottom:22px"><img src="https://servdeal.in/images/logo.png" width="220" alt="ServDeal" style="display:block;max-width:100%;height:auto;margin:auto"></div><h3 style="color:#0b1f4d">${safeTitle}</h3><p style="line-height:1.6">${safeBody}</p><hr style="border:0;border-top:1px solid #e5e7eb;margin:24px 0"><small>Fixing Problems, Delivering Trust</small></div>`,
   });
   if (error) throw new Error(error.message);
   return true;
