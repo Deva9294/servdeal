@@ -136,8 +136,8 @@ export default function BookingDetailPage() {
             try {
               await api.post(`/bookings/${id}/${kind === 'start' ? 'start-otp' : 'completion-otp'}`);
               setOtpNotice(kind === 'start'
-                ? 'Start OTP sent to your registered mobile number. Share it with the provider when ready.'
-                : 'Completion OTP sent to your registered mobile number. Share it after verifying the work.');
+                ? 'Start OTP sent to your registered email address. Share it with the provider when ready.'
+                : 'Completion OTP sent to your registered email address. Share it after verifying the work.');
             } catch (error: unknown) {
               const e = error as { response?: { data?: { message?: string } }; message?: string };
               setOtpNotice(e.response?.data?.message || e.message || 'OTP could not be sent. Please try again.');
@@ -148,7 +148,7 @@ export default function BookingDetailPage() {
             {otpRequesting ? 'Sending OTP…' : booking.status === 'arrived' ? 'Send service-start OTP' : 'Send completion OTP'}
           </Button>
           {otpNotice && <p role="status" className="text-sm text-slate-700">{otpNotice}</p>}
-          <p className="text-xs text-slate-500">The code is sent to your registered phone. Never share it before you approve the corresponding action.</p>
+          <p className="text-xs text-slate-500">The code is sent to your registered email. Never share it before you approve the corresponding action.</p>
         </Card>
       )}
 
