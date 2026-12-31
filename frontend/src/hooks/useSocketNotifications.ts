@@ -23,7 +23,7 @@ export function useSocketNotifications() {
   const { user } = useSelector((s: RootState) => s.auth);
 
   useEffect(() => {
-    if (!user?.id || !['customer', 'provider', 'worker'].includes(user.role || '')) return;
+    if (!user?.id || !['customer', 'provider', 'worker', 'employer', 'employee', 'admin', 'superadmin'].includes(user.role || '')) return;
 
     const socketUrl = getSocketUrl();
     if (!socketUrl) return;
