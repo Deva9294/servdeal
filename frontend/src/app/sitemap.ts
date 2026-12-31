@@ -39,6 +39,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     validSlugs.push(...results.filter((slug): slug is string => Boolean(slug)));
   }
 
+  const citySlugs = ['rehti', 'sehore', 'bhopal', 'indore', 'itarsi', 'hoshangabad', 'dewas', 'ujjain', 'jabalpur', 'gwalior', 'mandsaur', 'sagar', 'delhi', 'mumbai', 'pune', 'jaipur', 'lucknow', 'kanpur', 'agra', 'ahmedabad', 'surat', 'nagpur', 'hyderabad', 'bengaluru', 'chennai', 'kolkata'];
   const lastModified = new Date();
   return [
     ...staticPages.map((path) => ({
@@ -46,6 +47,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified,
       changeFrequency: 'weekly' as const,
       priority: path === '' ? 1 : 0.7,
+    })),
+    ...citySlugs.map((city) => ({
+      url: `${base}/services-in/${city}`,
+      lastModified,
+      changeFrequency: 'weekly' as const,
+      priority: 0.65,
     })),
     ...validSlugs.map((slug) => ({
       url: `${base}/services/${slug}`,
