@@ -25,7 +25,6 @@ const CITIES = [
   { slug: 'lucknow', name: 'Lucknow', state: 'Uttar Pradesh' },
   { slug: 'kanpur', name: 'Kanpur', state: 'Uttar Pradesh' },
   { slug: 'agra', name: 'Agra', state: 'Uttar Pradesh' },
-  { slug: 'indore-urban', name: 'Indore Urban', state: 'Madhya Pradesh' },
   { slug: 'ahmedabad', name: 'Ahmedabad', state: 'Gujarat' },
   { slug: 'surat', name: 'Surat', state: 'Gujarat' },
   { slug: 'nagpur', name: 'Nagpur', state: 'Maharashtra' },
@@ -33,7 +32,6 @@ const CITIES = [
   { slug: 'bengaluru', name: 'Bengaluru', state: 'Karnataka' },
   { slug: 'chennai', name: 'Chennai', state: 'Tamil Nadu' },
   { slug: 'kolkata', name: 'Kolkata', state: 'West Bengal' },
-  { slug: 'patna', name: 'Patna', state: 'Bihar' },
 ];
 
 export function generateStaticParams() {
