@@ -60,7 +60,7 @@ export default function WorkerCardPage() {
         <p className="mt-4 text-center text-[9px] tracking-wide text-white/55">This card is a digital identity credential. Verify current status by scanning its QR code.</p>
       </div>
       <Card className="p-4"><h3 className="font-bold text-brand-navy">Registered skills</h3><div className="mt-2 flex flex-wrap gap-2">{card.skills?.map((skill) => <span key={skill} className="rounded-full bg-brand-navy/5 px-3 py-1 text-xs text-brand-navy">{skill}</span>)}</div><div className="mt-4 flex flex-wrap gap-2 print:hidden"><Button variant="secondary" onClick={downloadCard}><Download className="mr-2 h-4 w-4" /> Save as PDF</Button><Button variant="outline" onClick={() => navigator.clipboard.writeText(`https://servdeal.in/worker/id/${card.cardId}`).then(() => toast.success('Verification link copied')).catch(() => toast.error('Could not copy link'))}>Copy verification link</Button></div></Card>
-      <style jsx global>{`@media print { body * { visibility: hidden !important; } #servdeal-worker-id, #servdeal-worker-id * { visibility: visible !important; } #servdeal-worker-id { position: absolute; left: 0; top: 0; width: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`}</style>
+      <style jsx global>{`@media print { body * { visibility: hidden !important; } #servdeal-worker-id, #servdeal-worker-id * { visibility: visible !important; } #servdeal-worker-id { position: absolute; left: 0; top: 0; width: 54mm; height: 85.6mm; min-height: 85.6mm; box-sizing: border-box; padding: 3mm; overflow: hidden; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`}</style>
     </div>
   );
 }
