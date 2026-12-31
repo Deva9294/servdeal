@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import QRCode from 'qrcode';
 import { useAuth } from '@/hooks/useAuth';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -33,8 +32,7 @@ export default function WorkerCardPage() {
   useEffect(() => {
     if (!card?.cardId) return;
     const verificationUrl = `https://servdeal.in/worker/id/${encodeURIComponent(card.cardId)}`;
-    QRCode.toDataURL(verificationUrl, { width: 320, margin: 1, errorCorrectionLevel: 'H', color: { dark: '#0b1f4d', light: '#ffffff' } })
-      .then(setQr).catch(() => setQr(''));
+    setQr(`https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=1&color=0b1f4d&bgcolor=ffffff&data=${encodeURIComponent(verificationUrl)}`);
   }, [card?.cardId]);
 
   const createCard = async () => {
