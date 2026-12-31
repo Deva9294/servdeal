@@ -130,7 +130,15 @@ export const getMyApplications = catchAsync(async (req, res) => {
     .populate({ path: 'employer', select: 'companyName employerType' })
     .select('title description city status workType paymentType budgetMin budgetMax applicants acceptedApplicants rejectedApplicants createdAt updatedAt employer skills')
     .sort('-updatedAt');
-  res.json({ success: true, count: jobs.length, applications: jobs });
+  const applications = jobs.map((job) => {
+    const accepted = (job.acceptedApplicants || []).some((id) => String(id) === String(worker._id));
+    const rejected = (job.rejectedApplicants || []).some((id) => String(id) === String(worker._id));
+    return {
+      ...job.toObject(),
+      applicationStatus: accepted ? 'accepted' : rejected ? 'rejected' : 'pending',
+    };
+  });
+  res.json({ success: true, count: applications.length, applications });
 });
 
 
