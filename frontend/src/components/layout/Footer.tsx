@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Apple, Facebook, Instagram, Mail, MapPin, MessageCircle, Phone, Smartphone } from 'lucide-react';
+import { Apple, Camera, Globe, Mail, MapPin, MessageCircle, Phone, Smartphone } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import { BRAND } from '@/lib/constants';
 
@@ -26,8 +26,8 @@ const professionalLinks = [
 ];
 
 const socialLinks = [
-  { href: 'https://www.facebook.com/share/1PYzJeW99g/', label: 'Facebook', Icon: Facebook },
-  { href: 'https://www.instagram.com/servdeal.in?dmpr=MWhvcDJ1cndjZHYxNw==', label: 'Instagram', Icon: Instagram },
+  { href: 'https://www.facebook.com/share/1PYzJeW99g/', label: 'Facebook', Icon: Globe },
+  { href: 'https://www.instagram.com/servdeal.in?dmpr=MWhvcDJ1cndjZHYxNw==', label: 'Instagram', Icon: Camera },
   { href: 'https://wa.me/919294899787', label: 'WhatsApp', Icon: MessageCircle },
 ];
 
