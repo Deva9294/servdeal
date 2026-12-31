@@ -57,6 +57,30 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className={`${inter.variable} antialiased`}>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify([
+              {
+                '@context': 'https://schema.org',
+                '@type': 'Organization',
+                name: BRAND.name,
+                url: SITE_URL,
+                slogan: BRAND.tagline,
+                email: BRAND.email,
+                telephone: BRAND.phone,
+                description: 'A digital platform to discover local service professionals and manage service bookings.',
+              },
+              {
+                '@context': 'https://schema.org',
+                '@type': 'WebSite',
+                name: BRAND.name,
+                url: SITE_URL,
+                inLanguage: 'en-IN',
+              },
+            ]),
+          }}
+        />
         <AppProviders>
           <GlobalLoader />
           {children}
