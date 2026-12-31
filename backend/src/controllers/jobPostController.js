@@ -10,8 +10,9 @@ export const createJobPost = catchAsync(async (req, res) => {
   if (!employer) throw new AppError('Employer profile not found', 404);
 
   const job = await JobPost.create({
-    employer: employer._id,
     ...req.body,
+    // Never allow a client-supplied employer ID to create jobs under another account.
+    employer: employer._id,
   });
 
   res.status(201).json({ success: true, job });
