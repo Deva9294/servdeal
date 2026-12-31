@@ -91,10 +91,10 @@ export function HeroSection() {
               <span className="ml-2 text-[11px] font-semibold tabular-nums text-slate-500">{String(active + 1).padStart(2, '0')} / 04</span>
             </div>
           </div>
-          <div className="relative min-h-[245px] overflow-hidden sm:min-h-full" onTouchStart={(event) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null; }} onTouchEnd={(event) => { const startX = touchStartX.current; const endX = event.changedTouches[0]?.clientX; touchStartX.current = null; if (startX === null || endX === undefined) return; const delta = endX - startX; if (Math.abs(delta) > 45) move(delta < 0 ? 1 : -1); }}>
+          <div className="relative min-h-[245px] overflow-hidden bg-[#eaf0f8] sm:min-h-full" onTouchStart={(event) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null; }} onTouchEnd={(event) => { const startX = touchStartX.current; const endX = event.changedTouches[0]?.clientX; touchStartX.current = null; if (startX === null || endX === undefined) return; const delta = endX - startX; if (Math.abs(delta) > 45) move(delta < 0 ? 1 : -1); }}>
             {slides.map((slide, index) => (
               <div key={slide.image} aria-hidden={active !== index} className={`absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none ${active === index ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
-                <img src={slide.image} alt={slide.alt} loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} className="h-full w-full object-cover" style={{ objectPosition: slide.position }} />
+                <img src={slide.image} alt={slide.alt} loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} className="h-full w-full object-contain" style={{ objectPosition: slide.position }} />
                 <div className="absolute inset-0 bg-gradient-to-r from-[#f6f9ff]/35 via-transparent to-[#0b1f4d]/10 sm:from-[#f6f9ff]/10" />
               </div>
             ))}
