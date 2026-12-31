@@ -5,6 +5,7 @@ import { io, Socket } from 'socket.io-client';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
+import { getServDealSoundEvent, playServDealSound } from '@/lib/notificationSound';
 
 const getSocketUrl = () => {
   if (typeof window === 'undefined') return '';
@@ -35,6 +36,8 @@ export function useSocketNotifications() {
     socket.emit('join:user', user.id);
 
     socket.on('notification', ({ title, message, type }: { title: string; message: string; type?: string }) => {
+      const soundEvent = getServDealSoundEvent(`${type || ''} ${title} ${message}`);
+      playServDealSound(soundEvent);
       if (type === 'badge') toast.success(`🏅 ${title}: ${message}`, { duration: 6000 });
       else if (type === 'job_alert') toast.success(`🔔 ${title}: ${message}`, { duration: 5000 });
       else if (type === 'team') toast.success(`👥 ${title}: ${message}`, { duration: 5000 });
@@ -46,7 +49,8 @@ export function useSocketNotifications() {
     });
 
     socket.on('booking:update', (booking: { bookingId: string; status: string }) => {
-      toast.success(`Booking ${booking.bookingId} is now ${booking.status}`, { duration: 4000 });
+      playServDealSound(getServDealSoundEvent(booking.status));
+      toast.success(`Booking ${booking.bookingId} is now ${booking.status.replaceAll('_', ' ')}`, { duration: 5000 });
     });
 
     return () => {
