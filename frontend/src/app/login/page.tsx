@@ -45,6 +45,10 @@ function LoginForm() {
         return;
       }
       dispatch(setCredentials({ user: data.user, token: data.token }));
+      const isProd = window.location.protocol === 'https:';
+      const sameSite = isProd ? 'None' : 'Lax';
+      const secure = isProd ? 'Secure' : '';
+      document.cookie = `token=${data.token}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=${sameSite}; ${secure}`.replace(/; $/, '');
       toast.success(`Welcome, ${data.user.name}!`);
       router.push(resolveRoleDestination(data.user.role));
     } catch (err: unknown) {
