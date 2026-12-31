@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
 import { BRAND } from '@/lib/constants';
@@ -13,7 +13,7 @@ const slides = [
     action: 'Book pest inspection',
     href: '/services',
     image: '/images/hero/hero-pest-control.webp',
-    alt: 'Professional home cleaning service',
+    alt: 'Pest control professional treating a home for insects and pests',
     position: 'center',
   },
   {
@@ -23,7 +23,7 @@ const slides = [
     action: 'Explore all services',
     href: '/services',
     image: '/images/hero/hero-all-services.webp',
-    alt: 'Professional plumber repairing a sink',
+    alt: 'ServDeal home and commercial service professionals',
     position: 'center',
   },
   {
@@ -33,7 +33,7 @@ const slides = [
     action: 'Hire farm workers',
     href: '/services',
     image: '/images/hero/hero-farm-workers.webp',
-    alt: 'Agricultural worker providing farm services',
+    alt: 'Local farm workers providing agricultural and harvesting services',
     position: 'center',
   },
   {
@@ -43,7 +43,7 @@ const slides = [
     action: 'Find trusted help',
     href: '/services',
     image: '/images/hero/hero-house-help.webp',
-    alt: 'Bright modern home kitchen',
+    alt: 'House help and caregiver providing trusted domestic support',
     position: 'center',
   },
 ];
@@ -51,6 +51,7 @@ const slides = [
 export function HeroSection() {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
   const current = slides[active];
 
   useEffect(() => {
@@ -90,7 +91,7 @@ export function HeroSection() {
               <span className="ml-2 text-[11px] font-semibold tabular-nums text-slate-500">{String(active + 1).padStart(2, '0')} / 04</span>
             </div>
           </div>
-          <div className="relative min-h-[245px] overflow-hidden sm:min-h-full">
+          <div className="relative min-h-[245px] overflow-hidden sm:min-h-full" onTouchStart={(event) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null; }} onTouchEnd={(event) => { const startX = touchStartX.current; const endX = event.changedTouches[0]?.clientX; touchStartX.current = null; if (startX === null || endX === undefined) return; const delta = endX - startX; if (Math.abs(delta) > 45) move(delta < 0 ? 1 : -1); }}>
             {slides.map((slide, index) => (
               <div key={slide.image} aria-hidden={active !== index} className={`absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none ${active === index ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
                 <img src={slide.image} alt={slide.alt} loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} className="h-full w-full object-cover" style={{ objectPosition: slide.position }} />
