@@ -92,6 +92,9 @@ class ServViewModel : ViewModel() {
     var wallet by mutableStateOf<WalletDto?>(null); private set
     var walletTransactions by mutableStateOf<List<WalletTxnDto>>(emptyList()); private set
     val trackingByBooking = mutableStateMapOf<String, TrackingDto>()
+    private var servicesLoadJob: kotlinx.coroutines.Job? = null
+    private var servicesLoadedAt: Long = 0L
+
     init { loadServices() }
 
     fun restoreSession(context: Context) {
@@ -118,7 +121,29 @@ class ServViewModel : ViewModel() {
             }
         }
     }
-    fun loadServices() { viewModelScope.launch { loading=true; try { services=Api.client.services().data ?: emptyList(); message="" } catch(e:Exception){ message=e.message ?: "Unable to connect to ServDeal"; } finally { loading=false } } }
+    fun loadServices(force: Boolean = false) {
+        if (servicesLoadJob?.isActive == true) return
+        if (!force && services.isNotEmpty() && System.currentTimeMillis() - servicesLoadedAt < 5 * 60 * 1000L) return
+        servicesLoadJob = viewModelScope.launch {
+            loading = services.isEmpty()
+            try {
+                val result = Api.client.services().data.orEmpty()
+                services = result
+                servicesLoadedAt = System.currentTimeMillis()
+                message = if (result.isEmpty()) "Services are temporarily unavailable. Please retry." else ""
+            } catch (e: Exception) {
+                message = when (e) {
+                    is java.net.SocketTimeoutException -> "ServDeal server is taking too long. Please retry in a moment."
+                    is java.net.UnknownHostException -> "Internet connection is unavailable. Check your network and retry."
+                    is java.io.IOException -> "Connection interrupted. Check your internet and retry."
+                    else -> e.message?.takeIf { it.isNotBlank() } ?: "Unable to load services right now."
+                }
+            } finally {
+                loading = false
+                servicesLoadJob = null
+            }
+        }
+    }
     private fun establishSession(context: Context, response: ApiResponse<Any>) {
         val accessToken = response.token ?: throw IllegalStateException("Authentication response did not include a secure access token.")
         SessionStore(context).saveAccessToken(accessToken)
@@ -654,17 +679,40 @@ class ServViewModel : ViewModel() {
 @Composable private fun HomeContent(vm:ServViewModel,onSelect:(ServiceItem)->Unit) {
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         item {
-            Column(Modifier.fillMaxWidth().background(Navy,RoundedCornerShape(22.dp)).padding(20.dp)) {
-                Text("YOUR HOME, OUR CARE",color=Color(0xFFFFC58F),fontSize=11.sp,fontWeight=FontWeight.Bold)
-                Spacer(Modifier.height(8.dp));Text("Trusted services\nat your doorstep.",fontSize=27.sp,lineHeight=32.sp,fontWeight=FontWeight.Bold,color=Color.White)
-                Spacer(Modifier.height(8.dp));Text("Book verified professionals near you.",color=Color.White.copy(alpha=.8f))
-                Spacer(Modifier.height(16.dp));Button(onClick={vm.loadServices()},colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("Explore services")}
+            Column(Modifier.fillMaxWidth().background(
+                brush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF10264A), Color(0xFF183C70), Color(0xFF0B1F4D))),
+                shape = RoundedCornerShape(26.dp)
+            ).padding(22.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.background(Color.White.copy(alpha = .12f), RoundedCornerShape(50)).padding(horizontal = 11.dp, vertical = 6.dp)) {
+                        Text("SERVDEAL • TRUSTED LOCAL HELP", color = Color(0xFFFFC58F), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .8.sp)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Color(0xFFFFC58F), modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.height(18.dp))
+                Text("Your home.\nOur trusted experts.",fontSize=29.sp,lineHeight=35.sp,fontWeight=FontWeight.ExtraBold,color=Color.White)
+                Spacer(Modifier.height(9.dp))
+                Text("Book verified professionals for repairs, cleaning and everyday services — right at your doorstep.",color=Color.White.copy(alpha=.82f),fontSize=13.sp,lineHeight=19.sp)
+                Spacer(Modifier.height(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick={vm.loadServices(force = true)},colors=ButtonDefaults.buttonColors(containerColor=Orange),shape=RoundedCornerShape(13.dp)) { Text("Explore services", fontWeight=FontWeight.Bold) }
+                    Text("Verified • Convenient • Secure", color=Color.White.copy(alpha=.78f), fontSize=10.sp)
+                }
+                Spacer(Modifier.height(17.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Trusted pros", "Easy booking", "Live updates").forEach { label ->
+                        Box(Modifier.weight(1f).background(Color.White.copy(alpha=.10f), RoundedCornerShape(10.dp)).padding(vertical=9.dp), contentAlignment=Alignment.Center) {
+                            Text(label, color=Color.White, fontSize=10.sp, fontWeight=FontWeight.SemiBold)
+                        }
+                    }
+                }
             }
         }
         item { Text("Popular services",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Navy) }
         if(vm.loading && vm.services.isEmpty()) item { LinearProgressIndicator(Modifier.fillMaxWidth(),color=Orange) }
         if(vm.services.isEmpty()) item { EmptyState(vm.message.ifBlank{"Services are loading from the live ServDeal server."}, onRetry={vm.loadServices()}) }
-        items(vm.services.take(30)) { service ->
+        items(vm.services.take(30), key = { it._id ?: it.slug ?: it.name.orEmpty() }) { service ->
             Card(Modifier.fillMaxWidth().clickable{onSelect(service)},shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color.White)) {
                 Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.size(50.dp).background(Color(0xFFFFF1E5),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.Handyman,null,tint=Orange)}
