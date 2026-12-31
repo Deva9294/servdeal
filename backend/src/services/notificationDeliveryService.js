@@ -49,9 +49,17 @@ export async function deliverNotificationChannels(notification) {
     return Promise.all(tasks);
   }
 
-  if (user.email && user.emailNotificationsEnabled !== false) {
+  // Provider booking offers are operational alerts, not optional marketing.
+  // Always email them even when the provider is logged out or has disabled
+  // general email notifications. Other notification emails respect preferences.
+  const isProviderBookingAlert = user.role === 'provider' && notification.type === 'booking';
+  if (user.email && (isProviderBookingAlert || user.emailNotificationsEnabled !== false)) {
+    const dashboardUrl = String(process.env.FRONTEND_URL || process.env.APP_URL || 'https://servdeal.in').replace(/\\/$/, '');
+    const emailBody = isProviderBookingAlert
+      ? `${body}\n\nOpen your ServDeal provider dashboard to review and respond: ${dashboardUrl}/provider/bookings`
+      : body;
     tasks.push(
-      sendNotificationEmail(user.email, title, body)
+      sendNotificationEmail(user.email, title, emailBody)
         .then(() => ({ channel: 'email', success: true }))
         .catch((error) => {
           console.error('[Notification delivery] email failed', {
