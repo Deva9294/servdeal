@@ -16,7 +16,7 @@
   ],
   "icons": [
     {
-      "src": "/favicon.png?v=20261230",
+      "src": "/favicon.png?v=20261231",
       "sizes": "64x64",
       "type": "image/png",
       "purpose": "any"
@@ -30,7 +30,7 @@
       "url": "/services",
       "icons": [
         {
-          "src": "/favicon.png?v=20261230",
+          "src": "/favicon.png?v=20261231",
           "sizes": "64x64",
           "type": "image/png"
         }
@@ -43,7 +43,7 @@
       "url": "/dashboard/bookings",
       "icons": [
         {
-          "src": "/favicon.png?v=20261230",
+          "src": "/favicon.png?v=20261231",
           "sizes": "64x64",
           "type": "image/png"
         }
