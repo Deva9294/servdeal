@@ -20,6 +20,8 @@ export const createCard = catchAsync(async (req, res) => {
     cardId: generateCardId(),
     name: user.name,
     photo: user.avatar,
+    email: user.email,
+    phone: user.phone,
     skills: worker.skills.map((s) => (typeof s === 'string' ? s : s.name)),
     rating: worker.ratingAvg,
     totalJobs: worker.ratingCount,
@@ -52,7 +54,7 @@ export const updateCard = catchAsync(async (req, res) => {
   const worker = await Worker.findOne({ user: req.user._id });
   if (!worker) throw new AppError('Worker profile not found', 404);
 
-  const allowed = ['emergencyContact', 'bloodGroup', 'photo'];
+  const allowed = ['emergencyContact', 'bloodGroup', 'photo', 'signature'];
   const updates = {};
   allowed.forEach((k) => { if (req.body[k] !== undefined) updates[k] = req.body[k]; });
 
