@@ -1,145 +1,68 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import { useAuth } from '@/hooks/useAuth';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { QrCode, Star, Shield, Download } from 'lucide-react';
+import { Star, Shield, Download, Printer } from 'lucide-react';
 import { SkeletonPulse } from '@/components/ui/SkeletonCard';
 
 interface WorkerCardData {
-  cardId: string;
-  name: string;
-  photo: string;
-  skills: string[];
-  rating: number;
-  totalJobs: number;
-  trustScore: number;
-  verified: boolean;
-  issueDate: string;
-  expiryDate: string;
+  cardId: string; name: string; photo?: string; email?: string; phone?: string; signature?: string;
+  skills: string[]; rating: number; totalJobs: number; trustScore: number; verified: boolean;
+  issueDate: string; expiryDate?: string; isActive?: boolean;
 }
 
 export default function WorkerCardPage() {
   const { isLoggedIn } = useAuth();
   const [card, setCard] = useState<WorkerCardData | null>(null);
+  const [qr, setQr] = useState('');
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (isLoggedIn) fetchCard();
-    else setLoading(false);
-  }, [isLoggedIn]);
-
   const fetchCard = async () => {
-    try {
-      const { data } = await api.get('/worker-cards/me');
-      setCard(data.card);
-    } catch {
-      // No card yet
-    } finally {
-      setLoading(false);
-    }
+    try { const { data } = await api.get('/worker-cards/me'); setCard(data.card); }
+    catch { setCard(null); }
+    finally { setLoading(false); }
   };
 
+  useEffect(() => { if (isLoggedIn) fetchCard(); else setLoading(false); }, [isLoggedIn]);
+
+  useEffect(() => {
+    if (!card?.cardId) return;
+    const verificationUrl = `https://servdeal.in/worker/id/${encodeURIComponent(card.cardId)}`;
+    QRCode.toDataURL(verificationUrl, { width: 320, margin: 1, errorCorrectionLevel: 'H', color: { dark: '#0b1f4d', light: '#ffffff' } })
+      .then(setQr).catch(() => setQr(''));
+  }, [card?.cardId]);
+
   const createCard = async () => {
-    try {
-      const { data } = await api.post('/worker-cards');
-      toast.success('Digital worker card created!');
-      setCard(data.card);
-    } catch {
-      toast.error('Failed to create card');
-    }
+    try { const { data } = await api.post('/worker-cards'); setCard(data.card); toast.success('Digital worker ID created'); }
+    catch (error: unknown) { toast.error((error as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Could not create ID card'); }
+  };
+
+  const downloadCard = () => {
+    const element = document.getElementById('servdeal-worker-id');
+    if (!element) return;
+    window.print();
   };
 
   if (loading) return <SkeletonPulse />;
-
-  if (!card) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-        <Card className="max-w-md p-8 text-center">
-          <Shield className="mx-auto h-12 w-12 text-brand-orange" />
-          <h2 className="mt-4 text-xl font-bold text-brand-navy">Digital Worker Card</h2>
-          <p className="mt-2 text-slate-500">Create your official ServDeal worker ID card with QR code verification.</p>
-          <Button className="mt-6" onClick={createCard}>Generate My Card</Button>
-        </Card>
-      </div>
-    );
-  }
+  if (!card) return <div className="flex min-h-[60vh] items-center justify-center px-4"><Card className="max-w-md p-8 text-center"><Shield className="mx-auto h-12 w-12 text-brand-orange" /><h2 className="mt-4 text-xl font-bold text-brand-navy">Digital Worker ID Card</h2><p className="mt-2 text-sm text-slate-500">Generate your ServDeal identity card. A real QR code will open the public verification page.</p><Button className="mt-6" onClick={createCard}>Generate My Card</Button></Card></div>;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md">
-        {/* Digital Card */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-navy to-blue-900 p-6 text-white shadow-2xl">
-          <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-white/10" />
-          <div className="absolute -bottom-6 -left-6 h-24 w-24 rounded-full bg-white/10" />
-
-          <div className="relative">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-white/70">ServDeal Worker ID</p>
-                <p className="text-lg font-bold">{card.cardId}</p>
-              </div>
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20">
-                <Shield className="h-6 w-6 text-white" />
-              </div>
-            </div>
-
-            <div className="mt-6 flex items-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white/20 text-2xl font-bold">
-                {card.name?.charAt(0)}
-              </div>
-              <div>
-                <p className="text-xl font-bold">{card.name}</p>
-                <div className="mt-1 flex items-center gap-2">
-                  {card.verified && <span className="rounded-full bg-green-500 px-2 py-0.5 text-xs font-medium">Verified</span>}
-                  <span className="flex items-center gap-1 text-sm"><Star className="h-3 w-3 fill-yellow-400 text-yellow-400" /> {card.rating}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-lg bg-white/10 p-2">
-                <p className="text-lg font-bold">{card.totalJobs}</p>
-                <p className="text-[10px] text-white/70">Jobs</p>
-              </div>
-              <div className="rounded-lg bg-white/10 p-2">
-                <p className="text-lg font-bold">{card.trustScore}</p>
-                <p className="text-[10px] text-white/70">Trust</p>
-              </div>
-              <div className="rounded-lg bg-white/10 p-2">
-                <p className="text-lg font-bold">{card.skills?.length || 0}</p>
-                <p className="text-[10px] text-white/70">Skills</p>
-              </div>
-            </div>
-
-            <div className="mt-6 flex items-center justify-between">
-              <div className="text-xs text-white/60">
-                <p>Issued: {new Date(card.issueDate).toLocaleDateString()}</p>
-                <p>Expires: {card.expiryDate ? new Date(card.expiryDate).toLocaleDateString() : 'Never'}</p>
-              </div>
-              <div className="h-12 w-12 rounded-lg bg-white p-1">
-                <QrCode className="h-full w-full text-brand-navy" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <Card className="mt-4 p-4">
-          <h3 className="font-bold text-brand-navy">Skills</h3>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {card.skills?.map((skill, i) => (
-              <span key={i} className="rounded-full bg-brand-navy/5 px-3 py-1 text-xs text-brand-navy">{skill}</span>
-            ))}
-          </div>
-        </Card>
-
-        <div className="mt-4 flex gap-3">
-          <Button variant="secondary" className="flex-1"><Download className="h-4 w-4 mr-1" /> Save Card</Button>
-        </div>
+    <div className="mx-auto max-w-xl space-y-4 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden"><div><h1 className="text-2xl font-extrabold text-brand-navy">My Worker ID</h1><p className="text-sm text-slate-500">Digital identity card · Scan to verify</p></div><Button onClick={downloadCard}><Printer className="mr-2 h-4 w-4" /> Download / Print</Button></div>
+      <div id="servdeal-worker-id" className="overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-[#0b1f4d] via-[#12356d] to-[#0b1f4d] p-6 text-white shadow-2xl print:rounded-none print:border-2 print:border-slate-300 print:shadow-none">
+        <div className="flex items-center justify-between border-b border-white/20 pb-4"><div><p className="text-[10px] font-bold tracking-[0.24em] text-orange-200">FIXING PROBLEMS, DELIVERING TRUST</p><p className="mt-1 text-lg font-black">ServDeal</p></div><div className="rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-right"><p className="text-[10px] text-white/70">WORKER ID</p><p className="font-mono text-sm font-bold">{card.cardId}</p></div></div>
+        <div className="mt-5 flex items-center gap-4"><div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-2 border-white/70 bg-white/15">{card.photo ? <img src={card.photo} alt={card.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-3xl font-bold">{card.name?.[0]}</div>}</div><div className="min-w-0"><h2 className="text-2xl font-extrabold">{card.name}</h2><p className="mt-1 text-xs text-white/70">Authorized ServDeal Worker</p><div className="mt-2 flex flex-wrap gap-2">{card.verified ? <span className="rounded-full bg-emerald-400/20 px-2 py-1 text-xs font-bold text-emerald-100">Verified</span> : <span className="rounded-full bg-amber-300/20 px-2 py-1 text-xs font-bold text-amber-100">Verification pending</span>}<span className="inline-flex items-center gap-1 text-xs"><Star className="h-3 w-3 fill-amber-300 text-amber-300" /> {Number(card.rating || 0).toFixed(1)}</span></div></div></div>
+        <div className="mt-5 grid grid-cols-3 gap-2 text-center">{[[card.totalJobs || 0,'Jobs'],[card.trustScore || 0,'Trust score'],[card.skills?.length || 0,'Skills']].map(([value,label])=><div key={String(label)} className="rounded-xl bg-white/10 p-2"><p className="text-xl font-black">{value}</p><p className="text-[10px] text-white/70">{label}</p></div>)}</div>
+        <div className="mt-5 flex items-end justify-between gap-3 border-t border-white/20 pt-4"><div className="min-w-0 space-y-1 text-xs text-white/80"><p className="break-all">{card.phone || 'Phone not added'}</p><p className="break-all">{card.email || 'Email not added'}</p><p>Issued: {new Date(card.issueDate).toLocaleDateString('en-IN')}</p><p>Valid: {card.expiryDate ? new Date(card.expiryDate).toLocaleDateString('en-IN') : 'Until deactivated'}</p>{card.signature && <img src={card.signature} alt="Worker signature" className="mt-2 h-8 max-w-28 object-contain" />}</div><div className="h-24 w-24 shrink-0 rounded-xl bg-white p-1">{qr ? <img src={qr} alt="Scan to verify worker ID" className="h-full w-full" /> : <div className="flex h-full items-center justify-center text-center text-[10px] text-slate-500">QR loading…</div>}</div></div>
+        <p className="mt-4 text-center text-[9px] tracking-wide text-white/55">This card is a digital identity credential. Verify current status by scanning its QR code.</p>
       </div>
+      <Card className="p-4"><h3 className="font-bold text-brand-navy">Registered skills</h3><div className="mt-2 flex flex-wrap gap-2">{card.skills?.map((skill) => <span key={skill} className="rounded-full bg-brand-navy/5 px-3 py-1 text-xs text-brand-navy">{skill}</span>)}</div><div className="mt-4 flex flex-wrap gap-2 print:hidden"><Button variant="secondary" onClick={downloadCard}><Download className="mr-2 h-4 w-4" /> Save as PDF</Button><Button variant="outline" onClick={() => navigator.clipboard.writeText(`https://servdeal.in/worker/id/${card.cardId}`).then(() => toast.success('Verification link copied')).catch(() => toast.error('Could not copy link'))}>Copy verification link</Button></div></Card>
+      <style jsx global>{`@media print { body * { visibility: hidden !important; } #servdeal-worker-id, #servdeal-worker-id * { visibility: visible !important; } #servdeal-worker-id { position: absolute; left: 0; top: 0; width: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`}</style>
     </div>
   );
 }
