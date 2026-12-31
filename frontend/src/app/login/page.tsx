@@ -39,6 +39,10 @@ function LoginForm() {
     setLoading(true);
     try {
       const { data } = await api.post('/auth/google', { credential, role: activeRole, phone: googlePhone });
+      if (data.user?.role !== activeRole) {
+        toast.error(`This email belongs to a ${data.user?.role || 'different'} account. Select the correct login role.`);
+        return;
+      }
       dispatch(setCredentials({ user: data.user, token: data.token }));
       toast.success(`Welcome, ${data.user.name}!`);
       router.push(resolveRoleDestination(data.user.role));
@@ -63,11 +67,12 @@ function LoginForm() {
     e.preventDefault();
     setLoading(true);
     try {
-      const { data } = await api.post('/auth/login', { email, password });
-      const userRole = data.user.role;
-
-      // The authenticated account role is authoritative. Route users to their
-      // own dashboard even if they opened the login page from another role tab.
+      const { data } = await api.post('/auth/login', { email, password, role: activeRole });
+      const userRole = data.user?.role;
+      if (userRole !== activeRole) {
+        toast.error(`This email belongs to a ${userRole || 'different'} account. Please select the correct role: ${userRole || 'unknown'}.`);
+        return;
+      }
       dispatch(setCredentials({ user: data.user, token: data.token }));
       const isProd = window.location.protocol === 'https:';
       const sameSite = isProd ? 'None' : 'Lax';
@@ -121,12 +126,7 @@ function LoginForm() {
             </Link>
           </p>
           <p className="mt-2 text-sm">
-            <Link href="/otp" className="text-brand-orange hover:underline">
-              Login with Email OTP
-            </Link>
-          </p>
-          <p className="mt-1 text-sm">
-            <Link href="/verify-email" className="text-brand-orange hover:underline">
+            <Link href={`/otp?role=${activeRole}`} className="text-brand-orange hover:underline">
               Login with Email OTP
             </Link>
           </p>
