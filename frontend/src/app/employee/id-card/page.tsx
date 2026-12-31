@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { IdCard, Printer, ShieldCheck } from 'lucide-react';
 
-type EmployeeUser = { _id: string; name: string; email: string; phone: string; avatar?: string; isVerified?: boolean; createdAt?: string };
+type EmployeeUser = { _id: string; name: string; email: string; phone: string; role?: string; avatar?: string; isVerified?: boolean; createdAt?: string };
 export default function EmployeeIdCardPage() {
   const { user, isLoggedIn } = useAuth();
   const [record, setRecord] = useState<EmployeeUser | null>(null);
