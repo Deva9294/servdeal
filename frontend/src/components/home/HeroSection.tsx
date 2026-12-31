@@ -1,65 +1,108 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
-import api from '@/lib/api';
+import { ArrowLeft, ArrowRight, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
 import { BRAND } from '@/lib/constants';
-import { ServiceIcon } from '@/components/services/ServiceIcon';
-import type { CatalogueService } from '@/components/ui-v2/ServiceShelf';
+
+const slides = [
+  {
+    eyebrow: 'SERVDEAL • YOUR TRUSTED SERVICE PARTNER',
+    title: 'Premium services at your doorstep.',
+    description: 'Expert home maintenance, cleaning, repair, appliance care and professional solutions in one place.',
+    action: 'Book a service now',
+    href: '/services',
+    image: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=1500&q=85',
+    alt: 'Professional home cleaning service',
+    position: 'center',
+  },
+  {
+    eyebrow: 'SERVDEAL • PLUMBING, CARPENTRY & MAINTENANCE',
+    title: 'Expert handyman & plumbing services.',
+    description: 'Prompt repairs, leak fixes, furniture assembly, painting and everyday home maintenance.',
+    action: 'Schedule maintenance',
+    href: '/services',
+    image: 'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=1500&q=85',
+    alt: 'Professional plumber repairing a sink',
+    position: 'center',
+  },
+  {
+    eyebrow: 'SERVDEAL • AGRICULTURAL & FARM WORKER SERVICES',
+    title: 'Kheti badi & farm labour solutions.',
+    description: 'Find local help for harvesting, sowing, tractor operations, crop care and seasonal farm work.',
+    action: 'Hire farm workers',
+    href: '/services',
+    image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1500&q=85',
+    alt: 'Green agricultural field and farm landscape',
+    position: 'center',
+  },
+  {
+    eyebrow: 'SERVDEAL • TRUSTED DOMESTIC HELP & CAREGIVING',
+    title: 'Verified house help, cooks & caregivers.',
+    description: 'Find experienced home cooks, cleaning professionals, babysitters and dedicated caregivers.',
+    action: 'Find trusted help',
+    href: '/services',
+    image: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=1500&q=85',
+    alt: 'Bright modern home kitchen',
+    position: 'center',
+  },
+];
 
 export function HeroSection() {
-  const { data = [], isLoading } = useQuery({
-    queryKey: ['active-service-catalogue'],
-    queryFn: async () => {
-      const response = await api.get('/services');
-      return (response.data?.data || []) as CatalogueService[];
-    },
-    staleTime: 60_000,
-  });
-  const quickServices = data.slice(0, 8);
+  const [active, setActive] = useState(0);
+  const current = slides[active];
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setActive((index) => (index + 1) % slides.length), 5500);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const move = (direction: number) => setActive((index) => (index + direction + slides.length) % slides.length);
 
   return (
-    <section className="sd-page relative overflow-hidden pb-8 pt-6 sm:pb-12 sm:pt-9">
+    <section className="sd-page relative overflow-hidden pb-7 pt-5 sm:pb-10 sm:pt-8">
       <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-20 h-72 w-72 rounded-full bg-orange-300/20 blur-3xl" />
       <div className="mx-auto max-w-7xl px-4 lg:px-6">
-        <div className="sd-espresso relative isolate overflow-hidden rounded-[28px] border border-white/15 px-5 py-9 shadow-[0_24px_70px_rgba(11,31,77,.22)] sm:rounded-[32px] sm:px-10 sm:py-14">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full border-[36px] border-white/5" />
-          <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 right-1/4 h-64 w-64 rounded-full bg-orange-400/15 blur-3xl" />
-          <div aria-hidden="true" className="pointer-events-none absolute -right-10 top-1/3 h-40 w-40 rounded-full border border-white/10 bg-white/[.03] blur-[1px]" />
-          <div className="relative max-w-2xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-orange-100">
-              <Sparkles className="h-3.5 w-3.5" /> Your local service marketplace
+        <div className="sd-home-hero relative isolate grid min-h-[430px] overflow-hidden rounded-[28px] border border-white/70 bg-[#f6f9ff] shadow-[0_24px_70px_rgba(11,31,77,.13)] sm:min-h-[490px] sm:grid-cols-[.92fr_1.08fr] sm:rounded-[32px]">
+          <div className="relative z-10 flex flex-col justify-center px-6 py-9 sm:px-10 sm:py-12 lg:px-12">
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#0b1f4d]/10 bg-white/80 px-3 py-1.5 text-[10px] font-bold tracking-wide text-[#0b1f4d] shadow-sm sm:text-xs">
+              <Sparkles className="h-3.5 w-3.5 text-[#ff7a00]" /> {current.eyebrow}
             </span>
-            <h1 className="mt-5 max-w-xl text-3xl font-extrabold leading-[1.12] tracking-[-.04em] sm:text-5xl sm:leading-[1.08]">Care for your home, made simpler.</h1>
-            <p className="mt-4 max-w-lg text-sm leading-7 text-white/78 sm:text-base sm:leading-7">Find nearby professionals for the services you need. Compare availability, book with confidence and follow your service request.</p>
+            <h1 key={current.title} className="sd-hero-copy mt-5 max-w-xl text-4xl font-extrabold leading-[1.08] tracking-[-.045em] text-[#0b1f4d] sm:text-5xl lg:text-[3.55rem]">{current.title}</h1>
+            <p className="mt-4 max-w-lg text-sm leading-7 text-slate-600 sm:text-base sm:leading-7">{current.description}</p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="/services" className="sd-brand-glow inline-flex items-center gap-2 rounded-full bg-brand-orange px-5 py-3 text-sm font-bold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-orange-600">Explore services <ArrowRight className="h-4 w-4" /></Link>
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/20 px-4 py-3 text-sm text-white/85"><MapPin className="h-4 w-4 text-orange-200" />{BRAND.defaultCity}</span>
-            </div>
-            <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/70">
-              <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-orange-200" /> Verified professionals</span>
-              <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-orange-200" /> Nearby service discovery</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-9 flex items-end justify-between gap-3 sm:mt-10">
-          <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-orange-700">Browse by need</p><h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">What can we help with?</h2></div>
-          <Link href="/services" className="text-sm font-semibold text-orange-700">All services <ArrowRight className="ml-1 inline h-4 w-4" /></Link>
-        </div>
-        {isLoading ? (
-          <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-4 md:grid-cols-8">{Array.from({length:8}).map((_,i)=><div key={i} className="h-24 animate-pulse rounded-2xl bg-white ring-1 ring-slate-200" />)}</div>
-        ) : quickServices.length ? (
-          <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-4 md:grid-cols-8">
-            {quickServices.map((service) => (
-              <Link key={service._id || service.slug} href={`/services/${service.slug}`} className="sd-focus flex min-w-0 flex-col items-center gap-2.5 rounded-2xl border border-white/80 bg-white/75 px-2 py-4 text-center shadow-[0_8px_24px_rgba(11,31,77,.06)] backdrop-blur-xl transition duration-200 hover:-translate-y-1 hover:border-orange-200 hover:shadow-[0_16px_34px_rgba(11,31,77,.10)]">
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-100 to-orange-50 text-orange-700 shadow-inner"><ServiceIcon name={service.icon || 'Sparkles'} className={service.color || 'bg-orange-50 text-orange-700'} iconClassName="h-5 w-5" /></span>
-                <span className="line-clamp-2 text-[11px] font-semibold leading-4 text-slate-800 sm:text-xs">{service.name}</span>
+              <Link href={current.href} className="inline-flex items-center gap-2 rounded-xl bg-[#1760c5] px-5 py-3.5 text-sm font-bold text-white shadow-[0_9px_24px_rgba(23,96,197,.25)] transition hover:-translate-y-0.5 hover:bg-[#0b4eaa]">
+                {current.action} <ArrowRight className="h-4 w-4" />
               </Link>
-            ))}
+              <span className="inline-flex items-center gap-2 rounded-xl border border-[#0b1f4d]/10 bg-white/80 px-4 py-3 text-sm font-semibold text-[#0b1f4d]"><MapPin className="h-4 w-4 text-[#ff7a00]" /> {BRAND.defaultCity}</span>
+            </div>
+            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-slate-600">
+              <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-emerald-600" /> Verified professionals</span>
+              <span className="hidden h-4 w-px bg-slate-300 sm:block" />
+              <span>Transparent service booking</span>
+            </div>
+            <div className="mt-7 flex items-center gap-2" aria-label="Choose hero slide">
+              {slides.map((slide, index) => (
+                <button key={slide.eyebrow} type="button" aria-label={`Show slide ${index + 1}`} aria-pressed={active === index} onClick={() => setActive(index)} className={`h-2 rounded-full transition-all ${active === index ? 'w-8 bg-[#ff7a00]' : 'w-2 bg-[#0b1f4d]/25 hover:bg-[#0b1f4d]/50'}`} />
+              ))}
+              <span className="ml-2 text-[11px] font-semibold tabular-nums text-slate-500">{String(active + 1).padStart(2, '0')} / 04</span>
+            </div>
           </div>
-        ) : <p className="mt-4 rounded-2xl bg-white p-5 text-sm text-slate-500">Active services will appear here when the catalogue is available.</p>}
+          <div className="relative min-h-[245px] overflow-hidden sm:min-h-full">
+            {slides.map((slide, index) => (
+              <div key={slide.image} aria-hidden={active !== index} className={`absolute inset-0 transition-opacity duration-700 ${active === index ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+                <img src={slide.image} alt={slide.alt} className="h-full w-full object-cover" style={{ objectPosition: slide.position }} />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#f6f9ff]/35 via-transparent to-[#0b1f4d]/10 sm:from-[#f6f9ff]/10" />
+              </div>
+            ))}
+            <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#0b1f4d]/35 to-transparent sm:hidden" />
+            <div className="absolute bottom-4 right-4 z-10 flex gap-2">
+              <button type="button" aria-label="Previous slide" onClick={() => move(-1)} className="grid h-10 w-10 place-items-center rounded-full border border-white/70 bg-white/85 text-[#0b1f4d] shadow-lg backdrop-blur transition hover:bg-white"><ArrowLeft className="h-4 w-4" /></button>
+              <button type="button" aria-label="Next slide" onClick={() => move(1)} className="grid h-10 w-10 place-items-center rounded-full border border-white/70 bg-white/85 text-[#0b1f4d] shadow-lg backdrop-blur transition hover:bg-white"><ArrowRight className="h-4 w-4" /></button>
+            </div>
+            <div className="absolute right-4 top-4 hidden rounded-xl border border-white/60 bg-white/75 px-3 py-2 text-[11px] font-bold text-[#0b1f4d] shadow-lg backdrop-blur sm:block">SERVDEAL • TRUSTED CARE</div>
+          </div>
+        </div>
       </div>
     </section>
   );
