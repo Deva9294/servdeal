@@ -54,7 +54,7 @@ export async function payWithPayU(options: {
 export async function isPayuEnabled() {
   try {
     const { data } = await api.get('/payments/config');
-    return Boolean(data.payu?.enabled && data.payu?.key);
+    return Boolean(data.payu?.enabled);
   } catch {
     return false;
   }
