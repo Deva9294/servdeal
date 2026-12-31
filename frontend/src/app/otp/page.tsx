@@ -86,7 +86,9 @@ export default function OtpPage() {
             ? '/worker'
             : userRole === 'employer'
               ? '/employer'
-              : '/dashboard';
+              : userRole === 'employee'
+                ? '/employee'
+                : '/dashboard';
       router.push(dest);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
