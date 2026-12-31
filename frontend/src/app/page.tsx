@@ -6,6 +6,7 @@ import { HowItWorks } from '@/components/home/HowItWorks';
 import { ProviderCTA } from '@/components/home/ProviderCTA';
 import { PWAInstallPrompt } from '@/components/home/PWAInstallPrompt';
 import { HomeTrustSection } from '@/components/home/HomeTrustSection';
+import { HomePlatformSection } from '@/components/home/HomePlatformSection';
 import { BRAND, SITE_URL } from '@/lib/constants';
 
 export const metadata: Metadata = {
@@ -31,6 +32,7 @@ export default function HomePage() {
       <HeroSection />
       <PopularServices />
       <HowItWorks />
+      <HomePlatformSection />
       <HomeTrustSection />
       <ProviderCTA />
       <PWAInstallPrompt />
