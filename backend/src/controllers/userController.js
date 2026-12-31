@@ -104,3 +104,22 @@ export const changePassword = catchAsync(async (req, res) => {
   await user.save();
   res.json({ success: true, message: 'Password updated successfully.' });
 });
+
+
+export const getPublicEmployeeCredential = catchAsync(async (req, res) => {
+  const user = await User.findOne({ _id: req.params.id, role: 'employee', deletedAt: null })
+    .select('name avatar role isVerified isBlocked createdAt');
+  if (!user || user.isBlocked) throw new AppError('Employee credential is not active.', 404);
+  res.json({
+    success: true,
+    credential: {
+      id: `SDE-${String(user._id).slice(-8).toUpperCase()}`,
+      name: user.name,
+      avatar: user.avatar || '',
+      role: 'ServDeal Employee',
+      verified: Boolean(user.isVerified),
+      status: user.isVerified ? 'verified' : 'verification_pending',
+      issuedAt: user.createdAt,
+    },
+  });
+});
