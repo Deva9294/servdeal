@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
+import { playServDealSound } from '@/lib/notificationSound';
 import { MapPin, IndianRupee, Clock, Briefcase } from 'lucide-react';
 
 type Job = {
@@ -27,17 +28,27 @@ export default function WorkerJobsPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [applied, setApplied] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const hasLoadedJobsRef = useRef(false);
+  const knownJobIdsRef = useRef<Set<string>>(new Set());
 
   const loadJobs = async () => {
     try {
       setLoading(true);
       const res = await api.get('/matching/jobs?radiusKm=20');
-      setJobs((res.data.matches || []).map((match: { job: Job; score: number; distanceKm: number; matchedSkills: string[] }) => ({
+      const nextJobs = (res.data.matches || []).map((match: { job: Job; score: number; distanceKm: number; matchedSkills: string[] }) => ({
         ...match.job,
         matchScore: match.score,
         distanceKm: match.distanceKm,
         matchedSkills: match.matchedSkills || [],
-      })));
+      }));
+      const nextIds = new Set(nextJobs.map((job: Job) => job._id));
+      if (hasLoadedJobsRef.current && nextJobs.some((job: Job) => !knownJobIdsRef.current.has(job._id))) {
+        playServDealSound('worker_job');
+        toast('New matching work is available', { icon: '🔔' });
+      }
+      knownJobIdsRef.current = nextIds;
+      hasLoadedJobsRef.current = true;
+      setJobs(nextJobs);
       const applications = await api.get('/workers/applications');
       setApplied(new Set((applications.data.applications || []).map((job: Job) => job._id)));
     } catch {
@@ -49,6 +60,8 @@ export default function WorkerJobsPage() {
 
   useEffect(() => {
     loadJobs();
+    const refreshId = window.setInterval(() => { void loadJobs(); }, 30000);
+    return () => window.clearInterval(refreshId);
   }, []);
 
   const applyJob = async (jobId: string) => {
