@@ -41,7 +41,7 @@ export default function WorkerJobsPage() {
         distanceKm: match.distanceKm,
         matchedSkills: match.matchedSkills || [],
       }));
-      const nextIds = new Set(nextJobs.map((job: Job) => job._id));
+      const nextIds = new Set<string>(nextJobs.map((job: Job) => job._id));
       if (hasLoadedJobsRef.current && nextJobs.some((job: Job) => !knownJobIdsRef.current.has(job._id))) {
         playServDealSound('worker_job');
         toast('New matching work is available', { icon: '🔔' });
@@ -50,7 +50,7 @@ export default function WorkerJobsPage() {
       hasLoadedJobsRef.current = true;
       setJobs(nextJobs);
       const applications = await api.get('/workers/applications');
-      setApplied(new Set((applications.data.applications || []).map((job: Job) => job._id)));
+      setApplied(new Set<string>((applications.data.applications || []).map((job: Job) => job._id)));
     } catch {
       toast.error('Failed to load jobs');
     } finally {
