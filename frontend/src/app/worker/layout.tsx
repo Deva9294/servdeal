@@ -9,6 +9,8 @@ import { useEffect } from 'react';
 import { Bell as BellIcon } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useIdleTimer } from '@/hooks/useIdleTimer';
+import { useQuery } from '@tanstack/react-query';
+import api from '@/lib/api';
 
 const navItems = [
   { href: '/worker', label: 'Dashboard', icon: LayoutDashboard },
@@ -38,11 +40,32 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
   if (isInitializing || !isLoggedIn || user?.role !== 'worker') return null;
 
   const displayName = user?.name || 'Worker';
+  const { data: availableJobCount = 0 } = useQuery({
+    queryKey: ['worker-sidebar-available-jobs'],
+    queryFn: async () => {
+      const [jobsResponse, applicationsResponse] = await Promise.all([
+        api.get('/matching/jobs?radiusKm=20'),
+        api.get('/workers/applications'),
+      ]);
+      const matches = jobsResponse.data.matches || [];
+      const appliedIds = new Set<string>((applicationsResponse.data.applications || []).map((job: { _id: string }) => job._id));
+      return matches.filter((match: { job?: { _id?: string } }) => {
+        const id = match.job?._id;
+        return Boolean(id) && !appliedIds.has(id as string);
+      }).length;
+    },
+    refetchInterval: 15000,
+    staleTime: 5000,
+    retry: 1,
+  });
+  const workerNavItems = navItems.map((item) => item.href === '/worker/jobs'
+    ? { ...item, badge: availableJobCount }
+    : item);
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 lg:flex-row">
       <DashboardSidebar
-        items={navItems}
+        items={workerNavItems}
         dark
         mobileNav
         title="FIXING PROBLEMS, DELIVERING TRUST"
