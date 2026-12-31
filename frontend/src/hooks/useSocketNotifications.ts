@@ -23,7 +23,7 @@ export function useSocketNotifications() {
   const { user } = useSelector((s: RootState) => s.auth);
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || !['customer', 'provider', 'worker'].includes(user.role || '')) return;
 
     const socketUrl = getSocketUrl();
     if (!socketUrl) return;
@@ -67,5 +67,5 @@ export function useSocketNotifications() {
     return () => {
       socket.disconnect();
     };
-  }, [user?.id]);
+  }, [user?.id, user?.role]);
 }
