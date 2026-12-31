@@ -9,6 +9,7 @@ import { formatCurrency } from '@/lib/utils';
 import api from '@/lib/api';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { playServDealSound } from '@/lib/notificationSound';
 
 const TrackingMap = dynamic(() => import('@/components/maps/TrackingMap').then((mod) => mod.TrackingMap), { ssr: false });
 
@@ -86,6 +87,7 @@ export default function ProviderBookingsPage() {
   const acceptMutation = useMutation({
     mutationFn: (id: string) => api.post(`/bookings/${id}/accept`),
     onSuccess: () => {
+      playServDealSound('booking_accepted');
       toast.success('Booking accepted');
       qc.invalidateQueries({ queryKey: ['provider-bookings'] });
     },
@@ -123,6 +125,7 @@ export default function ProviderBookingsPage() {
         );
       }),
     onSuccess: (_res, id) => {
+      playServDealSound('on_the_way');
       toast.success('Provider is on the way. Customer can track your live location.');
       startLocationTracking(String(id));
       qc.invalidateQueries({ queryKey: ['provider-bookings'] });
@@ -135,7 +138,7 @@ export default function ProviderBookingsPage() {
 
   const arrivedMutation = useMutation({
     mutationFn: (id: string) => api.post(`/bookings/${id}/arrived`),
-    onSuccess: () => { toast.success('Arrival confirmed'); qc.invalidateQueries({ queryKey: ['provider-bookings'] }); },
+    onSuccess: () => { playServDealSound('arrived'); toast.success('Arrival confirmed'); qc.invalidateQueries({ queryKey: ['provider-bookings'] }); },
     onError: () => toast.error('Could not update arrival status'),
   });
 
@@ -165,6 +168,7 @@ export default function ProviderBookingsPage() {
   const completeMutation = useMutation({
     mutationFn: ({ id, otp }: { id: string; otp: string }) => api.post(`/bookings/${id}/complete`, { otp, providerNotes: '' }),
     onSuccess: (_res, id) => {
+      playServDealSound('completed');
       toast.success('Service marked complete');
       if (activeTrackingId === id.id) stopTracking();
       qc.invalidateQueries({ queryKey: ['provider-bookings'] });
