@@ -29,7 +29,7 @@ function LoginForm() {
   const dispatch = useDispatch();
   const redirect = searchParams.get('redirect') || '/dashboard';
   const urlRole = searchParams.get('role');
-  const [activeRole, setActiveRole] = useState(urlRole && roles.find(r => r.key === urlRole) ? urlRole : 'customer');
+  const [activeRole, setActiveRole] = useState(urlRole && roles.find(r => r.key === urlRole) ? urlRole : redirect.startsWith('/admin') ? 'admin' : 'customer');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
