@@ -7,8 +7,11 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Shield, CreditCard, Clock, MapPin } from 'lucide-react';
 
+// Keep this public information page cached and statically served between revalidations.
+export const revalidate = 86400;
+
 export const metadata: Metadata = {
-  title: 'How It Works',
+  title: 'How It Works | Book Local Home Services',
   description: 'Book verified home service professionals in 4 simple steps with ServDeal.',
 };
 
