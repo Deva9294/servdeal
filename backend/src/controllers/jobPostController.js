@@ -9,10 +9,35 @@ export const createJobPost = catchAsync(async (req, res) => {
   const employer = await Employer.findOne({ user: req.user._id });
   if (!employer) throw new AppError('Employer profile not found', 404);
 
+  const title = String(req.body.title || '').trim();
+  const budgetMin = Number(req.body.budgetMin ?? 0);
+  const budgetMax = Number(req.body.budgetMax ?? 0);
+  const workerCount = Number(req.body.workerCount ?? 1);
+  if (!title || title.length > 120) throw new AppError('Enter a job title up to 120 characters.', 400);
+  if (!Number.isFinite(budgetMin) || !Number.isFinite(budgetMax) || budgetMin < 0 || budgetMax < budgetMin || budgetMax > 10000000) {
+    throw new AppError('Enter a valid job budget range.', 400);
+  }
+  if (!Number.isInteger(workerCount) || workerCount < 1 || workerCount > 100) {
+    throw new AppError('Worker count must be between 1 and 100.', 400);
+  }
+  const workType = ['one-time', 'daily', 'contract', 'full-time', 'part-time', 'urgent'].includes(req.body.workType)
+    ? req.body.workType : 'one-time';
+  const paymentType = ['daily', 'weekly', 'monthly', 'per-task', 'hourly'].includes(req.body.paymentType)
+    ? req.body.paymentType : 'daily';
+  const skills = Array.isArray(req.body.skills) ? [...new Set(req.body.skills.map((id) => String(id)))] : [];
+
   const job = await JobPost.create({
-    ...req.body,
-    // Never allow a client-supplied employer ID to create jobs under another account.
     employer: employer._id,
+    title,
+    description: String(req.body.description || '').trim().slice(0, 3000),
+    skills,
+    workType,
+    paymentType,
+    budgetMin,
+    budgetMax,
+    workerCount,
+    city: String(req.body.city || '').trim().slice(0, 100),
+    location: req.body.location,
   });
 
   res.status(201).json({ success: true, job });
