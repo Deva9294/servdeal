@@ -236,7 +236,7 @@ export default function ProviderBookingsPage() {
               )}
             </div>
             {b.address?.lat != null && b.address?.lng != null && ['upcoming', 'on_the_way', 'arrived', 'in_progress'].includes(b.status) && (
-              <div className="w-full"><TrackingMap center={[b.address.lat, b.address.lng]} providerPosition={b.providerLocation?.lat != null && b.providerLocation?.lng != null ? [b.providerLocation.lat, b.providerLocation.lng] : undefined} etaMinutes={b.etaMinutes} status={b.status} height="260px" /></div>
+              <div className="w-full"><TrackingMap center={[b.address.lat, b.address.lng]} providerPosition={b.providerLocation?.lat != null && b.providerLocation?.lng != null ? [b.providerLocation.lat, b.providerLocation.lng] : undefined} etaMinutes={b.etaMinutes} status={b.status} locationFresh={Boolean(b.providerLocation?.updatedAt && Number.isFinite(Date.parse(b.providerLocation.updatedAt)) && Date.now() - Date.parse(b.providerLocation.updatedAt) <= 45000)} height="260px" /></div>
             )}
             <p className="font-bold">{formatCurrency(b.estimatedAmount)}</p>
             <div className="flex flex-wrap gap-2 items-center">
