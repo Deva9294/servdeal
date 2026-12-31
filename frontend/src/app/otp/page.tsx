@@ -67,7 +67,7 @@ export default function OtpPage() {
     setLoading(true);
     try {
       const { data } = await api.post('/auth/otp/verify', { email, otp, role: requestedRole });
-      if (data.user?.role !== requestedRole) {
+      if (requestedRole === 'admin' ? !['admin', 'superadmin'].includes(data.user?.role || '') : data.user?.role !== requestedRole) {
         toast.error(`This email belongs to a ${data.user?.role || 'different'} account. Please return and select the correct role.`);
         return;
       }
