@@ -70,11 +70,21 @@ export default function ProviderLayout({ children }: { children: React.ReactNode
 
   if (isInitializing || !isLoggedIn || user?.role !== 'provider') return null;
   const displayName = user?.name || 'Provider';
+  const { data: providerBookings } = useQuery({
+    queryKey: ['provider-bookings'],
+    queryFn: async () => (await api.get('/bookings/provider')).data.data,
+    refetchInterval: 10000,
+    staleTime: 5000,
+  });
+  const newBookingCount = (providerBookings || []).filter((booking: { status: string }) => booking.status === 'pending').length;
+  const providerNavItems = navItems.map((item) => item.href === '/provider/bookings'
+    ? { ...item, badge: newBookingCount }
+    : item);
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 lg:flex-row">
       <ProviderJourneyTracker />
-      <DashboardSidebar items={navItems} dark mobileNav title="FIXING PROBLEMS, DELIVERING TRUST" profile={{ name: displayName, role: 'Service Provider', avatar: user?.avatar }} />
+      <DashboardSidebar items={providerNavItems} dark mobileNav title="FIXING PROBLEMS, DELIVERING TRUST" profile={{ name: displayName, role: 'Service Provider', avatar: user?.avatar }} />
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:px-7 lg:py-4">
           <div className="min-w-0">
