@@ -1,39 +1,39 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
 import { BRAND } from '@/lib/constants';
 
 const slides = [
   {
-    eyebrow: 'SERVDEAL • YOUR TRUSTED SERVICE PARTNER',
-    title: 'Premium services at your doorstep.',
-    description: 'Expert home maintenance, cleaning, repair, appliance care and professional solutions in one place.',
-    action: 'Book a service now',
+    eyebrow: 'SERVDEAL • PROFESSIONAL PEST CONTROL & DISINFECTION',
+    title: 'Safe & effective pest control solutions.',
+    description: 'Get help with termites, rodents, cockroaches, bedbugs and other pests from trained service professionals.',
+    action: 'Book pest inspection',
     href: '/services',
-    image: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=1500&q=85',
-    alt: 'Professional home cleaning service',
+    image: '/images/hero/hero-pest-control.webp',
+    alt: 'Pest control professional treating a home for insects and pests',
     position: 'center',
   },
   {
-    eyebrow: 'SERVDEAL • PLUMBING, CARPENTRY & MAINTENANCE',
-    title: 'Expert handyman & plumbing services.',
-    description: 'Prompt repairs, leak fixes, furniture assembly, painting and everyday home maintenance.',
-    action: 'Schedule maintenance',
+    eyebrow: 'SERVDEAL • ONE-STOP HOME & COMMERCIAL SERVICES',
+    title: 'Your all-in-one service partner.',
+    description: 'From cleaning and electrical to plumbing, repair, pest control and painting — expert care whenever you need it.',
+    action: 'Explore all services',
     href: '/services',
-    image: 'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=1500&q=85',
-    alt: 'Professional plumber repairing a sink',
+    image: '/images/hero/hero-all-services.webp',
+    alt: 'ServDeal home and commercial service professionals',
     position: 'center',
   },
   {
     eyebrow: 'SERVDEAL • AGRICULTURAL & FARM WORKER SERVICES',
-    title: 'Kheti badi & farm labour solutions.',
+    title: 'Kheti badi & farm labor solutions.',
     description: 'Find local help for harvesting, sowing, tractor operations, crop care and seasonal farm work.',
     action: 'Hire farm workers',
     href: '/services',
-    image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1500&q=85',
-    alt: 'Green agricultural field and farm landscape',
+    image: '/images/hero/hero-farm-workers.webp',
+    alt: 'Local farm workers providing agricultural and harvesting services',
     position: 'center',
   },
   {
@@ -42,8 +42,8 @@ const slides = [
     description: 'Find experienced home cooks, cleaning professionals, babysitters and dedicated caregivers.',
     action: 'Find trusted help',
     href: '/services',
-    image: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=1500&q=85',
-    alt: 'Bright modern home kitchen',
+    image: '/images/hero/hero-house-help.webp',
+    alt: 'House help and caregiver providing trusted domestic support',
     position: 'center',
   },
 ];
@@ -51,6 +51,7 @@ const slides = [
 export function HeroSection() {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
   const current = slides[active];
 
   useEffect(() => {
@@ -90,7 +91,7 @@ export function HeroSection() {
               <span className="ml-2 text-[11px] font-semibold tabular-nums text-slate-500">{String(active + 1).padStart(2, '0')} / 04</span>
             </div>
           </div>
-          <div className="relative min-h-[245px] overflow-hidden sm:min-h-full">
+          <div className="relative min-h-[245px] overflow-hidden sm:min-h-full" onTouchStart={(event) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null; }} onTouchEnd={(event) => { const startX = touchStartX.current; const endX = event.changedTouches[0]?.clientX; touchStartX.current = null; if (startX === null || endX === undefined) return; const delta = endX - startX; if (Math.abs(delta) > 45) move(delta < 0 ? 1 : -1); }}>
             {slides.map((slide, index) => (
               <div key={slide.image} aria-hidden={active !== index} className={`absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none ${active === index ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
                 <img src={slide.image} alt={slide.alt} loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} className="h-full w-full object-cover" style={{ objectPosition: slide.position }} />
