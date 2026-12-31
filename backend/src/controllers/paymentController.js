@@ -488,7 +488,12 @@ export const verifyPayment = catchAsync(async (req, res) => {
   const { txnid, mihpayid, status, amount } = req.body;
   let payment = await Payment.findOne({ gatewayOrderId: String(txnid) });
   if (!payment) throw new AppError('Payment record not found', 404);
-  if (Number(amount).toFixed(2) !== Number(payment.amount).toFixed(2)) {
+  // This endpoint is authenticated; never allow one customer to reconcile
+  // another customer's transaction even when a valid callback payload is replayed.
+  if (String(payment.user) !== String(req.user._id)) {
+    throw new AppError('This payment does not belong to your account.', 403);
+  }
+  if (!Number.isFinite(Number(amount)) || Number(amount).toFixed(2) !== Number(payment.amount).toFixed(2)) {
     throw new AppError('Payment amount does not match the order.', 400);
   }
 
