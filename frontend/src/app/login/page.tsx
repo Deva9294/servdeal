@@ -40,7 +40,7 @@ function LoginForm() {
     setLoading(true);
     try {
       const { data } = await api.post('/auth/google', { credential, role: activeRole, phone: googlePhone });
-      if (data.user?.role !== activeRole) {
+      if (activeRole === 'admin' ? !['admin', 'superadmin'].includes(data.user?.role || '') : data.user?.role !== activeRole) {
         toast.error(`This email belongs to a ${data.user?.role || 'different'} account. Select the correct login role.`);
         return;
       }
@@ -74,7 +74,7 @@ function LoginForm() {
     try {
       const { data } = await api.post('/auth/login', { email, password, role: activeRole });
       const userRole = data.user?.role;
-      if (userRole !== activeRole) {
+      if (activeRole === 'admin' ? !['admin', 'superadmin'].includes(userRole || '') : userRole !== activeRole) {
         toast.error(`This email belongs to a ${userRole || 'different'} account. Please select the correct role: ${userRole || 'unknown'}.`);
         return;
       }
