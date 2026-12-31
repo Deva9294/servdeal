@@ -50,12 +50,14 @@ const slides = [
 
 export function HeroSection() {
   const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
   const current = slides[active];
 
   useEffect(() => {
+    if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = window.setInterval(() => setActive((index) => (index + 1) % slides.length), 5500);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [active, paused]);
 
   const move = (direction: number) => setActive((index) => (index + direction + slides.length) % slides.length);
 
@@ -63,7 +65,7 @@ export function HeroSection() {
     <section className="sd-page relative overflow-hidden pb-7 pt-5 sm:pb-10 sm:pt-8">
       <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-20 h-72 w-72 rounded-full bg-orange-300/20 blur-3xl" />
       <div className="mx-auto max-w-7xl px-4 lg:px-6">
-        <div className="sd-home-hero relative isolate grid min-h-[430px] overflow-hidden rounded-[28px] border border-white/70 bg-[#f6f9ff] shadow-[0_24px_70px_rgba(11,31,77,.13)] sm:min-h-[490px] sm:grid-cols-[.92fr_1.08fr] sm:rounded-[32px]">
+        <div className="sd-home-hero relative isolate grid min-h-[430px] overflow-hidden rounded-[28px] border border-white/70 bg-[#f6f9ff] shadow-[0_24px_70px_rgba(11,31,77,.13)] sm:min-h-[490px] sm:grid-cols-[.92fr_1.08fr] sm:rounded-[32px]" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false); }}>
           <div className="relative z-10 flex flex-col justify-center px-6 py-9 sm:px-10 sm:py-12 lg:px-12">
             <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#0b1f4d]/10 bg-white/80 px-3 py-1.5 text-[10px] font-bold tracking-wide text-[#0b1f4d] shadow-sm sm:text-xs">
               <Sparkles className="h-3.5 w-3.5 text-[#ff7a00]" /> {current.eyebrow}
@@ -90,8 +92,8 @@ export function HeroSection() {
           </div>
           <div className="relative min-h-[245px] overflow-hidden sm:min-h-full">
             {slides.map((slide, index) => (
-              <div key={slide.image} aria-hidden={active !== index} className={`absolute inset-0 transition-opacity duration-700 ${active === index ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
-                <img src={slide.image} alt={slide.alt} className="h-full w-full object-cover" style={{ objectPosition: slide.position }} />
+              <div key={slide.image} aria-hidden={active !== index} className={`absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none ${active === index ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+                <img src={slide.image} alt={slide.alt} loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} className="h-full w-full object-cover" style={{ objectPosition: slide.position }} />
                 <div className="absolute inset-0 bg-gradient-to-r from-[#f6f9ff]/35 via-transparent to-[#0b1f4d]/10 sm:from-[#f6f9ff]/10" />
               </div>
             ))}
