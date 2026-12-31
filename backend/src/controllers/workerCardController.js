@@ -7,11 +7,12 @@ import { catchAsync } from '../utils/catchAsync.js';
 const generateCardId = () => `SD${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
 
 export const createCard = catchAsync(async (req, res) => {
-  const existing = await WorkerCard.findOne({ worker: req.user._id });
-  if (existing) throw new AppError('Worker card already exists', 400);
-
   const worker = await Worker.findOne({ user: req.user._id }).populate('skills', 'name');
   if (!worker) throw new AppError('Worker profile not found', 404);
+
+  // WorkerCard.worker references the Worker document, not the User document.
+  const existing = await WorkerCard.findOne({ worker: worker._id });
+  if (existing) throw new AppError('Worker card already exists', 409);
 
   const user = await User.findById(req.user._id);
 
@@ -24,7 +25,7 @@ export const createCard = catchAsync(async (req, res) => {
     phone: user.phone,
     skills: worker.skills.map((s) => (typeof s === 'string' ? s : s.name)),
     rating: worker.ratingAvg,
-    totalJobs: worker.ratingCount,
+    totalJobs: worker.completedWorkCount,
     trustScore: worker.trustScore,
   });
 
