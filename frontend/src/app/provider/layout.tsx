@@ -1,6 +1,6 @@
 'use client';
 
-import { LayoutDashboard, User, Calendar, Wallet, Settings, LogOut } from 'lucide-react';
+import { LayoutDashboard, User, Calendar, Wallet, Settings, LogOut, Store } from 'lucide-react';
 import { DashboardSidebar } from '@/components/layout/DashboardSidebar';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -13,6 +13,7 @@ const navItems = [
   { href: '/provider', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/provider/bookings', label: 'Bookings', icon: Calendar },
   { href: '/provider/profile', label: 'Profile & KYC', icon: User },
+  { href: '/provider/storefront', label: 'My Storefront', icon: Store },
   { href: '/provider/earnings', label: 'Earnings', icon: Wallet },
   { href: '/provider/settings', label: 'Settings', icon: Settings },
 ];
