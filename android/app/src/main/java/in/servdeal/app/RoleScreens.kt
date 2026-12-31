@@ -508,3 +508,34 @@ fun AdminWorkspace(vm: ServViewModel, tab: Int) {
         }
     }
 
+@Composable
+fun EmployeeWorkspace(vm: ServViewModel) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Text("Employee Workspace", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = RoleNavy)
+        Text("Browse ServDeal's active master service catalogue.", color = Color.Gray, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("Active services", color = Color.Gray, fontSize = 12.sp)
+                Text(vm.services.size.toString(), color = RoleNavy, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(vm.services) { service ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text(service.name ?: "ServDeal service", color = RoleNavy, fontWeight = FontWeight.Bold)
+                        Text(service.description ?: service.shortDescription ?: "Active service in the master catalogue.", color = Color.Gray, fontSize = 12.sp)
+                        Text("Starting at ₹${service.basePrice ?: 0.0}", color = RoleOrange, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        if (vm.services.isEmpty()) {
+            Text("Service catalogue is loading or currently unavailable.", color = Color.Gray, modifier = Modifier.padding(top = 16.dp))
+            TextButton(onClick = { vm.loadServices() }) { Text("Refresh catalogue", color = RoleOrange) }
+        }
+    }
+}
+
