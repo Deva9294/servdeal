@@ -37,9 +37,6 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
     }
   }, [isLoggedIn, isInitializing, router, user?.role]);
 
-  if (isInitializing || !isLoggedIn || user?.role !== 'worker') return null;
-
-  const displayName = user?.name || 'Worker';
   const { data: availableJobCount = 0 } = useQuery({
     queryKey: ['worker-sidebar-available-jobs'],
     queryFn: async () => {
@@ -62,6 +59,9 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
     ? { ...item, badge: availableJobCount }
     : item);
 
+  if (isInitializing || !isLoggedIn || user?.role !== 'worker') return null;
+
+  const displayName = user?.name || 'Worker';
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 lg:flex-row">
       <DashboardSidebar
