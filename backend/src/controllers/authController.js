@@ -193,9 +193,9 @@ export const verifyEmailOtp = catchAsync(async (req, res) => {
   const user = await User.findOne({ email }).select('+otp +otpExpires');
   if (!user) throw new AppError('User not found', 404);
   const requestedRole = String(req.body.role || '').trim();
-  const allowedRoles = ['customer', 'provider', 'worker', 'employer', 'employee'];
+  const allowedRoles = ['customer', 'provider', 'worker', 'employer', 'employee', 'admin'];
   if (requestedRole && !allowedRoles.includes(requestedRole)) throw new AppError('Invalid login role selected.', 400);
-  if (requestedRole && user.role !== requestedRole) throw new AppError(`This account is registered as ${user.role}. Please select the ${user.role} login.`, 403);
+  if (requestedRole && !isRequestedRoleMatch(user.role, requestedRole)) throw new AppError(`This account is registered as ${user.role}. Please select the ${user.role === 'superadmin' ? 'admin' : user.role} login.`, 403);
   if (user.deletedAt) throw new AppError('This account has been deleted.', 403);
   if (user.isBlocked) throw new AppError('This account is blocked. Contact support.', 403);
 
