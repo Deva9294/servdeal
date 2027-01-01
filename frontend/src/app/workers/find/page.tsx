@@ -7,7 +7,6 @@ import api from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { BRAND } from '@/lib/constants';
 import { Card } from '@/components/ui/Card';
-import { PublicLayout } from '@/components/layout/PublicLayout';
 import { Button } from '@/components/ui/Button';
 import toast from 'react-hot-toast';
 import { MapPin, Search, Star, BriefcaseBusiness, ShieldCheck, UserRound, ArrowRight } from 'lucide-react';
@@ -124,7 +123,6 @@ function FindWorkersContent() {
   };
 
   return (
-    <PublicLayout>
     <div className="min-h-screen bg-slate-50 py-8">
       <div className="mx-auto max-w-6xl px-4 lg:px-6">
         <div className="rounded-3xl bg-[#0b1f4d] p-6 text-white sm:p-9">
@@ -191,7 +189,6 @@ function FindWorkersContent() {
         </div>
       </div>}
     </div>
-    </PublicLayout>
   );
 }
 
