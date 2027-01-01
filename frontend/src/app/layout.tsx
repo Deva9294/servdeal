@@ -16,9 +16,9 @@ export const metadata: Metadata = {
   description: 'Discover active local services, compare available professionals and manage bookings with ServDeal.',
   keywords: ['home services', 'local professionals', 'service booking', 'ServDeal'],
   icons: {
-    icon: [{ url: '/favicon.png?v=20270101-2', type: 'image/png', sizes: 'any' }],
-    shortcut: [{ url: '/favicon.png?v=20270101-2', type: 'image/png' }],
-    apple: [{ url: '/favicon.png?v=20270101-2', type: 'image/png' }],
+    icon: [{ url: '/servdeal-logo.png?v=20270101-3', type: 'image/png', sizes: 'any' }],
+    shortcut: [{ url: '/servdeal-logo.png?v=20270101-3', type: 'image/png' }],
+    apple: [{ url: '/servdeal-logo.png?v=20270101-3', type: 'image/png' }],
   },
   verification: {
     google: 'pk5_eaVyybHjzd-Z80vsqn1W_KQkGD0h5igmLeioSV0',
@@ -39,9 +39,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <link rel="icon" href="/favicon.png?v=20270101-2" type="image/png" />
-        <link rel="shortcut icon" href="/favicon.png?v=20270101-2" type="image/png" />
-        <link rel="apple-touch-icon" href="/favicon.png?v=20270101-2" />
+        <link rel="icon" href="/servdeal-logo.png?v=20270101-3" type="image/png" />
+        <link rel="shortcut icon" href="/servdeal-logo.png?v=20270101-3" type="image/png" />
+        <link rel="apple-touch-icon" href="/servdeal-logo.png?v=20270101-3" />
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#ff7a00" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
