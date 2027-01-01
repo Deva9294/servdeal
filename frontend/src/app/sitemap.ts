@@ -17,12 +17,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     'pune', 'jaipur', 'lucknow', 'kanpur', 'agra', 'ahmedabad', 'surat',
     'nagpur', 'hyderabad', 'bengaluru', 'chennai', 'kolkata',
   ];
-  const lastModified = new Date();
 
   return [
     ...staticPages.map((path) => ({
       url: path ? `${base}/${path}` : base,
-      lastModified,
       changeFrequency: 'weekly' as const,
       priority: path === '' ? 1 : 0.7,
     })),
