@@ -1,92 +1,43 @@
-import type { Metadata } from 'next';
-import Link from 'next/link';
-import { PublicLayout } from '@/components/layout/PublicLayout';
-import { PageHero } from '@/components/content/PageHero';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
-import { BRAND } from '@/lib/constants';
-import { MapPin, Briefcase } from 'lucide-react';
+import type { Metadata } from "next";
+import Link from "next/link";
+import { PublicLayout } from "@/components/layout/PublicLayout";
+import { PageHero } from "@/components/content/PageHero";
+import { Card } from "@/components/ui/Card";
+import { BRAND } from "@/lib/constants";
+import { ArrowRight, BriefcaseBusiness, HardHat, Users } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: 'Careers',
-  description: 'Join the ServDeal team — build technology that empowers home service professionals across India.',
+  title: "Careers and Opportunities",
+  description: "Explore professional and team opportunities with ServDeal. Join the local service network or contact our team.",
 };
-
-const openings = [
-  {
-    title: 'Operations Manager — Patna',
-    type: 'Full-time',
-    location: 'Patna, Bihar',
-    desc: 'Lead provider onboarding, quality audits, and city-level growth. 3+ years in ops or field management.',
-  },
-  {
-    title: 'Customer Support Executive',
-    type: 'Full-time',
-    location: 'Patna / Remote hybrid',
-    desc: 'Handle booking queries in Hindi & English via phone and chat. Evening shifts with rotation off.',
-  },
-  {
-    title: 'Full Stack Developer',
-    type: 'Full-time',
-    location: 'Remote (India)',
-    desc: 'Next.js, Node.js, MongoDB. Build booking flows, payments, and partner dashboards.',
-  },
-  {
-    title: 'Field Marketing Associate',
-    type: 'Contract',
-    location: 'Bihar districts',
-    desc: 'On-ground partner recruitment and local campaigns. Two-wheeler required.',
-  },
-];
 
 export default function CareersPage() {
   return (
     <PublicLayout>
-      <PageHero
-        title="Build the Future of"
-        highlight="Home Services"
-        description={`Join ${BRAND.name} and help millions of Indian families access trustworthy professionals — while creating meaningful jobs in your community.`}
-      />
-
+      <PageHero title="Grow with" highlight="ServDeal" description="Help make local services easier to access while building skills, professional relationships and meaningful work." />
       <section className="pb-20">
-        <div className="mx-auto max-w-4xl px-4 lg:px-6">
-          <h2 className="text-2xl font-bold text-brand-navy">Open Positions</h2>
-          <div className="mt-8 space-y-4">
-            {openings.map((job) => (
-              <Card key={job.title} className="p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <h3 className="text-lg font-semibold text-brand-navy">{job.title}</h3>
-                    <div className="mt-2 flex flex-wrap gap-3 text-sm text-slate-600">
-                      <span className="flex items-center gap-1">
-                        <Briefcase className="h-4 w-4 text-brand-orange" />
-                        {job.type}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <MapPin className="h-4 w-4 text-brand-orange" />
-                        {job.location}
-                      </span>
-                    </div>
-                    <p className="mt-3 text-sm text-slate-600">{job.desc}</p>
-                  </div>
-                  <Badge status="active">{job.type}</Badge>
-                </div>
-              </Card>
-            ))}
+        <div className="mx-auto max-w-6xl px-4 lg:px-6">
+          <div className="grid gap-6 md:grid-cols-2">
+            <Card className="rounded-3xl border border-slate-100 p-8 shadow-sm">
+              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-orange-50 text-brand-orange"><HardHat className="h-6 w-6" /></div>
+              <h2 className="mt-5 text-xl font-bold text-brand-navy">Become a service professional</h2>
+              <p className="mt-3 text-sm leading-7 text-slate-600">Create a professional profile, share the services and skills you offer, complete the onboarding steps and manage customer requests through your provider workspace. Approval and booking availability depend on verification and local demand.</p>
+              <Link href="/provider/register" className="mt-6 inline-flex items-center gap-2 font-semibold text-brand-orange hover:underline">Start provider registration <ArrowRight className="h-4 w-4" /></Link>
+            </Card>
+            <Card className="rounded-3xl border border-slate-100 p-8 shadow-sm">
+              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-brand-navy"><Users className="h-6 w-6" /></div>
+              <h2 className="mt-5 text-xl font-bold text-brand-navy">Explore worker opportunities</h2>
+              <p className="mt-3 text-sm leading-7 text-slate-600">Workers can build a skills profile and explore relevant opportunities where available. Keep your profile information accurate and follow the platform&apos;s verification and safety requirements.</p>
+              <Link href="/signup" className="mt-6 inline-flex items-center gap-2 font-semibold text-brand-orange hover:underline">Create an account <ArrowRight className="h-4 w-4" /></Link>
+            </Card>
           </div>
-
-          <Card className="mt-12 bg-slate-50 p-8 text-center">
-            <p className="text-slate-600">
-              Don&apos;t see your role? Send your resume to{' '}
-              <a href={`mailto:careers@servdeal.com`} className="font-semibold text-brand-orange hover:underline">
-                careers@servdeal.com
-              </a>
-            </p>
-            <Link href="/contact" className="mt-4 inline-block">
-              <Button variant="secondary">Contact HR</Button>
-            </Link>
+          <Card className="mt-8 rounded-3xl bg-[#0b1f4d] p-8 text-white md:p-10">
+            <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+              <div className="max-w-2xl"><div className="flex items-center gap-2 text-orange-200"><BriefcaseBusiness className="h-5 w-5" /><span className="text-sm font-semibold uppercase tracking-wider">Team opportunities</span></div><h2 className="mt-3 text-2xl font-bold">Interested in working with our team?</h2><p className="mt-3 text-sm leading-7 text-white/75">We do not publish unverified vacancies on this page. For current openings, collaboration proposals or your profile, contact the team directly.</p></div>
+              <a href={`mailto:${BRAND.email}?subject=Career%20or%20Collaboration%20Enquiry`} className="inline-flex shrink-0 items-center justify-center rounded-xl bg-brand-orange px-6 py-3 font-semibold text-white hover:bg-orange-600">Email our team</a>
+            </div>
           </Card>
+          <p className="mt-6 text-center text-xs text-slate-500">ServDeal does not guarantee employment, income or a minimum number of customer requests through registration.</p>
         </div>
       </section>
     </PublicLayout>

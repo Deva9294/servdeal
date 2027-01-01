@@ -5,47 +5,24 @@ import { PageHero } from '@/components/content/PageHero';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { BRAND } from '@/lib/constants';
-import { MessageCircle, Phone, FileText, HelpCircle } from 'lucide-react';
+import { Phone, FileText, HelpCircle, CalendarCheck } from 'lucide-react';
 
-export const metadata: Metadata = { title: 'Customer Support', description: 'Contact ServDeal for help with service bookings, payments, provider visits and account questions in Rehti and Sehore.' };
+export const metadata: Metadata = { title: 'Customer Support', description: 'Get help with ServDeal bookings, payments, provider visits and account questions.', alternates: { canonical: '/support' } };
 
 const channels = [
-  { icon: MessageCircle, title: 'Live Chat', desc: 'Available 8 AM – 10 PM IST on website and app.', href: '#' },
-  { icon: Phone, title: 'Phone Support', desc: BRAND.phone, href: `tel:${BRAND.phone.replace(/\s/g, '')}` },
-  { icon: HelpCircle, title: 'Help Center', desc: 'Guides for bookings, payments, and account.', href: '/help' },
-  { icon: FileText, title: 'FAQs', desc: 'Quick answers to common questions.', href: '/faqs' },
+  { icon: Phone, title: 'Phone support', desc: BRAND.phone, href: `tel:${BRAND.phone.replace(/\\s/g, '')}` },
+  { icon: HelpCircle, title: 'Help center', desc: 'Guides for bookings, payments and account access.', href: '/help' },
+  { icon: FileText, title: 'Frequently asked questions', desc: 'Find answers to common service and account questions.', href: '/faqs' },
 ];
 
 export default function SupportPage() {
   return (
     <PublicLayout>
-      <PageHero title="Customer" highlight="Support" description="We are here to help with bookings, payments, and service quality — in Hindi and English." />
-
-      <section className="pb-20">
-        <div className="mx-auto max-w-4xl px-4 lg:px-6">
-          <div className="grid gap-4 sm:grid-cols-2">
-            {channels.map((c) => (
-              <Link key={c.title} href={c.href}>
-                <Card className="flex gap-4 p-6 transition hover:border-brand-orange/40">
-                  <c.icon className="h-8 w-8 text-brand-orange" />
-                  <div>
-                    <h2 className="font-semibold text-brand-navy">{c.title}</h2>
-                    <p className="mt-1 text-sm text-slate-600">{c.desc}</p>
-                  </div>
-                </Card>
-              </Link>
-            ))}
-          </div>
-
-          <Card className="mt-10 p-8 text-center">
-            <h2 className="text-lg font-bold text-brand-navy">Active booking issue?</h2>
-            <p className="mt-2 text-sm text-slate-600">Open your dashboard for real-time job status and chat with assigned Partner.</p>
-            <Link href="/dashboard" className="mt-4 inline-block">
-              <Button>Go to Dashboard</Button>
-            </Link>
-          </Card>
-        </div>
-      </section>
+      <PageHero title="Customer" highlight="Support" description="Find guidance for bookings, payments, professional visits and your ServDeal account." />
+      <section className="pb-20"><div className="mx-auto max-w-4xl px-4 lg:px-6">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{channels.map((channel) => <Link key={channel.title} href={channel.href}><Card className="h-full rounded-2xl border border-slate-100 p-6 transition hover:-translate-y-1 hover:border-orange-200 hover:shadow-md"><channel.icon className="h-8 w-8 text-brand-orange" /><h2 className="mt-4 font-semibold text-brand-navy">{channel.title}</h2><p className="mt-2 text-sm leading-6 text-slate-600">{channel.desc}</p><span className="mt-4 inline-block text-sm font-semibold text-brand-orange">Open <span aria-hidden="true">→</span></span></Card></Link>)}</div>
+        <Card className="mt-8 rounded-2xl p-8 text-center"><CalendarCheck className="mx-auto h-9 w-9 text-brand-orange" /><h2 className="mt-4 text-lg font-bold text-brand-navy">Need help with an existing booking?</h2><p className="mt-2 text-sm leading-6 text-slate-600">Sign in and open the relevant booking to review its current status and available support options.</p><Link href="/dashboard/bookings" className="mt-5 inline-block"><Button>View my bookings</Button></Link></Card>
+      </div></section>
     </PublicLayout>
   );
 }

@@ -7,105 +7,59 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { BRAND } from '@/lib/constants';
-import { Mail, Phone, MapPin, MessageCircle } from 'lucide-react';
+import { Mail, Phone, MapPin, MessageCircle, ArrowUpRight } from 'lucide-react';
 
 export default function ContactPage() {
-  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [form, setForm] = useState({ name: '', email: '', phone: '', subject: '', message: '' });
+  const [status, setStatus] = useState<'idle' | 'email-ready'>('idle');
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setStatus('loading');
-    try {
-      await new Promise((r) => setTimeout(r, 800));
-      setStatus('success');
-      setForm({ name: '', email: '', phone: '', subject: '', message: '' });
-    } catch {
-      setStatus('error');
-    }
+    const body = [
+      `Name: ${form.name}`,
+      `Email: ${form.email}`,
+      `Phone: ${form.phone}`,
+      '',
+      form.message,
+    ].join('\n');
+    const mailto = `mailto:${BRAND.email}?subject=${encodeURIComponent(form.subject)}&body=${encodeURIComponent(body)}`;
+    window.location.href = mailto;
+    setStatus('email-ready');
   };
 
   return (
     <PublicLayout>
-      <PageHero
-        title="Contact"
-        highlight="Us"
-        description="Questions about bookings, partnerships, or media? Our Rehti support team responds within 24 hours on business days."
-      />
-
+      <PageHero title="Talk to" highlight="our team" description="For booking questions, provider onboarding, partnerships or general enquiries, reach ServDeal through the contact details below." />
       <section className="pb-20">
         <div className="mx-auto max-w-7xl px-4 lg:px-6">
-          <p className="mb-8 max-w-3xl text-sm leading-6 text-slate-600">For faster assistance, include your booking ID (if you have one), the service name and a short description of the issue. For urgent booking questions, you can call or message the contact channels listed below.</p>
-          <div className="grid gap-10 lg:grid-cols-3">
+          <div className="grid gap-8 lg:grid-cols-[.8fr_1.2fr]">
             <div className="space-y-4">
               {[
-                { icon: Phone, label: 'Phone', value: BRAND.phone },
-                { icon: Mail, label: 'Email', value: BRAND.email },
-                { icon: MapPin, label: 'Office', value: `Village Itarsi, Rehti, Sehore, M.P. India 466446, ${BRAND.defaultCity}` },
-                {
-                  icon: MessageCircle,
-                  label: 'WhatsApp',
-                  value: 'Chat with us',
-                  href: `https://wa.me/${BRAND.whatsapp}`,
-                },
+                { icon: Phone, label: 'Call', value: BRAND.phone, href: `tel:${BRAND.phone.replace(/\s/g, '')}` },
+                { icon: Mail, label: 'Email', value: BRAND.email, href: `mailto:${BRAND.email}` },
+                { icon: MapPin, label: 'Service area', value: 'Rehti, Sehore, Madhya Pradesh and nearby areas', href: '/services' },
+                { icon: MessageCircle, label: 'WhatsApp', value: 'Message ServDeal', href: `https://wa.me/${BRAND.whatsapp}` },
               ].map((item) => (
-                <Card key={item.label} className="flex gap-4 p-5">
-                  <item.icon className="h-6 w-6 shrink-0 text-brand-orange" />
-                  <div>
-                    <p className="text-sm font-semibold text-brand-navy">{item.label}</p>
-                    {item.href ? (
-                      <a href={item.href} target="_blank" rel="noopener noreferrer" className="text-sm text-brand-orange hover:underline">
-                        {item.value}
-                      </a>
-                    ) : (
-                      <p className="text-sm text-slate-600">{item.value}</p>
-                    )}
-                  </div>
+                <Card key={item.label} className="flex items-center gap-4 rounded-2xl border border-slate-100 p-5 shadow-sm">
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-orange-50 text-brand-orange"><item.icon className="h-5 w-5" /></div>
+                  <div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{item.label}</p><p className="mt-1 break-words font-semibold text-brand-navy">{item.value}</p></div>
+                  <a href={item.href} target={item.href.startsWith('https://') ? '_blank' : undefined} rel={item.href.startsWith('https://') ? 'noopener noreferrer' : undefined} aria-label={`Open ${item.label}`} className="text-brand-orange"><ArrowUpRight className="h-5 w-5" /></a>
                 </Card>
               ))}
             </div>
-
-            <Card className="lg:col-span-2 p-8">
-              <h2 className="text-xl font-bold text-brand-navy">Send a message</h2>
-              <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <Card className="rounded-3xl border border-slate-100 p-6 shadow-sm md:p-9">
+              <h2 className="text-2xl font-bold text-brand-navy">Send an enquiry</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600">Submit this form to open a pre-filled email in your device&apos;s mail app. Your message is not sent until you press Send in that app.</p>
+              <form onSubmit={handleSubmit} className="mt-7 space-y-5">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-slate-700">Full Name</label>
-                    <Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Your name" />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-slate-700">Phone</label>
-                    <Input required type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="10-digit mobile" />
-                  </div>
+                  <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Full name</label><Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Your name" /></div>
+                  <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Mobile number</label><Input required type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="Your phone number" /></div>
                 </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">Email</label>
-                  <Input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@email.com" />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">Subject</label>
-                  <Input required value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Booking help, partnership, etc." />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">Message</label>
-                  <textarea
-                    required
-                    rows={5}
-                    value={form.message}
-                    onChange={(e) => setForm({ ...form, message: e.target.value })}
-                    placeholder="Tell us how we can help..."
-                    className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-brand-orange focus:ring-2 focus:ring-orange-100"
-                  />
-                </div>
-                {status === 'success' && (
-                  <p className="text-sm font-medium text-green-600">Thank you! We have received your message and will reply soon.</p>
-                )}
-                {status === 'error' && (
-                  <p className="text-sm font-medium text-red-600">Something went wrong. Please try WhatsApp or call us directly.</p>
-                )}
-                <Button type="submit" disabled={status === 'loading'} className="w-full sm:w-auto">
-                  {status === 'loading' ? 'Sending...' : 'Send Message'}
-                </Button>
+                <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Email address</label><Input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" /></div>
+                <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Subject</label><Input required value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="How can we help?" /></div>
+                <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Message</label><textarea required minLength={10} rows={5} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="Include your booking reference if relevant..." className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-brand-orange focus:ring-2 focus:ring-orange-100" /></div>
+                {status === 'email-ready' && <p role="status" className="text-sm font-medium text-emerald-700">Your email app should have opened. Review the message and press Send to contact ServDeal.</p>}
+                <Button type="submit" className="w-full sm:w-auto">Continue to email <ArrowUpRight className="ml-2 h-4 w-4" /></Button>
               </form>
             </Card>
           </div>

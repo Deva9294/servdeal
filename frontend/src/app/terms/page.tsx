@@ -1,59 +1,34 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PublicLayout } from "@/components/layout/PublicLayout";
+import { PageHero } from "@/components/content/PageHero";
 
 export const metadata: Metadata = {
-  title: "Terms & Conditions",
-  description: "Read the terms for using ServDeal, including account responsibilities, bookings and cancellations.",
+  title: "Terms of Use",
+  description: "Read the general terms for using ServDeal, creating an account, booking services and communicating through the platform.",
 };
+
+const sections = [
+  ["1. Using the platform", "By accessing ServDeal, you agree to use the platform lawfully and provide accurate information. You must be legally able to enter into the relevant transaction. An account may be restricted where required for security, legal or platform-integrity reasons."],
+  ["2. Marketplace role", "ServDeal provides digital tools for discovering services, requesting bookings and communicating with service professionals. A professional's profile, availability or listing is not a guarantee that a booking will be accepted or that a particular outcome will be achieved."],
+  ["3. Bookings and pricing", "Review the service description, professional-specific price, labour or travel charges, taxes, schedule and booking terms before confirming. The final details displayed in the booking confirmation form the record for that request."],
+  ["4. Payments and refunds", "Use only the payment methods presented in the official checkout. Cancellation eligibility, charges and refund decisions depend on the booking status and applicable booking terms. See the Cancellation and Refund Information page for the support process."],
+  ["5. Customer and professional responsibilities", "Customers should provide a safe and accurate service location and describe the work requested. Professionals should keep their profile, availability, service information and required documents accurate, and communicate material changes promptly."],
+  ["6. Safety and account security", "Do not share passwords, OTPs or payment credentials. Report suspicious activity, unsafe conduct or inaccurate account information through the support channels."],
+  ["7. Changes and availability", "Service categories, features and coverage may change as the network develops. We may update these terms; the version published on this page applies from its stated update date, subject to applicable law."],
+  ["8. Contact", "For questions about these terms or a specific booking, contact ServDeal through the Contact page and include the relevant booking reference where applicable."],
+];
 
 export default function TermsPage() {
   return (
-    <main className="flex-1 py-16 md:py-20">
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-        <h1 className="text-4xl font-bold text-secondary mb-12">Terms & Conditions</h1>
-        <p className="text-gray-600 mb-8">Last Updated: May 26, 2026</p>
-
-        <div className="space-y-8 text-gray-700 leading-relaxed">
-          <section>
-            <h2 className="text-2xl font-bold text-secondary mb-4">1. Acceptance of Terms</h2>
-            <p>By accessing and using ServDeal&apos;s website and services, you accept and agree to be bound by the terms of this agreement.</p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-bold text-secondary mb-4">2. Use of Service</h2>
-            <p>You agree to use this service only for lawful purposes. You must be at least 18 years old to use this service.</p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-bold text-secondary mb-4">3. Cancellation Policy</h2>
-            <p>Cancellation 24 hours before: Full refund. Cancellation 12-24 hours before: 50% refund. Less than 12 hours: No refund.</p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-bold text-secondary mb-4">4. Limitation of Liability</h2>
-            <p>ServDeal is provided as is without warranties. Our maximum liability is limited to the amount paid for the service.</p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-bold text-secondary mb-4">5. Contact Us</h2>
-            <div className="p-4 bg-gray-light rounded-lg">
-              <p><strong>Email:</strong> legal@servdeal.in</p>
-              <p><strong>Phone:</strong> +91 9294899787</p>
-            </div>
-          </section>
-        </div>
-        <nav aria-label="Related information" className="mt-12 border-t border-gray-200 pt-6 text-sm">
-          <p className="mb-3 font-semibold">Related information</p>
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            <Link className="text-brand-orange hover:underline" href="/">Home</Link>
-            <Link className="text-brand-orange hover:underline" href="/contact">Contact</Link>
-            <Link className="text-brand-orange hover:underline" href="/help">Help Center</Link>
-            <Link className="text-brand-orange hover:underline" href="/refund">Refund Policy</Link>
-            <Link className="text-brand-orange hover:underline" href="/terms">Terms &amp; Conditions</Link>
-            <Link className="text-brand-orange hover:underline" href="/privacy">Privacy Policy</Link>
-          </div>
-        </nav>
-      </div>
-    </main>
+    <PublicLayout>
+      <PageHero title="Terms of" highlight="use" description="The basic expectations for using ServDeal and arranging services through the platform." />
+      <section className="pb-20"><div className="mx-auto max-w-4xl px-4 lg:px-6">
+        <p className="mb-8 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">General platform terms. For booking-specific cancellation, payment and service conditions, review the information shown during booking and in your account.</p>
+        <div className="space-y-8">{sections.map(([heading, body]) => <section key={heading} className="border-b border-slate-100 pb-7"><h2 className="text-xl font-bold text-brand-navy">{heading}</h2><p className="mt-3 text-sm leading-8 text-slate-600">{body}</p></section>)}</div>
+        <p className="mt-8 text-xs text-slate-500">Updated: 1 January 2027</p>
+        <nav className="mt-8 flex flex-wrap gap-5 border-t border-slate-200 pt-6 text-sm"><Link className="text-brand-orange hover:underline" href="/privacy">Privacy policy</Link><Link className="text-brand-orange hover:underline" href="/refund">Cancellation and refunds</Link><Link className="text-brand-orange hover:underline" href="/contact">Contact</Link></nav>
+      </div></section>
+    </PublicLayout>
   );
 }
