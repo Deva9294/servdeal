@@ -1422,7 +1422,6 @@ class ServViewModel : ViewModel() {
     var phone by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
-    var role by remember { mutableStateOf("customer") }
     var resetOtp by remember { mutableStateOf("") }
     var resetPassword by remember { mutableStateOf("") }
     var resetOtpSent by remember { mutableStateOf(false) }
@@ -1459,15 +1458,12 @@ class ServViewModel : ViewModel() {
                         OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(phone, { phone = it.filter(Char::isDigit).take(10) }, label = { Text("10-digit mobile number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(password, { password = it }, label = { Text("Password (8+ characters)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                        Text("Account type", color = Navy, fontWeight = FontWeight.SemiBold)
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            listOf("customer", "provider", "worker", "employer").chunked(2).forEach { row ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    row.forEach { value -> FilterChip(selected = role == value, onClick = { role = value }, label = { Text(value.replaceFirstChar { it.uppercase() }) }) }
-                                }
-                            }
-                        }
-                        Button(onClick = { onRegister(name, email, phone, password, role) }, enabled = name.isNotBlank() && email.contains("@") && phone.length == 10 && password.length >= 8 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Create account") }
+                        Text(
+                            "Account type: ${BuildConfig.APP_ROLE.replaceFirstChar { it.uppercase() }}",
+                            color = Navy,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Button(onClick = { onRegister(name, email, phone, password, BuildConfig.APP_ROLE) }, enabled = name.isNotBlank() && email.contains("@") && phone.length == 10 && password.length >= 8 && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Create account") }
                     }
                     else -> {
                         OutlinedTextField(email, { email = it; resetOtpSent = false }, label = { Text("Registered email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
