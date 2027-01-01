@@ -67,7 +67,7 @@ export default function BookingPaymentSuccessPage() {
             <p className="mb-2 text-sm font-bold uppercase tracking-[0.2em] text-emerald-700">Payment Successful</p>
             <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Service Booked!</h1>
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-600">
-              आपका भुगतान सफलतापूर्वक प्राप्त हो गया है। आपकी booking दर्ज हो गई है और provider को request भेज दी गई है।
+              आपका भुगतान सफलतापूर्वक प्राप्त हो गया है और आपकी booking दर्ज हो गई है। Provider request की स्थिति Booking Details में अपडेट होगी।
             </p>
             <div className="mx-auto mt-7 max-w-md rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 text-left">
               <div className="mb-3 flex items-center justify-between gap-3">
@@ -81,8 +81,8 @@ export default function BookingPaymentSuccessPage() {
                 <div className="flex justify-between gap-3"><span className="text-slate-500">Paid amount</span><strong className="text-slate-900">{formatCurrency(booking?.advanceAmount ?? booking?.estimatedAmount ?? 0)}</strong></div>
               </div>
             </div>
-            <p className="mt-4 text-xs text-slate-500">Provider request भेज दी गई है। Provider स्वीकार करते ही उसकी जानकारी और live tracking Booking Details में दिखेगी।</p>
-            {booking?.provider && <div className="mx-auto mt-5 flex max-w-md items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left">{booking.provider.profilePicture ? <img src={booking.provider.profilePicture} alt="Provider" className="h-14 w-14 rounded-full object-cover" /> : <div className="flex h-14 w-14 items-center justify-center rounded-full bg-blue-100 text-lg font-bold text-blue-800">{(booking.provider.fullName || booking.provider.shopName || "P").slice(0,1)}</div>}<div><p className="text-xs text-slate-500">Assigned provider</p><p className="font-bold text-slate-900">{booking.provider.fullName || booking.provider.shopName || "Selected provider"}</p><p className="text-xs text-slate-500">Provider request sent · Waiting for acceptance</p></div></div>}
+            <p className="mt-4 text-xs text-slate-500">Provider request और acceptance की स्थिति Booking Details में देखें। Provider के रास्ते में आने पर live tracking उपलब्ध होगी।</p>
+            {booking?.provider && <div className="mx-auto mt-5 flex max-w-md items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left">{booking.provider.profilePicture ? <img src={booking.provider.profilePicture} alt="Provider" className="h-14 w-14 rounded-full object-cover" /> : <div className="flex h-14 w-14 items-center justify-center rounded-full bg-blue-100 text-lg font-bold text-blue-800">{(booking.provider.fullName || booking.provider.shopName || "P").slice(0,1)}</div>}<div><p className="text-xs text-slate-500">Assigned provider</p><p className="font-bold text-slate-900">{booking.provider.fullName || booking.provider.shopName || "Selected provider"}</p><p className="text-xs text-slate-500">Booking request status · Check Booking Details</p></div></div>}
             <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
               <Link href="/dashboard/bookings" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-orange px-6 py-3 font-semibold text-white shadow-sm transition hover:brightness-95"><ReceiptText className="h-5 w-5" /> View Booking History</Link>
               <Link href="/dashboard" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-6 py-3 font-semibold text-slate-700 hover:bg-slate-50"><Home className="h-5 w-5" /> Dashboard</Link>
