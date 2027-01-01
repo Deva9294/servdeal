@@ -167,7 +167,7 @@ function FindWorkersContent() {
               <div><p className="text-xs text-slate-500">Expected daily wage</p><strong className="text-brand-navy">₹{worker.expectedDailyWage || 'Ask worker'}</strong></div>
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-green-700"><ShieldCheck className="h-4 w-4" />Admin verified · Available</div>
-            <Button onClick={() => openHire(worker)} className="mt-4 w-full bg-orange-600 hover:bg-orange-700">Request this worker</Button>
+            <div className="mt-4 grid grid-cols-2 gap-2"><Link href={`/dashboard/workers/${worker._id}`} className="inline-flex items-center justify-center rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-brand-navy hover:bg-slate-50">View profile</Link><Button onClick={() => openHire(worker)} className="w-full bg-orange-600 hover:bg-orange-700">Request worker</Button></div>
           </Card>)}
         </div>}
         {coords && !loading && visibleWorkers.length === 0 && <Card className="mt-5 p-8 text-center"><Search className="mx-auto h-9 w-9 text-slate-300" /><p className="mt-3 font-semibold text-brand-navy">No workers found for this search</p><p className="mt-1 text-sm text-slate-500">Try another skill or check again later.</p></Card>}
