@@ -556,7 +556,7 @@ export const getPublicProviderProfile = catchAsync(async (req, res) => {
     _id: req.params.id,
     verificationStatus: 'verified',
   })
-    .populate('user', 'name email phone avatar')
+    .populate('user', 'name phone avatar')
     .populate('services', 'name slug icon color basePrice')
     .select('fullName shopName shopAddress user services categories experienceYears rating reviewCount completedJobs totalJobRequests acceptedJobs bio skills profilePicture shopPhoto verificationStatus availability servicePricing travelRatePerKm labourCharge createdAt')
     .lean();
@@ -577,7 +577,6 @@ export const getPublicProviderProfile = catchAsync(async (req, res) => {
     data: {
       _id: provider._id,
       name: provider.fullName || provider.user?.name || 'Service Provider',
-      email: provider.user?.email || '',
       phone: provider.phone || provider.user?.phone || '',
       avatar: provider.profilePicture || provider.user?.avatar || '',
       shopName: provider.shopName || '',
