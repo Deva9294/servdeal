@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { HeroSection } from '@/components/home/HeroSection';
 import { PopularServices } from '@/components/home/PopularServices';
+import { WorkerServices } from '@/components/home/WorkerServices';
 import { HowItWorks } from '@/components/home/HowItWorks';
 import { ProviderCTA } from '@/components/home/ProviderCTA';
 import { PWAInstallPrompt } from '@/components/home/PWAInstallPrompt';
@@ -31,6 +32,7 @@ export default function HomePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <HeroSection />
       <PopularServices />
+      <WorkerServices />
       <HowItWorks />
       <HomePlatformSection />
       <HomeTrustSection />
