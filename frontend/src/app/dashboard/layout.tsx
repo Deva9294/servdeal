@@ -58,7 +58,16 @@ export default function CustomerDashboardLayout({ children }: { children: React.
     }, () => { setLiveCity(BRAND.defaultCity); setLocating(false); }, { timeout: 8000 });
   }, []);
 
-  useEffect(() => { fetchCity(); }, [fetchCity]);
+  useEffect(() => {
+    // Reuse the location label explicitly saved by the public navbar.
+    // Do not request GPS again automatically when the customer opens the dashboard.
+    try {
+      const savedLocation = window.localStorage.getItem('servdeal.customer.location-label');
+      if (savedLocation?.trim()) setLiveCity(savedLocation);
+    } catch {
+      // Keep the default city when browser storage is unavailable.
+    }
+  }, []);
   useEffect(() => {
     if (!isInitializing && !isLoggedIn) router.replace('/login?redirect=/dashboard');
     else if (!isInitializing && isLoggedIn && user?.role === 'provider') router.replace('/provider');
