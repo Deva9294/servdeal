@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
-import { ServiceShelf, type CatalogueService } from '@/components/ui-v2/ServiceShelf';
+import { ServiceShelf } from '@/components/ui-v2/ServiceShelf';
+import { toMarketplaceServices } from '@/lib/marketplace/adapters';
 
 export function PopularServices() {
   const { data, isLoading, isError } = useQuery({
@@ -15,7 +16,7 @@ export function PopularServices() {
     staleTime: 60_000,
   });
 
-  const services = (data || []).filter((service) => Boolean(service.slug && service.name)).slice(0, 12);
+  const services = toMarketplaceServices(data).slice(0, 12);
 
   return (
     <div className="sd-page">
