@@ -36,7 +36,7 @@ export const createWorkerHireRequest = catchAsync(async (req, res) => {
   if (!worker) throw new AppError('This worker is not currently available or verified.', 409);
   if (!worker.skills.some((id) => String(id) === skillId)) throw new AppError('This worker has not listed the selected skill.', 409);
   const workerCoordinates = worker.location?.coordinates;
-  if (!Array.isArray(workerCoordinates) || workerCoordinates.length !== 2) throw new AppError('Worker location is not available yet.', 409);
+  if (!validCoordinates(workerCoordinates)) throw new AppError('Worker location is not available yet.', 409);
   const [workerLng, workerLat] = workerCoordinates.map(Number);
   const [customerLng, customerLat] = coordinates.map(Number);
   const toRad = (value) => value * Math.PI / 180;
