@@ -24,7 +24,7 @@ export default function BlogPage() {
         return BLOG_POSTS;
       }
     },
-    initialData: BLOG_POSTS,
+    initialData: BLOG_POSTS as Post[],
   });
 
   return (
