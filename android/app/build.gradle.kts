@@ -67,6 +67,29 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
+// Generate the launcher bitmap from the same uploaded brand asset used by the website.
+val generatedServDealIconRes = layout.buildDirectory.dir("generated/res/servdealLogo")
+android.sourceSets.getByName("main").res.srcDir(generatedServDealIconRes)
+
+val generateServDealLauncherIcon by tasks.registering {
+    val sourceIcon = rootProject.file("../frontend/public/servdeal-logo.png")
+    val outputIcon = generatedServDealIconRes.map { it.file("drawable-nodpi/servdeal_favicon.png") }
+    inputs.file(sourceIcon)
+    outputs.file(outputIcon)
+    doLast {
+        if (!sourceIcon.isFile) {
+            throw GradleException("Missing uploaded logo: frontend/public/servdeal-logo.png")
+        }
+        val destination = outputIcon.get().asFile
+        destination.parentFile.mkdirs()
+        sourceIcon.copyTo(destination, overwrite = true)
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(generateServDealLauncherIcon)
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
