@@ -63,8 +63,10 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)"
           test -n "$APKSIGNER"
-          for APK in             android/app/build/outputs/apk/customer/release/app-customer-release.apk             android/app/build/outputs/apk/provider/release/app-provider-release.apk \\
-            android/app/build/outputs/apk/worker/release/app-worker-release.apk; do
+          CUSTOMER_RELEASE=android/app/build/outputs/apk/customer/release/app-customer-release.apk
+          PROVIDER_RELEASE=android/app/build/outputs/apk/provider/release/app-provider-release.apk
+          WORKER_RELEASE=android/app/build/outputs/apk/worker/release/app-worker-release.apk
+          for APK in "$CUSTOMER_RELEASE" "$PROVIDER_RELEASE" "$WORKER_RELEASE"; do
             test -s "$APK"
             "$APKSIGNER" verify --verbose "$APK"
           done
