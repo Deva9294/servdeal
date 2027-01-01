@@ -35,7 +35,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontFeatureSettings
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,12 +69,12 @@ object ServDealDesign {
 
     val PriceStyle = TextStyle(
         fontFamily = FontFamily.Default,
-        fontFeatureSettings = FontFeatureSettings("tnum"),
+        fontFeatureSettings = "tnum",
         fontWeight = FontWeight.Bold
     )
     val OtpStyle = TextStyle(
         fontFamily = FontFamily.Monospace,
-        fontFeatureSettings = FontFeatureSettings("tnum"),
+        fontFeatureSettings = "tnum",
         letterSpacing = 3.sp
     )
 }
