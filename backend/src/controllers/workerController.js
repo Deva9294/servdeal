@@ -79,7 +79,7 @@ export const updateMyWorkerProfile = catchAsync(async (req, res) => {
     if (accountName.length > 100) throw new AppError('Invalid bank account holder name.', 400);
     if (accountNumber && !/^\d{9,18}$/.test(accountNumber)) throw new AppError('Bank account number must contain 9 to 18 digits.', 400);
     if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw new AppError('Enter a valid IFSC code.', 400);
-    if (upiId && !/^[\w.\\-]{2,256}@[\w.-]{2,64}$/.test(upiId)) throw new AppError('Enter a valid UPI ID.', 400);
+    if (upiId && !/^[\w.-]{2,256}@[\w.-]{2,64}$/.test(upiId)) throw new AppError('Enter a valid UPI ID.', 400);
     const destinationChanged = hasBankDestinationChanged(currentBank, { accountName, accountNumber, ifsc, upiId });
     if (bank.accountName !== undefined) worker.bankDetails.accountName = accountName;
     if (accountNumber) worker.bankDetails.accountNumber = accountNumber;
