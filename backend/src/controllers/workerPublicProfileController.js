@@ -18,7 +18,7 @@ export const getPublicWorkerProfile = catchAsync(async (req, res) => {
     .populate('skills', 'name category kind')
     .lean();
   if (!worker) throw new AppError('This worker is not currently available.', 404);
-  const completedWorkCount = Number(worker.completedWorkCount || await JobPost.countDocuments({ applicants: worker._id, status: 'completed' }));
+  const completedWorkCount = Number(worker.completedWorkCount || await JobPost.countDocuments({ acceptedApplicants: worker._id, status: 'completed' }));
   res.json({
     success: true,
     worker: {
