@@ -11,12 +11,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   // Keep sitemap generation independent of the backend. Google must be able to
   // fetch this route even when the catalogue API is slow or temporarily offline.
-  const citySlugs = [
-    'rehti', 'sehore', 'bhopal', 'indore', 'itarsi', 'hoshangabad', 'dewas',
-    'ujjain', 'jabalpur', 'gwalior', 'mandsaur', 'sagar', 'delhi', 'mumbai',
-    'pune', 'jaipur', 'lucknow', 'kanpur', 'agra', 'ahmedabad', 'surat',
-    'nagpur', 'hyderabad', 'bengaluru', 'chennai', 'kolkata',
-  ];
+  // Only publish city landing pages where ServDeal currently has a verified launch footprint.
+  // Expand this list only after operations confirm active provider coverage in a new city.
+  const citySlugs = ['rehti', 'sehore'];
 
   return [
     ...staticPages.map((path) => ({
