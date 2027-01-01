@@ -546,8 +546,8 @@ export const getProviderBookings = catchAsync(async (req, res) => {
         user: provider.user, title, message, type: 'booking',
         metadata: { bookingId: String(booking._id), source: 'provider_inbox_recovery' },
       });
+      io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
     }
-    io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
   }
 
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');

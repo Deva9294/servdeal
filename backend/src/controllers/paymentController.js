@@ -36,16 +36,16 @@ const notifyCustomerPaymentSuccess = async (booking, payment, io, providerReques
   const paymentExists = await Notification.findOne({ user: payment.user, title: paymentTitle, message: paymentMessage }).select('_id').lean();
   if (!paymentExists) {
     await Notification.create({ user: payment.user, title: paymentTitle, message: paymentMessage, type: 'payment' });
+    io?.to(`user:${payment.user}`).emit('notification', { title: paymentTitle, message: paymentMessage, type: 'payment' });
   }
   if (payment.metadata?.paymentStage !== 'final') {
     const { title: bookingTitle, message: bookingMessage } = getProviderDispatchCustomerNotification(booking, providerRequestDispatched);
     const bookingExists = await Notification.findOne({ user: payment.user, title: bookingTitle, message: bookingMessage }).select('_id').lean();
     if (!bookingExists) {
       await Notification.create({ user: payment.user, title: bookingTitle, message: bookingMessage, type: 'booking', metadata: { bookingId: String(booking._id) } });
+      io?.to(`user:${payment.user}`).emit('notification', { title: bookingTitle, message: bookingMessage, type: 'booking', bookingId: booking._id });
     }
-    io?.to(`user:${payment.user}`).emit('notification', { title: bookingTitle, message: bookingMessage, type: 'booking', bookingId: booking._id });
   }
-  io?.to(`user:${payment.user}`).emit('notification', { title: paymentTitle, message: paymentMessage, type: 'payment' });
 };
 
 const reconcilePaidBooking = async (payment, io) => {
@@ -105,8 +105,8 @@ const dispatchPaidBookingToProvider = async (booking, io) => {
       user: provider.user, title, message, type: 'booking',
       metadata: { bookingId: String(booking._id), source: 'payu_payment_confirmation' },
     });
+    io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
   }
-  io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
   return true;
 };
 
