@@ -39,7 +39,15 @@ export function registerMapProvider(provider: MapProviderName, adapter: MapProvi
   providerAdapters[provider] = adapter;
 }
 
-function MapRecenter({ center, zoom }: { center: MapPosition; zoom: number }) {\n  const map = useMap();\n  useEffect(() => {\n    map.setView(center, zoom, { animate: true });\n  }, [center, map, zoom]);\n  return null;\n}\n\nfunction MapClickHandler({ onMapClick }: { onMapClick?: MapCanvasProps['onMapClick'] }) {
+function MapRecenter({ center, zoom }: { center: MapPosition; zoom: number }) {
+  const map = useMap();
+  useEffect(() => {
+    map.setView(center, zoom, { animate: true });
+  }, [center, map, zoom]);
+  return null;
+}
+
+function MapClickHandler({ onMapClick }: { onMapClick?: MapCanvasProps['onMapClick'] }) {
   useMapEvents({
     click(event) {
       onMapClick?.([event.latlng.lat, event.latlng.lng]);
@@ -61,6 +69,7 @@ function LeafletMapProvider({
 }: MapCanvasProps) {
   return (
     <MapContainer center={center} zoom={zoom} scrollWheelZoom={scrollWheelZoom} className={className}>
+      <MapRecenter center={center} zoom={zoom} />
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
