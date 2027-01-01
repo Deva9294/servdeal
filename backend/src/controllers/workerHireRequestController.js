@@ -12,8 +12,8 @@ const validCoordinates = (value) => Array.isArray(value) && value.length === 2
   && Number(value[1]) >= -90 && Number(value[1]) <= 90
   && !(Number(value[0]) === 0 && Number(value[1]) === 0);
 
-const notifyUser = async (req, userId, title, message, metadata) => {
-  await Notification.create({ user: userId, title, message, type: 'job_alert', link: '/dashboard/worker-requests', metadata });
+const notifyUser = async (req, userId, title, message, metadata, link = '/dashboard/worker-requests') => {
+  await Notification.create({ user: userId, title, message, type: 'job_alert', link, metadata });
   req.app.get('io')?.to('user:' + userId).emit('notification', { title, message, type: 'job_alert' });
 };
 
@@ -53,7 +53,7 @@ export const createWorkerHireRequest = catchAsync(async (req, res) => {
     city: String(req.body.city || '').trim().slice(0, 100),
     location: { type: 'Point', coordinates: [customerLng, customerLat] },
   });
-  await notifyUser(req, worker.user, 'New work request', 'A customer invited you for: ' + title, { hireRequestId: String(request._id) });
+  await notifyUser(req, worker.user, 'New work request', 'A customer invited you for: ' + title, { hireRequestId: String(request._id) }, '/worker/requests');
   res.status(201).json({ success: true, request: { _id: request._id, title: request.title, status: request.status }, message: 'Work request sent to the worker.' });
 });
 
@@ -108,6 +108,6 @@ export const cancelWorkerHireRequest = catchAsync(async (req, res) => {
     { new: true }
   );
   if (!request) throw new AppError('Only a pending request can be cancelled.', 409);
-  await notifyUser(req, request.worker, 'Work request cancelled', 'The customer cancelled: ' + request.title, { hireRequestId: String(request._id), status: 'cancelled' });
+  await notifyUser(req, request.worker, 'Work request cancelled', 'The customer cancelled: ' + request.title, { hireRequestId: String(request._id), status: 'cancelled' }, '/worker/requests');
   res.json({ success: true, status: request.status });
 });
