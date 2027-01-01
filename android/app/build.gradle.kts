@@ -36,6 +36,13 @@ android {
             buildConfigField("String", "APP_ROLE", "\"provider\"")
             versionNameSuffix = "-provider"
         }
+        create("worker") {
+            dimension = "audience"
+            applicationIdSuffix = ".worker"
+            resValue("string", "app_name", "ServDeal Worker")
+            buildConfigField("String", "APP_ROLE", "\"worker\"")
+            versionNameSuffix = "-worker"
+        }
     }
     signingConfigs {
         if (!releaseKeystorePath.isNullOrBlank()) {
