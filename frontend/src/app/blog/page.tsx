@@ -36,7 +36,7 @@ export default function BlogPage() {
           {isLoading && <p role="status" className="mb-4 text-sm text-slate-500">Refreshing articles…</p>}
           {isError && <p className="mb-4 text-sm text-slate-500">Showing the latest available editorial guides while the article service is unavailable.</p>}
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {posts.map((post) => {
+            {(posts as Post[]).map((post) => {
               const author = typeof post.author === 'string' ? post.author : post.author?.name || 'ServDeal Editorial Team';
               const date = post.createdAt || post.date;
               const image = post.coverImage || post.image;
