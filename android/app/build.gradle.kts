@@ -88,8 +88,11 @@ val generateServDealLauncherIcon by tasks.registering {
         val sourceImage = ImageIO.read(sourceIcon)
             ?: throw GradleException("Unable to decode frontend/public/favicon.png")
         val normalized = BufferedImage(sourceImage.width, sourceImage.height, BufferedImage.TYPE_INT_ARGB)
-        normalized.createGraphics().use { graphics ->
+        val graphics = normalized.createGraphics()
+        try {
             graphics.drawImage(sourceImage, 0, 0, null)
+        } finally {
+            graphics.dispose()
         }
         val destination = outputIcon.get().asFile
         destination.parentFile.mkdirs()
