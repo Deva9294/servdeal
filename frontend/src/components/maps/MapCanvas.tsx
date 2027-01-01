@@ -1,8 +1,8 @@
 'use client';
 
-import type { ComponentType } from 'react';
+import { useEffect, type ComponentType } from 'react';
 import 'leaflet/dist/leaflet.css';
-import { Circle, CircleMarker, MapContainer, Polyline, Popup, TileLayer, useMapEvents } from 'react-leaflet';
+import { Circle, CircleMarker, MapContainer, Polyline, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 
 export type MapProviderName = 'leaflet' | 'maplibre' | 'google';
 export type MapPosition = [number, number];
@@ -39,7 +39,7 @@ export function registerMapProvider(provider: MapProviderName, adapter: MapProvi
   providerAdapters[provider] = adapter;
 }
 
-function MapClickHandler({ onMapClick }: { onMapClick?: MapCanvasProps['onMapClick'] }) {
+function MapRecenter({ center, zoom }: { center: MapPosition; zoom: number }) {\n  const map = useMap();\n  useEffect(() => {\n    map.setView(center, zoom, { animate: true });\n  }, [center, map, zoom]);\n  return null;\n}\n\nfunction MapClickHandler({ onMapClick }: { onMapClick?: MapCanvasProps['onMapClick'] }) {
   useMapEvents({
     click(event) {
       onMapClick?.([event.latlng.lat, event.latlng.lng]);
