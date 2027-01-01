@@ -30,7 +30,10 @@ export default function BookingsPage() {
   });
   const deleteBooking = useMutation({
     mutationFn: async (bookingId: string) => api.delete(`/bookings/${bookingId}/my-history`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bookings'] }),
+    onSuccess: () => {
+      toast.success('Booking history se entry hata di gayi. Payment records safe hain.');
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+    },
   });
 
   const { data: bookings, isLoading } = useQuery({
@@ -108,7 +111,7 @@ export default function BookingsPage() {
                   {((b.status === 'pending' && ['pending', 'failed'].includes(b.paymentStatus || 'pending')) || (b.status === 'cancelled' && b.paymentStatus === 'failed')) && (
                     <Button size="sm" variant="outline" disabled={deleteBooking.isPending} onClick={() => {
                       if (window.confirm('क्या आप इस Pending/Failed booking को अपनी Booking History से हटाना चाहते हैं? Pending booking तभी हटेगी जब payment शुरू न हुआ हो और wallet से कोई रकम न कटी हो। Payment और refund records सुरक्षित रहेंगे।')) {
-                        deleteBooking.mutate(b._id, { onError: (error: unknown) => { const apiError = error as { response?: { data?: { message?: string } } }; window.alert(apiError.response?.data?.message || 'Booking हटाई नहीं जा सकी। कृपया payment status जाँचें।'); } });
+                        deleteBooking.mutate(b._id, { onError: (error: unknown) => { const apiError = error as { response?: { data?: { message?: string } } }; toast.error(apiError.response?.data?.message || 'Booking हटाई नहीं जा सकी। कृपया payment status जाँचें।'); } });
                       }
                     }}>Delete</Button>
                   )}
