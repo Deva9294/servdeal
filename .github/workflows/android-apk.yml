@@ -1,4 +1,4 @@
-name: Build ServDeal Customer and Provider APKs
+name: Build ServDeal Customer, Provider and Worker APKs
 on:
   workflow_dispatch:
   pull_request:
@@ -28,20 +28,23 @@ jobs:
           gradle-version: '8.9'
       - name: Build customer and provider debug APKs
         working-directory: android
-        run: gradle assembleCustomerDebug assembleProviderDebug
+        run: gradle assembleCustomerDebug assembleProviderDebug assembleWorkerDebug
       - name: Verify both debug APKs
         run: |
           CUSTOMER=android/app/build/outputs/apk/customer/debug/app-customer-debug.apk
           PROVIDER=android/app/build/outputs/apk/provider/debug/app-provider-debug.apk
+          WORKER=android/app/build/outputs/apk/worker/debug/app-worker-debug.apk
           test -s "$CUSTOMER"
           test -s "$PROVIDER"
-          ls -lh "$CUSTOMER" "$PROVIDER"
+          test -s "$WORKER"
+          ls -lh "$CUSTOMER" "$PROVIDER" "$WORKER"
       - uses: actions/upload-artifact@v4
         with:
-          name: ServDeal-Customer-and-Provider-Debug-APKs
+          name: ServDeal-Customer-Provider-and-Worker-Debug-APKs
           path: |
             android/app/build/outputs/apk/customer/debug/app-customer-debug.apk
             android/app/build/outputs/apk/provider/debug/app-provider-debug.apk
+            android/app/build/outputs/apk/worker/debug/app-worker-debug.apk
           if-no-files-found: error
           retention-days: 30
       - name: Prepare release signing key
@@ -53,25 +56,28 @@ jobs:
       - name: Build signed customer and provider release APKs and bundles
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
         working-directory: android
-        run: gradle assembleCustomerRelease bundleCustomerRelease assembleProviderRelease bundleProviderRelease
+        run: gradle assembleCustomerRelease bundleCustomerRelease assembleProviderRelease bundleProviderRelease assembleWorkerRelease bundleWorkerRelease
       - name: Verify signed release APKs
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)"
           test -n "$APKSIGNER"
-          for APK in             android/app/build/outputs/apk/customer/release/app-customer-release.apk             android/app/build/outputs/apk/provider/release/app-provider-release.apk; do
+          for APK in             android/app/build/outputs/apk/customer/release/app-customer-release.apk             android/app/build/outputs/apk/provider/release/app-provider-release.apk \\
+            android/app/build/outputs/apk/worker/release/app-worker-release.apk; do
             test -s "$APK"
             "$APKSIGNER" verify --verbose "$APK"
           done
       - uses: actions/upload-artifact@v4
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
         with:
-          name: ServDeal-Customer-and-Provider-SIGNED-RELEASE
+          name: ServDeal-Customer-Provider-and-Worker-SIGNED-RELEASE
           path: |
             android/app/build/outputs/apk/customer/release/app-customer-release.apk
             android/app/build/outputs/apk/provider/release/app-provider-release.apk
+            android/app/build/outputs/apk/worker/release/app-worker-release.apk
             android/app/build/outputs/bundle/customerRelease/app-customer-release.aab
             android/app/build/outputs/bundle/providerRelease/app-provider-release.aab
+            android/app/build/outputs/bundle/workerRelease/app-worker-release.aab
           if-no-files-found: error
           retention-days: 90
