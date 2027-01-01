@@ -29,6 +29,8 @@ export function Navbar() {
   const [locationOpen, setLocationOpen] = useState(false);
   const [location, setLocation] = useState(BRAND.defaultCity);
   const [locationDraft, setLocationDraft] = useState(BRAND.defaultCity);
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [locationMessage, setLocationMessage] = useState('');
   const [avatarFailed, setAvatarFailed] = useState(false);
   const pathname = usePathname();
   const { user, isLoggedIn, isInitializing } = useAuth();
@@ -40,7 +42,80 @@ export function Navbar() {
   const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'U';
   const avatarUrl = user?.avatar?.trim();
   useEffect(() => setAvatarFailed(false), [avatarUrl]);
+  useEffect(() => {
+    try {
+      const savedLocation = window.localStorage.getItem('servdeal.customer.location-label');
+      if (savedLocation?.trim()) {
+        setLocation(savedLocation);
+        setLocationDraft(savedLocation);
+      }
+    } catch {
+      // Location label remains available for this session if storage is unavailable.
+    }
+  }, []);
   const showAvatar = Boolean(avatarUrl) && !avatarFailed;
+
+  const detectCurrentLocation = () => {
+    if (!('geolocation' in navigator)) {
+      setLocationMessage('Is device/browser mein GPS location available nahi hai.');
+      return;
+    }
+    setLocationLoading(true);
+    setLocationMessage('Aapki GPS location detect ho rahi hai…');
+    navigator.geolocation.getCurrentPosition(async (position) => {
+      try {
+        const { latitude, longitude } = position.coords;
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`,
+          { headers: { Accept: 'application/json' } },
+        );
+        if (!response.ok) throw new Error('Address lookup failed');
+        const result = await response.json();
+        const address = result.address || {};
+        const area = address.neighbourhood || address.suburb || address.city_district ||
+          address.village || address.hamlet || address.town || address.city;
+        const city = address.city || address.town || address.municipality ||
+          address.county || address.state_district;
+        const parts = [area, city, address.state].filter((part, index, all) =>
+          Boolean(part) && all.indexOf(part) === index,
+        );
+        const detected = parts.slice(0, 2).join(', ') || result.name || result.display_name?.split(',').slice(0, 2).join(', ');
+        if (!detected) throw new Error('Nearby area name not found');
+        setLocation(detected);
+        setLocationDraft(detected);
+        setLocationMessage('Current GPS location update ho gayi.');
+        try {
+          window.localStorage.setItem('servdeal.customer.location-label', detected);
+        } catch {
+          // Keep the detected label in component state for this session.
+        }
+      } catch {
+        setLocationMessage('GPS mil gaya, lekin area ka naam nahi mila. Dobara try karein.');
+      } finally {
+        setLocationLoading(false);
+      }
+    }, (error) => {
+      setLocationLoading(false);
+      setLocationMessage(
+        error.code === error.PERMISSION_DENIED
+          ? 'Location permission allow karein, phir dobara try karein.'
+          : 'Current location nahi mil saki. GPS on karke dobara try karein.',
+      );
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  };
+
+  const saveManualLocation = () => {
+    const nextLocation = locationDraft.trim();
+    if (!nextLocation) return;
+    setLocation(nextLocation);
+    setLocationMessage('');
+    try {
+      window.localStorage.setItem('servdeal.customer.location-label', nextLocation);
+    } catch {
+      // Manual location remains active for this session.
+    }
+    setLocationOpen(false);
+  };
 
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-[#0b1f4d] text-white shadow-[0_5px_24px_rgba(32,24,20,.16)]">
@@ -70,7 +145,7 @@ export function Navbar() {
         <VoiceSearch />
       </div>
       <AnimatePresence>{open && <motion.div initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}} className="border-t border-white/10 bg-[#17366f] lg:hidden"><div className="flex flex-col gap-1 p-4">{[...links,...moreLinks].map((link)=><Link key={link.href} href={link.href} onClick={()=>setOpen(false)} className="rounded-xl px-3 py-2.5 text-sm text-white/90 hover:bg-white/10">{link.label}</Link>)}<div className="mt-2">{isLoggedIn ? <Link href={accountHref} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 p-3"><span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-orange-500 text-sm font-bold text-white">{showAvatar ? <img src={avatarUrl} alt={displayName} className="h-full w-full object-cover" onError={() => setAvatarFailed(true)} /> : initials}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{displayName}</span><span className="block text-xs capitalize text-white/65">{user?.role || 'Account'} · My account</span></span></Link> : !isInitializing ? <div className="flex gap-2"><Link href="/login" className="flex-1"><Button variant="outline" className="w-full border-white/30 bg-transparent text-white">Login</Button></Link><Link href="/signup" className="flex-1"><Button className="w-full bg-orange-600">Create account</Button></Link></div> : <div className="h-11 animate-pulse rounded-xl bg-white/10" />}</div></div></motion.div>}</AnimatePresence>
-      <AnimatePresence>{locationOpen && <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={()=>setLocationOpen(false)}><motion.div initial={{y:12,opacity:0}} animate={{y:0,opacity:1}} exit={{y:12,opacity:0}} role="dialog" aria-modal="true" aria-labelledby="location-title" className="w-full max-w-sm rounded-3xl bg-white p-5 text-slate-900 shadow-2xl" onClick={(event)=>event.stopPropagation()}><div className="flex items-center justify-between"><h2 id="location-title" className="text-lg font-bold">Service location</h2><button type="button" onClick={()=>setLocationOpen(false)} aria-label="Close location dialog" className="rounded-full p-2 hover:bg-slate-100"><X className="h-5 w-5" /></button></div><label htmlFor="location-draft" className="mt-4 block text-sm font-medium">City or area</label><input id="location-draft" value={locationDraft} onChange={(event)=>setLocationDraft(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-orange-500" /><button type="button" onClick={()=>{if(locationDraft.trim())setLocation(locationDraft.trim());setLocationOpen(false);}} className="mt-4 w-full rounded-xl bg-[#0b1f4d] px-4 py-3 text-sm font-bold text-white">Save location</button><p className="mt-2 text-xs text-slate-500">This updates the location label for browsing. Booking uses the address and GPS selected during checkout.</p></motion.div></motion.div>}</AnimatePresence>
+      <AnimatePresence>{locationOpen && <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={()=>setLocationOpen(false)}><motion.div initial={{y:12,opacity:0}} animate={{y:0,opacity:1}} exit={{y:12,opacity:0}} role="dialog" aria-modal="true" aria-labelledby="location-title" className="w-full max-w-sm rounded-3xl bg-white p-5 text-slate-900 shadow-2xl" onClick={(event)=>event.stopPropagation()}><div className="flex items-center justify-between"><h2 id="location-title" className="text-lg font-bold">Service location</h2><button type="button" onClick={()=>setLocationOpen(false)} aria-label="Close location dialog" className="rounded-full p-2 hover:bg-slate-100"><X className="h-5 w-5" /></button></div><button type="button" onClick={detectCurrentLocation} disabled={locationLoading} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-bold text-[#0b1f4d] disabled:opacity-60"><MapPin className="h-4 w-4 text-orange-600" />{locationLoading ? "Detecting current location…" : "Use my current GPS location"}</button>{locationMessage && <p role="status" className="mt-2 text-xs text-slate-600">{locationMessage}</p>}<label htmlFor="location-draft" className="mt-4 block text-sm font-medium">Or enter city / area manually</label><input id="location-draft" value={locationDraft} onChange={(event)=>setLocationDraft(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-orange-500" /><button type="button" onClick={saveManualLocation} className="mt-4 w-full rounded-xl bg-[#0b1f4d] px-4 py-3 text-sm font-bold text-white">Save location</button><p className="mt-2 text-xs text-slate-500">GPS se nearby area ka naam show hota hai. Aapki exact coordinates navbar par public nahi dikhayi jaati; booking mein selected service address alag use hota hai.</p></motion.div></motion.div>}</AnimatePresence>
     </header>
   );
 }
