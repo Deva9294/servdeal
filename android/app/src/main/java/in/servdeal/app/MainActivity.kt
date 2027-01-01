@@ -617,23 +617,19 @@ class ServViewModel : ViewModel() {
         }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Row(
-                Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Image(painterResource(R.drawable.servdeal_logo), contentDescription = "Official ServDeal logo", modifier = Modifier.size(48.dp))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(when (BuildConfig.APP_ROLE) { "provider" -> "ServDeal Provider"; "worker" -> "ServDeal Worker"; else -> "ServDeal Customer" }, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
-                    Text("FIXING PROBLEMS, DELIVERING TRUST", fontSize = 8.sp, color = Color.Gray, letterSpacing = 1.sp)
+            AppHeader(
+                title = when (BuildConfig.APP_ROLE) { "provider" -> "ServDeal Provider"; "worker" -> "ServDeal Worker"; else -> "ServDeal Customer" },
+                subtitle = "FIXING PROBLEMS, DELIVERING TRUST",
+                leading = { Image(painterResource(R.drawable.servdeal_logo), contentDescription = "Official ServDeal logo", modifier = Modifier.size(46.dp)) },
+                trailing = {
+                    IconButton(onClick = {
+                        if (vm.token == null) showLogin = true
+                        else { notificationsOpen = true; vm.loadNotifications() }
+                    }) {
+                        Icon(Icons.Default.NotificationsNone, contentDescription = "Notifications", tint = Navy)
+                    }
                 }
-                IconButton(onClick = {
-                    if (vm.token == null) showLogin = true
-                    else { notificationsOpen = true; vm.loadNotifications() }
-                }) {
-                    Icon(Icons.Default.NotificationsNone, contentDescription = "Notifications", tint = Navy)
-                }
-            }
+            )
             when {
                 notificationsOpen -> NotificationCenterContent(
                     vm = vm,
