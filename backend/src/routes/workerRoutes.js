@@ -1,15 +1,16 @@
-﻿import { Router } from 'express';
+import { Router } from 'express';
 import * as ctrl from '../controllers/workerController.js';
+import { getPublicWorkerProfile } from '../controllers/workerPublicProfileController.js';
 import * as payout from '../controllers/workerPayoutController.js';
 import * as hire from '../controllers/workerHireRequestController.js';
 import { protect, restrictTo } from '../middleware/auth.js';
 import multer from 'multer';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
-
 const router = Router();
 
 router.get('/nearby', ctrl.getNearbyWorkers);
+router.get('/:id/public', getPublicWorkerProfile);
 router.post('/hire-requests', protect, restrictTo('customer'), hire.createWorkerHireRequest);
 router.get('/hire-requests/mine', protect, restrictTo('customer'), hire.getCustomerWorkerHireRequests);
 router.patch('/hire-requests/:id/cancel', protect, restrictTo('customer'), hire.cancelWorkerHireRequest);
@@ -27,5 +28,3 @@ router.post('/documents', protect, restrictTo('worker'), upload.single('document
 router.patch('/availability', protect, restrictTo('worker'), ctrl.toggleAvailability);
 
 export default router;
-
-
