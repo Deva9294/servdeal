@@ -19,6 +19,7 @@ export type MapCanvasProps = {
   markers?: MapCanvasMarker[];
   path?: MapPosition[];
   radiusMeters?: number;
+  radiusColor?: string;
   onMapClick?: (position: MapPosition) => void;
   className?: string;
   scrollWheelZoom?: boolean;
@@ -52,6 +53,7 @@ function LeafletMapProvider({
   markers = [],
   path,
   radiusMeters,
+  radiusColor = '#ff7a00',
   onMapClick,
   className = 'h-64 w-full',
   scrollWheelZoom = false,
@@ -63,7 +65,7 @@ function LeafletMapProvider({
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <MapClickHandler onMapClick={onMapClick} />
-      {radiusMeters ? <Circle center={center} radius={radiusMeters} pathOptions={{ color: '#ff7a00', fillOpacity: 0.04, weight: 1 }} /> : null}
+      {radiusMeters ? <Circle center={center} radius={radiusMeters} pathOptions={{ color: radiusColor, fillOpacity: 0.04, weight: 1 }} /> : null}
       {path && path.length > 1 ? <Polyline positions={path} pathOptions={{ color: '#ff7a00', weight: 5, opacity: 0.9 }} /> : null}
       {markers.map((marker) => (
         <CircleMarker
