@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
@@ -223,7 +224,7 @@ fun ErrorBanner(message: String, onRetry: (() -> Unit)? = null) {
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(message, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = ServDealDesign.Danger)
-        if (onRetry != null) Text("Retry", modifier = Modifier.padding(4.dp), color = ServDealDesign.Danger, fontWeight = FontWeight.Bold)
+        if (onRetry != null) TextButton(onClick = onRetry) { Text("Retry", color = ServDealDesign.Danger, fontWeight = FontWeight.Bold) }
     }
 }
 
