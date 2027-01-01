@@ -27,7 +27,7 @@ export default function CareersPage() {
             <Card className="rounded-3xl border border-slate-100 p-8 shadow-sm">
               <div className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-brand-navy"><Users className="h-6 w-6" /></div>
               <h2 className="mt-5 text-xl font-bold text-brand-navy">Explore worker opportunities</h2>
-              <p className="mt-3 text-sm leading-7 text-slate-600">Workers can build a skills profile and explore relevant opportunities where available. Keep your profile information accurate and follow the platform's verification and safety requirements.</p>
+              <p className="mt-3 text-sm leading-7 text-slate-600">Workers can build a skills profile and explore relevant opportunities where available. Keep your profile information accurate and follow the platform&apos;s verification and safety requirements.</p>
               <Link href="/signup" className="mt-6 inline-flex items-center gap-2 font-semibold text-brand-orange hover:underline">Create an account <ArrowRight className="h-4 w-4" /></Link>
             </Card>
           </div>
