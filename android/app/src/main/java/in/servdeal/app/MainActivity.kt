@@ -588,10 +588,10 @@ class ServViewModel : ViewModel() {
         return
     }
 
-    val navItems = if (BuildConfig.APP_ROLE == "provider") {
-        listOf("Bookings", "Services", "Payouts", "Account")
-    } else {
-        listOf("Home", "Services", "Bookings", "Wallet", "Account")
+    val navItems = when (BuildConfig.APP_ROLE) {
+        "provider" -> listOf("Bookings", "Services", "Payouts", "Account")
+        "worker" -> listOf("Find Jobs", "Applications", "Profile", "Account")
+        else -> listOf("Home", "Services", "Bookings", "Wallet", "Account")
     }
 
     Scaffold(containerColor = Canvas, bottomBar = {
@@ -624,7 +624,7 @@ class ServViewModel : ViewModel() {
                 Image(painterResource(R.drawable.servdeal_logo), contentDescription = "Official ServDeal logo", modifier = Modifier.size(48.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(if (BuildConfig.APP_ROLE == "provider") "ServDeal Provider" else "ServDeal Customer", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
+                    Text(when (BuildConfig.APP_ROLE) { "provider" -> "ServDeal Provider"; "worker" -> "ServDeal Worker"; else -> "ServDeal Customer" }, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
                     Text("FIXING PROBLEMS, DELIVERING TRUST", fontSize = 8.sp, color = Color.Gray, letterSpacing = 1.sp)
                 }
                 IconButton(onClick = {
@@ -678,6 +678,18 @@ class ServViewModel : ViewModel() {
                         Spacer(Modifier.height(22.dp))
                         Button(onClick = { showLogin = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
                             Text("Sign in as a provider", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else if (BuildConfig.APP_ROLE == "worker") {
+                    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Image(painterResource(R.drawable.servdeal_logo), contentDescription = "ServDeal Worker", modifier = Modifier.size(144.dp))
+                        Spacer(Modifier.height(20.dp))
+                        Text("Find work. Build trust. Grow your earnings.", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Discover nearby jobs, manage applications and build your verified worker profile.", color = Color.Gray, fontSize = 14.sp)
+                        Spacer(Modifier.height(22.dp))
+                        Button(onClick = { showLogin = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
+                            Text("Sign in as a worker", fontWeight = FontWeight.Bold)
                         }
                     }
                 } else when (tab) {
