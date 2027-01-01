@@ -1,0 +1,42 @@
+/* ServDeal marketplace UI tokens — additive, light-first and configurable. */
+:root {
+  --sd-market-page: #f6f8fc;
+  --sd-market-surface: #ffffff;
+  --sd-market-surface-muted: #f1f4f9;
+  --sd-market-ink: #102044;
+  --sd-market-muted: #64748b;
+  --sd-market-border: #e5eaf2;
+  --sd-market-accent: var(--brand-orange, #ff7a00);
+  --sd-market-accent-contrast: #ffffff;
+  --sd-market-navy: var(--brand-navy, #0b1f4d);
+  --sd-market-radius-sm: 10px;
+  --sd-market-radius-md: 16px;
+  --sd-market-radius-lg: 24px;
+  --sd-market-radius-pill: 999px;
+  --sd-market-shadow-card: 0 6px 22px rgba(11, 31, 77, .06);
+  --sd-market-shadow-raised: 0 16px 42px rgba(11, 31, 77, .12);
+  --sd-market-space-1: 4px;
+  --sd-market-space-2: 8px;
+  --sd-market-space-3: 12px;
+  --sd-market-space-4: 16px;
+  --sd-market-space-5: 24px;
+  --sd-market-space-6: 32px;
+  --sd-market-space-7: 48px;
+  --sd-market-focus: 0 0 0 3px rgba(255, 122, 0, .24);
+}
+.dark {
+  --sd-market-page: #0a1628;
+  --sd-market-surface: #10213a;
+  --sd-market-surface-muted: #172b47;
+  --sd-market-ink: #f1f5f9;
+  --sd-market-muted: #a6b4c8;
+  --sd-market-border: rgba(148, 163, 184, .2);
+  --sd-market-shadow-card: 0 8px 24px rgba(0, 0, 0, .18);
+  --sd-market-shadow-raised: 0 18px 44px rgba(0, 0, 0, .28);
+}
+.sd-market-surface { background: var(--sd-market-surface); color: var(--sd-market-ink); }
+.sd-market-card { border: 1px solid var(--sd-market-border); border-radius: var(--sd-market-radius-md); background: var(--sd-market-surface); box-shadow: var(--sd-market-shadow-card); }
+.sd-market-focus:focus-visible { outline: none; box-shadow: var(--sd-market-focus); }
+@media (prefers-reduced-motion: reduce) {
+  .sd-market-motion { animation: none !important; transition: none !important; }
+}
