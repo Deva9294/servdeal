@@ -12,7 +12,7 @@
   "categories": ["business", "lifestyle", "utilities"],
   "icons": [
     {
-      "src": "/favicon.png?v=20261231-4",
+      "src": "/favicon.png?v=20270101-1",
       "sizes": "any",
       "type": "image/png",
       "purpose": "any"
@@ -24,14 +24,14 @@
       "short_name": "Book",
       "description": "Quickly book a home service",
       "url": "/services",
-      "icons": [{ "src": "/favicon.png?v=20261231-4", "sizes": "any", "type": "image/png" }]
+      "icons": [{ "src": "/favicon.png?v=20270101-1", "sizes": "any", "type": "image/png" }]
     },
     {
       "name": "My Bookings",
       "short_name": "Bookings",
       "description": "View your upcoming bookings",
       "url": "/dashboard/bookings",
-      "icons": [{ "src": "/favicon.png?v=20261231-4", "sizes": "any", "type": "image/png" }]
+      "icons": [{ "src": "/favicon.png?v=20270101-1", "sizes": "any", "type": "image/png" }]
     }
   ]
 }
