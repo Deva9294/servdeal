@@ -103,6 +103,16 @@ class ServViewModel : ViewModel() {
             try {
                 val response = Api.client.me("Bearer $savedToken")
                 val user = response.data ?: response.user ?: throw IllegalStateException("Your saved session has expired. Please sign in again.")
+                val restoredRole = user.role ?: "customer"
+                if (restoredRole != BuildConfig.APP_ROLE) {
+                    SessionStore(context).clear()
+                    token = null
+                    userId = null
+                    userRole = "guest"
+                    userName = "Guest"
+                    message = "This is a $restoredRole account. Please use the ServDeal ${if (restoredRole == "provider") "Provider" else "Customer"} app."
+                    return@launch
+                }
                 token = savedToken
                 userName = user.name ?: "ServDeal User"
                 userId = user.id ?: user._id
@@ -145,6 +155,10 @@ class ServViewModel : ViewModel() {
         }
     }
     private fun establishSession(context: Context, response: ApiResponse<Any>) {
+        val actualRole = response.user?.role ?: "customer"
+        if (actualRole != BuildConfig.APP_ROLE) {
+            throw IllegalStateException("This is a $actualRole account. Please use the ServDeal ${if (actualRole == "provider") "Provider" else "Customer"} app.")
+        }
         val accessToken = response.token ?: throw IllegalStateException("Authentication response did not include a secure access token.")
         SessionStore(context).saveAccessToken(accessToken)
         token = accessToken
@@ -187,7 +201,7 @@ class ServViewModel : ViewModel() {
     } catch(e: Exception) { message = e.message ?: "Password reset failed." } finally { loading=false } } }
 
     fun register(context: Context, name: String, email: String, phone: String, password: String, role: String) { viewModelScope.launch { loading=true; try {
-        val r = Api.client.register(mapOf("name" to name.trim(), "email" to email.trim(), "phone" to phone.trim(), "password" to password, "role" to role))
+        val r = Api.client.register(mapOf("name" to name.trim(), "email" to email.trim(), "phone" to phone.trim(), "password" to password, "role" to BuildConfig.APP_ROLE))
         establishSession(context, r)
     } catch(e:Exception) { message = e.message ?: "Registration failed." } finally { loading=false } } }
 
@@ -574,13 +588,10 @@ class ServViewModel : ViewModel() {
         return
     }
 
-    val navItems = when (vm.userRole) {
-        "provider" -> listOf("Bookings", "Services", "Payouts", "Account")
-        "worker" -> listOf("Find Jobs", "Applications", "Profile", "Account")
-        "employer" -> listOf("My Jobs", "Post Job", "Profile", "Account")
-        "admin", "superadmin" -> listOf("Overview", "Payouts", "Refunds", "Account")
-        "employee" -> listOf("Catalogue", "Account")
-        else -> listOf("Home", "Services", "Bookings", "Wallet", "Account")
+    val navItems = if (BuildConfig.APP_ROLE == "provider") {
+        listOf("Bookings", "Services", "Payouts", "Account")
+    } else {
+        listOf("Home", "Services", "Bookings", "Wallet", "Account")
     }
 
     Scaffold(containerColor = Canvas, bottomBar = {
@@ -610,10 +621,10 @@ class ServViewModel : ViewModel() {
                 Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Image(painterResource(R.drawable.servdeal_icon), contentDescription = "ServDeal logo", modifier = Modifier.size(42.dp))
+                Image(painterResource(R.drawable.servdeal_logo), contentDescription = "Official ServDeal logo", modifier = Modifier.size(48.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("ServDeal", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
+                    Text(if (BuildConfig.APP_ROLE == "provider") "ServDeal Provider" else "ServDeal Customer", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
                     Text("FIXING PROBLEMS, DELIVERING TRUST", fontSize = 8.sp, color = Color.Gray, letterSpacing = 1.sp)
                 }
                 IconButton(onClick = {
@@ -653,7 +664,23 @@ class ServViewModel : ViewModel() {
                 vm.userRole == "employer" -> if (tab == 3) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else EmployerWorkspace(vm, context, tab, onRequestLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) })
                 vm.userRole == "admin" || vm.userRole == "superadmin" -> if (tab == 3) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else AdminWorkspace(vm, tab)
                 vm.userRole == "employee" -> if (tab == 1) AccountContent(vm, context, onLogin = { showLogin = true }, onCaptureLocation = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, onToggleOnline = { vm.toggleProviderOnline() }) else EmployeeWorkspace(vm)
-                else -> when (tab) {
+                else -> if (BuildConfig.APP_ROLE == "provider") {
+                    Column(
+                        Modifier.fillMaxSize().padding(24.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Image(painterResource(R.drawable.servdeal_logo), contentDescription = "ServDeal Provider", modifier = Modifier.size(144.dp))
+                        Spacer(Modifier.height(20.dp))
+                        Text("Your business. Your bookings. One app.", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Navy)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Manage service requests, availability, customer bookings and payouts from your ServDeal Provider workspace.", color = Color.Gray, fontSize = 14.sp)
+                        Spacer(Modifier.height(22.dp))
+                        Button(onClick = { showLogin = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
+                            Text("Sign in as a provider", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else when (tab) {
                     0, 1 -> HomeContent(vm, onSelect = { selected = it })
                     2 -> BookingContent(vm, onLogin = { showLogin = true })
                     3 -> WalletContent(vm, onRefresh = { vm.loadWallet() }, onTopUp = { amount -> vm.topUpWallet(context, amount) })
