@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Clock3, Star } from 'lucide-react';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
+import type { MarketplaceService } from '@/lib/marketplace/adapters';
 
 export type CatalogueService = {
   _id?: string;
@@ -21,11 +22,11 @@ export type CatalogueService = {
 export function ServiceShelf({ title, subtitle, services, loading = false, emptyText = 'No active services are available here yet.' }: {
   title: string;
   subtitle?: string;
-  services: CatalogueService[];
+  services: MarketplaceService[];
   loading?: boolean;
   emptyText?: string;
 }) {
-  const imageFor = (service: CatalogueService) => {
+  const imageFor = (service: MarketplaceService) => {
     if (service.image) return service.image;
     const key = `${service.name} ${service.slug}`.toLowerCase();
     if (/farm|agri|tractor|harvest|crop|kheti/.test(key)) return 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=640&q=78';
@@ -53,7 +54,7 @@ export function ServiceShelf({ title, subtitle, services, loading = false, empty
         ) : services.length ? (
           <div className="sd-scroll-shelf flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3">
             {services.map((service) => (
-              <Link key={service._id || service.slug} href={`/services/${service.slug}`} className="sd-focus sd-surface group w-44 shrink-0 snap-start rounded-[22px] p-4 transition hover:-translate-y-1 hover:shadow-lg sm:w-52">
+              <Link key={service.id} href={`/services/${service.slug}`} className="sd-focus sd-surface group w-44 shrink-0 snap-start rounded-[22px] p-4 transition hover:-translate-y-1 hover:shadow-lg sm:w-52">
                 <div className="relative h-28 overflow-hidden rounded-2xl bg-slate-100 sm:h-32">
                   <img src={imageFor(service)} alt={service.name} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
                   <div className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-xl border border-white/70 bg-white/90 text-orange-700 shadow-sm backdrop-blur">
@@ -66,7 +67,7 @@ export function ServiceShelf({ title, subtitle, services, loading = false, empty
                   {service.duration && <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{service.duration}</span>}
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                  <span className="text-xs text-slate-500">Starting <strong className="text-sm text-slate-900">₹{service.basePrice ?? '—'}</strong></span>
+                  <span className="text-xs text-slate-500">Starting <strong className="text-sm text-slate-900">₹{service.startingPrice ?? '—'}</strong></span>
                   <span aria-label={`View ${service.name}`} className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-600 text-white"><ArrowUpRight className="h-4 w-4" /></span>
                 </div>
               </Link>
