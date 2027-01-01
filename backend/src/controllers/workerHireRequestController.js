@@ -30,12 +30,14 @@ export const createWorkerHireRequest = catchAsync(async (req, res) => {
   if (!Number.isFinite(budget) || budget < 0 || budget > 10000000) throw new AppError('Enter a valid budget.', 400);
   if (!validCoordinates(coordinates)) throw new AppError('Allow location access and share a valid work location.', 400);
   const [worker, skill] = await Promise.all([
-    Worker.findOne({ _id: workerId, availableForWork: true, verificationStatus: 'verified' }).select('user skills workingRadiusKm'),
+    Worker.findOne({ _id: workerId, availableForWork: true, verificationStatus: 'verified' }).select('user skills workingRadiusKm location'),
     Skill.findOne({ _id: skillId, kind: 'worker', isActive: true }).select('_id name'),
   ]);
   if (!worker) throw new AppError('This worker is not currently available or verified.', 409);
   if (!worker.skills.some((id) => String(id) === skillId)) throw new AppError('This worker has not listed the selected skill.', 409);
-  const [workerLng, workerLat] = (await Worker.findById(worker._id).select('location')).location.coordinates;
+  const workerCoordinates = worker.location?.coordinates;
+  if (!Array.isArray(workerCoordinates) || workerCoordinates.length !== 2) throw new AppError('Worker location is not available yet.', 409);
+  const [workerLng, workerLat] = workerCoordinates.map(Number);
   const [customerLng, customerLat] = coordinates.map(Number);
   const toRad = (value) => value * Math.PI / 180;
   const dLat = toRad(workerLat - customerLat);
