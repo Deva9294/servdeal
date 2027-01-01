@@ -1,59 +1,34 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PublicLayout } from "@/components/layout/PublicLayout";
+import { PageHero } from "@/components/content/PageHero";
+import { Card } from "@/components/ui/Card";
+import { AlertCircle, ClipboardList, CreditCard, MessageSquare } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Refund Policy",
-  description: "Review ServDeal refund eligibility, how to request a review, and where to get booking support.",
+  title: "Cancellation and Refund Information",
+  description: "Understand how to review booking cancellation terms and raise a refund or payment support request with ServDeal.",
 };
+
+const steps = [
+  { icon: ClipboardList, title: "Check your booking", text: "Open the booking details and review its current status, cancellation option and any policy displayed for that booking." },
+  { icon: MessageSquare, title: "Raise a support request", text: "If a service was not delivered as expected or a payment needs review, contact support with your booking reference and relevant details." },
+  { icon: CreditCard, title: "Review the decision", text: "The team will assess the booking and payment record. If a refund is approved, the applicable amount and processing details will be communicated through the available support channel." },
+];
 
 export default function RefundPolicyPage() {
   return (
-    <main className="flex-1 py-16 md:py-20">
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-        <h1 className="text-4xl font-bold text-secondary mb-12">Refund Policy</h1>
-        <p className="text-gray-600 mb-8">Last Updated: May 26, 2026</p>
-
-        <div className="space-y-8 text-gray-700 leading-relaxed">
-          <section className="p-6 bg-primary/5 rounded-lg border border-primary/20">
-            <p className="text-lg font-semibold text-secondary">We stand behind our services. If you&apos;re not satisfied, we guarantee your money back.</p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-bold text-secondary mb-4">1. Money-Back Guarantee</h2>
-            <p>If you&apos;re not satisfied with the quality of service provided, we offer a full refund without any questions asked.</p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-bold text-secondary mb-4">2. Refund Eligibility</h2>
-            <p className="mb-4">You are eligible for a refund if the service professional did not show up, service quality was below standards, or work was not completed as promised.</p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-bold text-secondary mb-4">3. Refund Process</h2>
-            <p>Contact our support team within 7 days. Our team will review and respond within 24 hours. Once approved, refund will be processed within 5-7 business days.</p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-bold text-secondary mb-4">4. Contact Us</h2>
-            <div className="p-4 bg-gray-light rounded-lg">
-              <p><strong>Email:</strong> refunds@servdeal.in</p>
-              <p><strong>Phone:</strong> +91 9294899787</p>
-              <p><strong>Hours:</strong> 24/7 support available</p>
-            </div>
-          </section>
-        </div>
-        <nav aria-label="Related information" className="mt-12 border-t border-gray-200 pt-6 text-sm">
-          <p className="mb-3 font-semibold">Related information</p>
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            <Link className="text-brand-orange hover:underline" href="/">Home</Link>
-            <Link className="text-brand-orange hover:underline" href="/contact">Contact</Link>
-            <Link className="text-brand-orange hover:underline" href="/help">Help Center</Link>
-            <Link className="text-brand-orange hover:underline" href="/refund">Refund Policy</Link>
-            <Link className="text-brand-orange hover:underline" href="/terms">Terms &amp; Conditions</Link>
-            <Link className="text-brand-orange hover:underline" href="/privacy">Privacy Policy</Link>
+    <PublicLayout>
+      <PageHero title="Cancellations &" highlight="refunds" description="A clear route to review booking terms, report a concern and follow up on a payment." />
+      <section className="pb-20">
+        <div className="mx-auto max-w-5xl px-4 lg:px-6">
+          <Card className="flex gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-none"><AlertCircle className="h-6 w-6 shrink-0 text-amber-700" /><p className="text-sm leading-7 text-amber-950">Refunds are not automatic or unconditional. Eligibility, cancellation charges and refund amounts depend on the booking status, payment record and the terms presented for that booking, subject to applicable law.</p></Card>
+          <div className="mt-9 grid gap-5 md:grid-cols-3">
+            {steps.map((step, i) => <Card key={step.title} className="rounded-2xl border border-slate-100 p-6 shadow-sm"><span className="text-xs font-bold uppercase tracking-widest text-brand-orange">Step 0{i + 1}</span><div className="mt-4 grid h-11 w-11 place-items-center rounded-xl bg-orange-50 text-brand-orange"><step.icon className="h-5 w-5" /></div><h2 className="mt-4 font-bold text-brand-navy">{step.title}</h2><p className="mt-2 text-sm leading-7 text-slate-600">{step.text}</p></Card>)}
           </div>
-        </nav>
-      </div>
-    </main>
+          <div className="mt-9 rounded-3xl bg-[#0b1f4d] p-8 text-white"><h2 className="text-2xl font-bold">Need a booking or payment review?</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-white/75">Sign in and create a support request with your booking reference. Please do not share passwords, OTPs or full payment credentials with anyone.</p><div className="mt-6 flex flex-wrap gap-3"><Link href="/dashboard/support" className="rounded-xl bg-brand-orange px-5 py-3 text-sm font-semibold">Open support</Link><Link href="/contact" className="rounded-xl border border-white/25 px-5 py-3 text-sm font-semibold">Contact ServDeal</Link></div></div>
+        </div>
+      </section>
+    </PublicLayout>
   );
 }
