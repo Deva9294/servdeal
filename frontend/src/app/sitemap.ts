@@ -26,13 +26,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     })),
     ...citySlugs.map((city) => ({
       url: `${base}/services-in/${city}`,
-      lastModified,
       changeFrequency: 'weekly' as const,
       priority: city === 'sehore' ? 0.8 : 0.65,
     })),
     ...SERVICES.map((service) => ({
       url: `${base}/services/${service.slug}`,
-      lastModified,
       changeFrequency: 'weekly' as const,
       priority: 0.8,
     })),
