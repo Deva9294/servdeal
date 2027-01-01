@@ -8,6 +8,8 @@ const walletSchema = new mongoose.Schema(
     pendingBalance: { type: Number, default: 0 },
     totalEarnings: { type: Number, default: 0 },
     totalWithdrawn: { type: Number, default: 0 },
+    // Atomic guard against concurrent worker payout requests.
+    workerPayoutPendingId: { type: String, default: null, select: false },
   },
   { timestamps: true }
 );
