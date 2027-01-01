@@ -8,30 +8,6 @@ import { SITE_URL } from '@/lib/constants';
 const CITIES = [
   { slug: 'rehti', name: 'Rehti', state: 'Madhya Pradesh' },
   { slug: 'sehore', name: 'Sehore', state: 'Madhya Pradesh' },
-  { slug: 'bhopal', name: 'Bhopal', state: 'Madhya Pradesh' },
-  { slug: 'indore', name: 'Indore', state: 'Madhya Pradesh' },
-  { slug: 'itarsi', name: 'Itarsi', state: 'Madhya Pradesh' },
-  { slug: 'hoshangabad', name: 'Narmadapuram', state: 'Madhya Pradesh' },
-  { slug: 'dewas', name: 'Dewas', state: 'Madhya Pradesh' },
-  { slug: 'ujjain', name: 'Ujjain', state: 'Madhya Pradesh' },
-  { slug: 'jabalpur', name: 'Jabalpur', state: 'Madhya Pradesh' },
-  { slug: 'gwalior', name: 'Gwalior', state: 'Madhya Pradesh' },
-  { slug: 'mandsaur', name: 'Mandsaur', state: 'Madhya Pradesh' },
-  { slug: 'sagar', name: 'Sagar', state: 'Madhya Pradesh' },
-  { slug: 'delhi', name: 'Delhi', state: 'Delhi' },
-  { slug: 'mumbai', name: 'Mumbai', state: 'Maharashtra' },
-  { slug: 'pune', name: 'Pune', state: 'Maharashtra' },
-  { slug: 'jaipur', name: 'Jaipur', state: 'Rajasthan' },
-  { slug: 'lucknow', name: 'Lucknow', state: 'Uttar Pradesh' },
-  { slug: 'kanpur', name: 'Kanpur', state: 'Uttar Pradesh' },
-  { slug: 'agra', name: 'Agra', state: 'Uttar Pradesh' },
-  { slug: 'ahmedabad', name: 'Ahmedabad', state: 'Gujarat' },
-  { slug: 'surat', name: 'Surat', state: 'Gujarat' },
-  { slug: 'nagpur', name: 'Nagpur', state: 'Maharashtra' },
-  { slug: 'hyderabad', name: 'Hyderabad', state: 'Telangana' },
-  { slug: 'bengaluru', name: 'Bengaluru', state: 'Karnataka' },
-  { slug: 'chennai', name: 'Chennai', state: 'Tamil Nadu' },
-  { slug: 'kolkata', name: 'Kolkata', state: 'West Bengal' },
 ];
 
 const sehoreFaqs = [
@@ -50,10 +26,10 @@ export async function generateMetadata({ params }: { params: Promise<{ city: str
   const city = CITIES.find((item) => item.slug === slug);
   if (!city) return { title: 'City not found' };
   const isSehore = slug === 'sehore';
-  const title = isSehore ? 'Home Services in Sehore, Madhya Pradesh | ServDeal' : `Home Services in ${city.name}, ${city.state} | ServDeal`;
+  const title = `Home Services in ${city.name}, ${city.state}`;
   const description = isSehore
-    ? 'Explore home repair and maintenance services in Sehore, Madhya Pradesh. Browse ServDeal services, check provider availability for your location and review booking details before confirming.'
-    : `Explore home maintenance and repair services in ${city.name}. Check service availability and booking details through ServDeal.`;
+    ? 'Find home services in Sehore, MP. Browse services and check verified local provider availability on ServDeal.'
+    : `Explore home services in ${city.name}, MP. Check local provider availability before booking with ServDeal.`;
   return {
     title,
     description,
@@ -112,7 +88,7 @@ export default async function CityServicesPage({ params }: { params: Promise<{ c
       <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-2xl font-bold text-brand-navy">Browse home services in {city.name}</h2><p className="mt-1 text-sm text-slate-500">Catalogue and provider availability may vary by location.</p></div><Link href="/services" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-orange">All services <ArrowRight className="h-4 w-4" /></Link></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {SERVICES.map((service) => <Link key={service.slug} href={`/services/${service.slug}`} className="group rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:border-brand-orange/50 hover:shadow-lg"><div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-brand-navy group-hover:text-brand-orange">{service.name} in {city.name}</h3><p className="mt-1 text-sm text-slate-500">{service.description}</p></div><ArrowRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-brand-orange" /></div><p className="mt-4 text-sm font-semibold text-brand-orange">Indicative starting price ₹{service.basePrice}</p></Link>)}
+          {SERVICES.map((service) => <Link key={service.slug} href={`/services/${service.slug}`} className="group rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:border-brand-orange/50 hover:shadow-lg"><div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-brand-navy group-hover:text-brand-orange">{service.name} in {city.name}</h3><p className="mt-1 text-sm text-slate-500">{service.description}</p></div><ArrowRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-brand-orange" /></div><p className="mt-4 text-sm font-semibold text-brand-orange">View service details</p></Link>)}
         </div>
       </section>
 
