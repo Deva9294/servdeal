@@ -44,6 +44,8 @@ interface ProviderProfile {
 export default function AdminProvidersPage() {
   const qc = useQueryClient();
   const [filter, setFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [cityFilter, setCityFilter] = useState('all');
   const [selected, setSelected] = useState<ProviderProfile | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -59,6 +61,13 @@ export default function AdminProvidersPage() {
   });
 
   const providers: ProviderProfile[] = data?.profiles || [];
+  const cityOptions = [...new Set(providers.map((p) => p.shopAddress?.city?.trim()).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b));
+  const visibleProviders = providers.filter((p) => {
+    const city = p.shopAddress?.city?.trim() || '';
+    const matchesStatus = statusFilter === 'all' || p.overallStatus === statusFilter;
+    const matchesCity = cityFilter === 'all' || (cityFilter === '__unknown__' ? !city : city.toLowerCase() === cityFilter.toLowerCase());
+    return matchesStatus && matchesCity;
+  });
 
   const { data: locationReviewData } = useQuery({
     queryKey: ['admin-shop-location-reviews'],
@@ -166,12 +175,30 @@ export default function AdminProvidersPage() {
         </div>
       )}
 
-      {!isLoading && providers.length === 0 && (
-        <p className="text-sm text-slate-500">No providers found.</p>
+      {!isLoading && visibleProviders.length === 0 && (
+        <p className="text-sm text-slate-500">No providers match these filters.</p>
       )}
 
       <div className="space-y-3">
-        {providers.map((p) => (
+        <>
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
+          <span>{visibleProviders.length} shown · {providers.length} loaded</span>
+          <div className="flex flex-wrap gap-2">
+            <select aria-label="Filter providers by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2">
+              <option value="all">All statuses</option>
+              <option value="pending_approval">Pending approval</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+              <option value="suspended">Suspended</option>
+            </select>
+            <select aria-label="Filter providers by city" value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2">
+              <option value="all">All cities</option>
+              {cityOptions.map((city) => <option key={city} value={city}>{city}</option>)}
+              <option value="__unknown__">City not set</option>
+            </select>
+          </div>
+        </div>
+        {visibleProviders.map((p) => (
           <Card key={p._id} className="flex flex-wrap items-center justify-between gap-4 p-4">
             <div className="flex items-center gap-4">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-navy text-sm font-bold text-white overflow-hidden">
@@ -239,6 +266,7 @@ export default function AdminProvidersPage() {
             </div>
           </Card>
         ))}
+        </>
       </div>
 
       {/* Detail Modal */}
