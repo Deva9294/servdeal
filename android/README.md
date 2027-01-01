@@ -1,9 +1,10 @@
 # ServDeal Android
 
-Two separately installable native Android apps built with Kotlin and Jetpack Compose. Neither app is a WebView wrapper.
+Three separately installable native Android apps built with Kotlin and Jetpack Compose. Neither app is a WebView wrapper.
 
 - **ServDeal Customer** — package `com.servdeal.app`; customer discovery, booking, payment, wallet, tracking and account.
 - **ServDeal Provider** — package `com.servdeal.app.provider`; provider bookings, services, availability, earnings/payouts and account.
+- **ServDeal Worker** — package `com.servdeal.app.worker`; nearby jobs, applications, worker profile, skills, availability and account.
 
 Each app has its own app data/session storage and launcher label. The apps reject accounts belonging to the other role.
 
@@ -25,16 +26,17 @@ The website and Android app use the same MongoDB-backed accounts, service catalo
 - Employer profile, GPS-backed job posting and job management.
 - Admin overview and provider payout release/rejection with actual payment reference.
 
-Firebase Cloud Messaging is wired into the Android client and backend notification dispatcher. Customer Firebase config is `app/google-services.json`; provider flavor config is `app/src/provider/google-services.json`. The provider package is `com.servdeal.app.provider`: register this exact package as a separate Android app in Firebase Console, download its matching `google-services.json`, and replace the provider flavor config before production push testing. To activate server delivery, set Render backend `FIREBASE_SERVICE_ACCOUNT_JSON` to the Firebase Admin service-account JSON. Until server credentials and both app registrations are configured, in-app notifications and periodic WorkManager sync remain available, but instant push delivery must be treated as unverified. Never commit the Admin service-account JSON or private key.
+Firebase Cloud Messaging is wired into the Android client and backend notification dispatcher. Customer Firebase config is `app/google-services.json`; provider and worker flavor configs are under `app/src/provider/` and `app/src/worker/`. Register `com.servdeal.app.provider` and `com.servdeal.app.worker` as separate Android apps in Firebase Console and replace both flavor configs with the matching downloaded files before production push testing. To activate server delivery, set Render backend `FIREBASE_SERVICE_ACCOUNT_JSON` to the Firebase Admin service-account JSON. Until server credentials and all three app registrations are configured, in-app notifications and periodic WorkManager sync remain available, but instant push delivery must be treated as unverified. Never commit the Admin service-account JSON or private key.
 
 ## Build
 
 Open this `android/` folder in Android Studio (JDK 17, Android SDK 35), or run:
-`gradle assembleCustomerDebug assembleProviderDebug`
+`gradle assembleCustomerDebug assembleProviderDebug assembleWorkerDebug`
 
 Debug APK outputs:
 - `app/build/outputs/apk/customer/debug/app-customer-debug.apk`
 - `app/build/outputs/apk/provider/debug/app-provider-debug.apk`
+- `app/build/outputs/apk/worker/debug/app-worker-debug.apk`
 
 GitHub Actions builds and publishes both APKs as one artifact on pushes to `main` and Android pull requests. Signed release APKs and AABs are also built when the protected Android signing secrets are configured.
 
