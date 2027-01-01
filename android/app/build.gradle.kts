@@ -1,3 +1,6 @@
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -76,10 +79,24 @@ android {
 val generatedServDealIconRes = layout.buildDirectory.dir("generated/res/servdealFavicon")
 android.sourceSets.getByName("main").res.srcDir(generatedServDealIconRes)
 
-val generateServDealLauncherIcon by tasks.registering(Copy::class) {
-    from(rootProject.file("../frontend/public/favicon.png"))
-    into(generatedServDealIconRes.map { it.dir("drawable-nodpi") })
-    rename { "servdeal_favicon.png" }
+val generateServDealLauncherIcon by tasks.registering {
+    val sourceIcon = rootProject.file("../frontend/public/favicon.png")
+    val outputIcon = generatedServDealIconRes.map { it.file("drawable-nodpi/servdeal_favicon.png") }
+    inputs.file(sourceIcon)
+    outputs.file(outputIcon)
+    doLast {
+        val sourceImage = ImageIO.read(sourceIcon)
+            ?: throw GradleException("Unable to decode frontend/public/favicon.png")
+        val normalized = BufferedImage(sourceImage.width, sourceImage.height, BufferedImage.TYPE_INT_ARGB)
+        normalized.createGraphics().use { graphics ->
+            graphics.drawImage(sourceImage, 0, 0, null)
+        }
+        val destination = outputIcon.get().asFile
+        destination.parentFile.mkdirs()
+        check(ImageIO.write(normalized, "png", destination)) {
+            "Unable to write normalized ServDeal launcher icon"
+        }
+    }
 }
 
 tasks.named("preBuild").configure {
