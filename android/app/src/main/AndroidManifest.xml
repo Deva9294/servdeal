@@ -6,9 +6,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:allowBackup="false"
-        android:icon="@drawable/servdeal_icon"
-        android:roundIcon="@drawable/servdeal_icon"
-        android:label="ServDeal"
+        android:icon="@drawable/servdeal_logo"
+        android:roundIcon="@drawable/servdeal_logo"
+        android:label="@string/app_name"
         android:theme="@style/Theme.ServDeal.Splash"
         android:usesCleartextTraffic="false">
         <activity android:name="com.servdeal.app.MainActivity" android:exported="true">

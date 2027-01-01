@@ -17,9 +17,32 @@ android {
         applicationId = "com.servdeal.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
         buildConfigField("String", "API_BASE_URL", "\"https://servdeal-backend.onrender.com/api/v1/\"")
+    }
+    flavorDimensions += "audience"
+    productFlavors {
+        create("customer") {
+            dimension = "audience"
+            resValue("string", "app_name", "ServDeal Customer")
+            buildConfigField("String", "APP_ROLE", "\"customer\"")
+            versionNameSuffix = "-customer"
+        }
+        create("provider") {
+            dimension = "audience"
+            applicationIdSuffix = ".provider"
+            resValue("string", "app_name", "ServDeal Provider")
+            buildConfigField("String", "APP_ROLE", "\"provider\"")
+            versionNameSuffix = "-provider"
+        }
+        create("worker") {
+            dimension = "audience"
+            applicationIdSuffix = ".worker"
+            resValue("string", "app_name", "ServDeal Worker")
+            buildConfigField("String", "APP_ROLE", "\"worker\"")
+            versionNameSuffix = "-worker"
+        }
     }
     signingConfigs {
         if (!releaseKeystorePath.isNullOrBlank()) {
