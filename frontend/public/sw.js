@@ -1,5 +1,5 @@
-const CACHE_NAME = 'servdeal-v7-favicon';
-const OFFLINE_ASSETS = ['/manifest.json', '/favicon.png?v=20261231-3', '/servdeal-logo.jpg?v=20261231-2'];
+const CACHE_NAME = 'servdeal-v8-logo';
+const OFFLINE_ASSETS = ['/manifest.json', '/servdeal-logo.png?v=20270101-3', '/servdeal-logo.jpg?v=20261231-2'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -54,8 +54,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || 'ServDeal', {
       body: data.body || 'You have a new notification',
-      icon: '/favicon.png?v=20261231-3',
-      badge: '/favicon.png?v=20261231-3',
+      icon: '/servdeal-logo.png?v=20270101-3',
+      badge: '/servdeal-logo.png?v=20270101-3',
       tag: data.tag || 'general',
       data: data.data || {},
       actions: data.actions || [],
