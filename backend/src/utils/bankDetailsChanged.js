@@ -13,8 +13,8 @@ export const hasBankDestinationChanged = (current = {}, incoming = {}) => {
     }
   }
 
-  const submittedAccountNumber = normalize(incoming.accountNumber).replace(/\\s/g, '');
-  if (submittedAccountNumber && submittedAccountNumber !== normalize(current.accountNumber).replace(/\\s/g, '')) {
+  const submittedAccountNumber = normalize(incoming.accountNumber).replace(/\s/g, '');
+  if (submittedAccountNumber && submittedAccountNumber !== normalize(current.accountNumber).replace(/\s/g, '')) {
     return true;
   }
   return false;
