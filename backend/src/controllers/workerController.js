@@ -6,6 +6,7 @@ import { AppError } from '../utils/AppError.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { uploadToCloudinary } from '../utils/cloudinaryUpload.js';
 import { hasAllowedImageSignature } from '../utils/imageSignature.js';
+import { hasBankDestinationChanged } from '../utils/bankDetailsChanged.js';
 
 const normalizeLocation = (location) => {
   const coordinates = location?.coordinates;
@@ -67,7 +68,24 @@ export const updateMyWorkerProfile = catchAsync(async (req, res) => {
   if (req.body.workingRadiusKm !== undefined && (!Number.isFinite(Number(req.body.workingRadiusKm)) || Number(req.body.workingRadiusKm) < 1 || Number(req.body.workingRadiusKm) > 100)) throw new AppError('Work travel range must be between 1 and 100 km.', 400);
   if (req.body.address !== undefined) { const address = req.body.address || {}; if (address.pincode && !/^\d{6}$/.test(String(address.pincode))) throw new AppError('Enter a valid 6-digit PIN code.', 400); worker.address = address; }
   if (req.body.kycDocuments !== undefined) { if (!Array.isArray(req.body.kycDocuments) || req.body.kycDocuments.length > 12) throw new AppError('Upload up to 12 KYC documents.', 400); worker.kycDocuments = req.body.kycDocuments.map((doc) => { if (!['aadhaar', 'pan', 'photo', 'address-proof', 'skill-certificate', 'other'].includes(doc.type) || typeof doc.url !== 'string' || !/^https:\/\//i.test(doc.url)) throw new AppError('Invalid KYC document details.', 400); return { type: doc.type, url: doc.url, lastFour: String(doc.lastFour || '').slice(-4), status: 'pending' }; }); worker.verificationStatus = 'pending'; }
-  if (req.body.bankDetails !== undefined) { const bank = req.body.bankDetails || {}; const accountName = String(bank.accountName || '').trim(); const accountNumber = String(bank.accountNumber || '').replace(/\s/g, ''); const ifsc = String(bank.ifsc || '').trim().toUpperCase(); const upiId = String(bank.upiId || '').trim(); if (accountName.length > 100) throw new AppError('Invalid bank account holder name.', 400); if (accountNumber && !/^\d{9,18}$/.test(accountNumber)) throw new AppError('Bank account number must contain 9 to 18 digits.', 400); if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw new AppError('Enter a valid IFSC code.', 400); if (upiId && !/^[\w.\-]{2,256}@[\w.-]{2,64}$/.test(upiId)) throw new AppError('Enter a valid UPI ID.', 400); if (accountNumber) worker.bankDetails = { accountName, accountNumber, ifsc, upiId, verificationStatus: 'pending' }; else if (upiId || ifsc || accountName) { worker.bankDetails.accountName = accountName; worker.bankDetails.ifsc = ifsc; worker.bankDetails.upiId = upiId; } }
+  if (req.body.bankDetails !== undefined) {
+    const bank = req.body.bankDetails || {};
+    const currentBank = worker.bankDetails || {};
+    const accountName = bank.accountName === undefined ? String(currentBank.accountName || '') : String(bank.accountName || '').trim();
+    const accountNumber = String(bank.accountNumber || '').replace(/\s/g, '');
+    const ifsc = bank.ifsc === undefined ? String(currentBank.ifsc || '').trim().toUpperCase() : String(bank.ifsc || '').trim().toUpperCase();
+    const upiId = bank.upiId === undefined ? String(currentBank.upiId || '').trim() : String(bank.upiId || '').trim();
+    if (accountName.length > 100) throw new AppError('Invalid bank account holder name.', 400);
+    if (accountNumber && !/^\d{9,18}$/.test(accountNumber)) throw new AppError('Bank account number must contain 9 to 18 digits.', 400);
+    if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw new AppError('Enter a valid IFSC code.', 400);
+    if (upiId && !/^[\w.-]{2,256}@[\w.-]{2,64}$/.test(upiId)) throw new AppError('Enter a valid UPI ID.', 400);
+    const destinationChanged = hasBankDestinationChanged(currentBank, { accountName, accountNumber, ifsc, upiId });
+    if (bank.accountName !== undefined) worker.bankDetails.accountName = accountName;
+    if (accountNumber) worker.bankDetails.accountNumber = accountNumber;
+    if (bank.ifsc !== undefined) worker.bankDetails.ifsc = ifsc;
+    if (bank.upiId !== undefined) worker.bankDetails.upiId = upiId;
+    if (destinationChanged) worker.bankDetails.verificationStatus = 'pending';
+  }
   if (req.body.skills !== undefined) {
     if (!Array.isArray(req.body.skills)) throw new AppError('Skills must be an array.', 400);
     const uniqueSkills = [...new Set(req.body.skills.map((value) => String(value)))];
