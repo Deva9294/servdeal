@@ -77,7 +77,10 @@ export const getWorkerHireInbox = catchAsync(async (req, res) => {
     .populate('skill', 'name category')
     .sort('-createdAt').limit(100).lean();
   const safeRequests = requests.map((request) => {
-    if (request.status !== 'accepted' && request.customer) delete request.customer.phone;
+    if (request.status !== 'accepted') {
+      if (request.customer) delete request.customer.phone;
+      delete request.location;
+    }
     return request;
   });
   res.json({ success: true, count: safeRequests.length, requests: safeRequests });
