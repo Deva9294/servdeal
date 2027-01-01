@@ -126,7 +126,7 @@ export default function AddressesPage() {
     }
   };
 
-  const useSavedAddress = (address: SavedAddress) => {
+  const applySavedAddress = (address: SavedAddress) => {
     setForm({
       label: address.label || 'Home',
       line1: address.line1 || '',
@@ -158,7 +158,7 @@ export default function AddressesPage() {
                   <button
                     key={address._id}
                     type="button"
-                    onClick={() => useSavedAddress(address)}
+                    onClick={() => applySavedAddress(address)}
                     className="rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-orange-300 hover:bg-orange-50"
                   >
                     <MapPin className="mr-1 inline h-3.5 w-3.5" />{address.label}
