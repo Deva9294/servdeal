@@ -1,6 +1,7 @@
 'use client';
 
 import type { ComponentType } from 'react';
+import 'leaflet/dist/leaflet.css';
 import { Circle, CircleMarker, MapContainer, Polyline, Popup, TileLayer, useMapEvents } from 'react-leaflet';
 
 export type MapProviderName = 'leaflet' | 'maplibre' | 'google';
