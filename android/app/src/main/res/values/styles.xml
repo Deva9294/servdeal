@@ -8,7 +8,7 @@
     </style>
     <style name="Theme.ServDeal.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">#102B63</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/servdeal_icon</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/servdeal_logo</item>
         <item name="postSplashScreenTheme">@style/Theme.ServDeal</item>
     </style>
 </resources>
