@@ -17,6 +17,7 @@ import { creditProviderEarningForBooking } from '../services/providerEarningsSer
 import { awardFirstPaidBookingReferral } from './referralController.js';
 import { awardDealCoinsForBooking } from '../services/dealCoinService.js';
 import { isBookingFullyPaidForReferral } from '../utils/referralEligibility.js';
+import { getProviderDispatchCustomerNotification } from '../services/providerDispatchMessage.js';
 
 // Create PayU order for a completed booking (post-service payment)
 const pushPaymentTimeline = (booking, note) => {
@@ -29,7 +30,7 @@ const pushPaymentTimeline = (booking, note) => {
  * Both the authenticated verify endpoint and PayU callback can win the race,
  * so notification creation is idempotent and retries repair missed dispatches.
  */
-const notifyCustomerPaymentSuccess = async (booking, payment, io) => {
+const notifyCustomerPaymentSuccess = async (booking, payment, io, providerRequestDispatched = false) => {
   const paymentTitle = 'Payment Successful';
   const paymentMessage = `₹${payment.amount} paid for booking ${booking.bookingId}`;
   const paymentExists = await Notification.findOne({ user: payment.user, title: paymentTitle, message: paymentMessage }).select('_id').lean();
@@ -37,8 +38,7 @@ const notifyCustomerPaymentSuccess = async (booking, payment, io) => {
     await Notification.create({ user: payment.user, title: paymentTitle, message: paymentMessage, type: 'payment' });
   }
   if (payment.metadata?.paymentStage !== 'final') {
-    const bookingTitle = 'Service Booked Successfully';
-    const bookingMessage = `Your ${booking.category} booking ${booking.bookingId} is confirmed. Provider request has been sent.`;
+    const { title: bookingTitle, message: bookingMessage } = getProviderDispatchCustomerNotification(booking, providerRequestDispatched);
     const bookingExists = await Notification.findOne({ user: payment.user, title: bookingTitle, message: bookingMessage }).select('_id').lean();
     if (!bookingExists) {
       await Notification.create({ user: payment.user, title: bookingTitle, message: bookingMessage, type: 'booking', metadata: { bookingId: String(booking._id) } });
@@ -69,8 +69,10 @@ const reconcilePaidBooking = async (payment, io) => {
     ? 'Final balance received via PayU'
     : 'Advance payment received via PayU');
   await booking.save();
-  if (payment.metadata?.paymentStage !== 'final') await dispatchPaidBookingToProvider(booking, io);
-  await notifyCustomerPaymentSuccess(booking, payment, io);
+  const providerRequestDispatched = payment.metadata?.paymentStage !== 'final'
+    ? await dispatchPaidBookingToProvider(booking, io)
+    : false;
+  await notifyCustomerPaymentSuccess(booking, payment, io, providerRequestDispatched);
   await creditProviderEarningForBooking(booking._id);
   if (isBookingFullyPaidForReferral(booking)) {
     await awardFirstPaidBookingReferral({ customerId: booking.customer, bookingId: booking._id, io });
