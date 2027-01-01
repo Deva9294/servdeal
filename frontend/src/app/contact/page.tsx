@@ -49,7 +49,7 @@ export default function ContactPage() {
             </div>
             <Card className="rounded-3xl border border-slate-100 p-6 shadow-sm md:p-9">
               <h2 className="text-2xl font-bold text-brand-navy">Send an enquiry</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-600">Submit this form to open a pre-filled email in your device's mail app. Your message is not sent until you press Send in that app.</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600">Submit this form to open a pre-filled email in your device&apos;s mail app. Your message is not sent until you press Send in that app.</p>
               <form onSubmit={handleSubmit} className="mt-7 space-y-5">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div><label className="mb-1.5 block text-sm font-medium text-slate-700">Full name</label><Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Your name" /></div>
