@@ -6,6 +6,7 @@ import WorkerPayout from '../models/WorkerPayout.js';
 import Notification from '../models/Notification.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
+import { workerPayoutRequestFilter, workerPayoutFinalizeFilter } from '../utils/workerPayoutLock.js';
 
 const money = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 const makePayoutId = () => 'SDWK-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8).toUpperCase();
@@ -42,9 +43,17 @@ export const requestWorkerPayout = catchAsync(async (req, res) => {
       if (!wallet || Number(wallet.balance || 0) < amount) throw new AppError('Insufficient available wallet balance.', 409);
       const pending = await WorkerPayout.exists({ user: req.user._id, status: 'pending' }).session(session);
       if (pending) throw new AppError('You already have a pending payout request.', 409);
-      const updated = await Wallet.findOneAndUpdate({ _id: wallet._id, balance: { $gte: amount } }, { $inc: { balance: -amount, pendingBalance: amount } }, { returnDocument: 'after', session });
-      if (!updated) throw new AppError('Wallet balance changed. Refresh and try again.', 409);
       const id = makePayoutId();
+      const updated = await Wallet.findOneAndUpdate(
+        workerPayoutRequestFilter(wallet._id, amount),
+        { $inc: { balance: -amount, pendingBalance: amount }, $set: { workerPayoutPendingId: id } },
+        { returnDocument: 'after', session }
+      );
+      if (!updated) {
+        const latest = await Wallet.findById(wallet._id).select('+workerPayoutPendingId').session(session);
+        if (latest?.workerPayoutPendingId) throw new AppError('You already have a pending payout request.', 409);
+        throw new AppError('Wallet balance changed. Refresh and try again.', 409);
+      }
       const tx = await WalletTransaction.create([{
         user: req.user._id, wallet: wallet._id, transactionId: id, amount,
         type: 'payout', status: 'pending', description: 'Worker payout request ' + id,
@@ -81,7 +90,11 @@ export const releaseWorkerPayout = catchAsync(async (req, res) => {
       if (!current) throw new AppError('Payout is not pending or already processed.', 409);
       const wallet = await Wallet.findOne({ user: current.user }).session(session);
       if (!wallet || Number(wallet.pendingBalance || 0) < current.amount) throw new AppError('Payout wallet reservation could not be reconciled.', 409);
-      const changed = await Wallet.updateOne({ _id: wallet._id, pendingBalance: { $gte: current.amount } }, { $inc: { pendingBalance: -current.amount, totalWithdrawn: current.amount } }, { session });
+      const changed = await Wallet.updateOne(
+        workerPayoutFinalizeFilter(wallet._id, current.payoutId, current.amount),
+        { $inc: { pendingBalance: -current.amount, totalWithdrawn: current.amount }, $unset: { workerPayoutPendingId: 1 } },
+        { session }
+      );
       if (!changed.modifiedCount) throw new AppError('Payout balance could not be finalized.', 409);
       const tx = await WalletTransaction.updateOne({ _id: current.walletTransaction, status: 'pending' }, { $set: { status: 'success', processedAt: new Date(), 'metadata.payoutReference': reference } }, { session });
       if (!tx.modifiedCount) throw new AppError('Payout ledger was already processed.', 409);
@@ -103,7 +116,11 @@ export const rejectWorkerPayout = catchAsync(async (req, res) => {
       if (!current) throw new AppError('Payout is not pending or already processed.', 409);
       const wallet = await Wallet.findOne({ user: current.user }).session(session);
       if (!wallet || Number(wallet.pendingBalance || 0) < current.amount) throw new AppError('Payout wallet reservation could not be reconciled.', 409);
-      const changed = await Wallet.updateOne({ _id: wallet._id, pendingBalance: { $gte: current.amount } }, { $inc: { balance: current.amount, pendingBalance: -current.amount } }, { session });
+      const changed = await Wallet.updateOne(
+        workerPayoutFinalizeFilter(wallet._id, current.payoutId, current.amount),
+        { $inc: { balance: current.amount, pendingBalance: -current.amount }, $unset: { workerPayoutPendingId: 1 } },
+        { session }
+      );
       if (!changed.modifiedCount) throw new AppError('Payout refund could not be restored.', 409);
       const tx = await WalletTransaction.updateOne({ _id: current.walletTransaction, status: 'pending' }, { $set: { status: 'cancelled', processedAt: new Date(), 'metadata.rejectionReason': reason } }, { session });
       if (!tx.modifiedCount) throw new AppError('Payout ledger was already processed.', 409);
