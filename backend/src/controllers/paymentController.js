@@ -17,7 +17,7 @@ import { creditProviderEarningForBooking } from '../services/providerEarningsSer
 import { awardFirstPaidBookingReferral } from './referralController.js';
 import { awardDealCoinsForBooking } from '../services/dealCoinService.js';
 import { isBookingFullyPaidForReferral } from '../utils/referralEligibility.js';
-import { getProviderDispatchCustomerMessage } from '../services/providerDispatchMessage.js';
+import { getProviderDispatchCustomerNotification } from '../services/providerDispatchMessage.js';
 
 // Create PayU order for a completed booking (post-service payment)
 const pushPaymentTimeline = (booking, note) => {
@@ -38,8 +38,7 @@ const notifyCustomerPaymentSuccess = async (booking, payment, io, providerReques
     await Notification.create({ user: payment.user, title: paymentTitle, message: paymentMessage, type: 'payment' });
   }
   if (payment.metadata?.paymentStage !== 'final') {
-    const bookingTitle = 'Service Booked Successfully';
-    const bookingMessage = getProviderDispatchCustomerMessage(booking, providerRequestDispatched);
+    const { title: bookingTitle, message: bookingMessage } = getProviderDispatchCustomerNotification(booking, providerRequestDispatched);
     const bookingExists = await Notification.findOne({ user: payment.user, title: bookingTitle, message: bookingMessage }).select('_id').lean();
     if (!bookingExists) {
       await Notification.create({ user: payment.user, title: bookingTitle, message: bookingMessage, type: 'booking', metadata: { bookingId: String(booking._id) } });
