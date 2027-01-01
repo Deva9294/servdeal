@@ -11,7 +11,8 @@
     "seed": "node src/seed/seed.js",
     "create:credential": "node src/seed/createUserCredential.js",
     "test": "node --test",
-    "seed:services": "node src/scripts/sync-services.js"
+    "seed:services": "node src/scripts/sync-services.js",
+    "seed:worker-skills": "node src/scripts/seed-worker-skills.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
