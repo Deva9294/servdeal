@@ -11,7 +11,7 @@ export function PopularServices() {
     queryKey: ['active-service-catalogue'],
     queryFn: async () => {
       const response = await api.get('/services');
-      return (response.data?.data || []) as CatalogueService[];
+      return response.data?.data || [];
     },
     staleTime: 60_000,
   });
