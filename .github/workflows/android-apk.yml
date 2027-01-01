@@ -26,10 +26,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build customer and provider debug APKs
+      - name: Build all three debug APKs
         working-directory: android
         run: gradle assembleCustomerDebug assembleProviderDebug assembleWorkerDebug
-      - name: Verify both debug APKs
+      - name: Verify all three debug APKs
         run: |
           CUSTOMER=android/app/build/outputs/apk/customer/debug/app-customer-debug.apk
           PROVIDER=android/app/build/outputs/apk/provider/debug/app-provider-debug.apk
@@ -53,11 +53,11 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/release-keystore.jks
           test -s android/release-keystore.jks
           echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/android/release-keystore.jks" >> "$GITHUB_ENV"
-      - name: Build signed customer and provider release APKs and bundles
+      - name: Build all three signed release APKs and bundles
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
         working-directory: android
         run: gradle assembleCustomerRelease bundleCustomerRelease assembleProviderRelease bundleProviderRelease assembleWorkerRelease bundleWorkerRelease
-      - name: Verify signed release APKs
+      - name: Verify all three signed release APKs
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
