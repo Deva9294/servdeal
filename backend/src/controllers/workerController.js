@@ -115,13 +115,12 @@ export const toggleAvailability = catchAsync(async (req, res) => {
 export const getNearbyWorkers = catchAsync(async (req, res) => {
   const lng = Number(req.query.lng);
   const lat = Number(req.query.lat);
-  const radiusKm = Math.min(100, Math.max(1, Number(req.query.radiusKm) || 10));
+  const radiusKm = Math.min(100, Math.max(1, Number(req.query.radiusKm) || 20));
   if (req.query.lng == null || req.query.lat == null || !Number.isFinite(lng) || !Number.isFinite(lat)
-    || lng < -180 || lng > 180 || lat < -90 || lat > 90) {
-    throw new AppError('Valid lng and lat are required to search nearby workers.', 400);
+    || lng < -180 || lng > 180 || lat < -90 || lat > 90 || (lng === 0 && lat === 0)) {
+    throw new AppError('Valid customer GPS coordinates are required to search nearby workers.', 400);
   }
-
-  const workers = await Worker.find({
+  const filter = {
     availableForWork: true,
     verificationStatus: 'verified',
     location: {
@@ -130,14 +129,31 @@ export const getNearbyWorkers = catchAsync(async (req, res) => {
         $maxDistance: radiusKm * 1000,
       },
     },
-  })
+  };
+  if (req.query.skillId) {
+    if (!/^[a-f\d]{24}$/i.test(String(req.query.skillId))) throw new AppError('Select a valid worker skill.', 400);
+    filter.skills = req.query.skillId;
+  }
+  const workers = await Worker.find(filter)
+    .select('user skills experienceYears experienceSummary completedWorkCount bio profilePicture expectedDailyWage expectedMonthlySalary availabilityType availableForWork workingRadiusKm location ratingAvg ratingCount trustScore verificationStatus')
     .limit(50)
-    .populate('user', 'name phone avatar city')
-    .populate('skills', 'name category');
-
-  res.json({ success: true, count: workers.length, workers });
+    .populate('user', 'name avatar city')
+    .populate('skills', 'name category kind');
+  const safeWorkers = workers.map((worker) => {
+    const coordinates = worker.location?.coordinates || [];
+    const [workerLng, workerLat] = coordinates.map(Number);
+    const toRad = (value) => value * Math.PI / 180;
+    const dLat = toRad(workerLat - lat);
+    const dLng = toRad(workerLng - lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat)) * Math.cos(toRad(workerLat)) * Math.sin(dLng / 2) ** 2;
+    const distanceKm = 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+    const workerRadius = Math.min(100, Math.max(1, Number(worker.workingRadiusKm) || 10));
+    const safe = worker.toObject();
+    delete safe.location;
+    return { ...safe, distanceKm: Math.round(distanceKm * 10) / 10, withinWorkerRadius: distanceKm <= workerRadius };
+  }).filter((worker) => worker.withinWorkerRadius).map(({ withinWorkerRadius, ...worker }) => worker);
+  res.json({ success: true, count: safeWorkers.length, workers: safeWorkers });
 });
-
 
 export const getMyApplications = catchAsync(async (req, res) => {
   const worker = await Worker.findOne({ user: req.user._id });

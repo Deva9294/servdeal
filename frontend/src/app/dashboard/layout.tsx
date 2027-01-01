@@ -2,7 +2,7 @@
 
 import {
   LayoutDashboard, Calendar, Wallet, MapPin, Star, Tag, Bell, HelpCircle, Settings, Gift, Coins, MessageCircle, LogOut,
-  Wrench, GraduationCap, Navigation, RotateCcw, Receipt, ShieldCheck, Percent, RefreshCw,
+  Wrench, GraduationCap, Users, BriefcaseBusiness, Navigation, RotateCcw, Receipt, ShieldCheck, Percent, RefreshCw,
 } from 'lucide-react';
 import { DashboardSidebar } from '@/components/layout/DashboardSidebar';
 import Link from 'next/link';
@@ -17,6 +17,8 @@ import { useIdleTimer } from '@/hooks/useIdleTimer';
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/dashboard/bookings', label: 'My Bookings', icon: Calendar },
+  { href: '/workers/find', label: 'Hire a Worker', icon: Users },
+  { href: '/dashboard/worker-requests', label: 'Worker Requests', icon: BriefcaseBusiness },
   { href: '/dashboard/wallet', label: 'Wallet', icon: Wallet },
   { href: '/dashboard/deal-coins', label: 'Deal Coins', icon: Coins },
   { href: '/dashboard/cashback', label: 'Cashback', icon: Percent },
