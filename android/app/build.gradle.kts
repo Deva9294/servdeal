@@ -67,6 +67,25 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
+
+/**
+ * Keep all three Android flavors on the exact same source-of-truth brand icon
+ * as the website. The PNG is copied at build time so no hand-redrawn S mark
+ * can drift away from the live website favicon.
+ */
+val generatedServDealIconRes = layout.buildDirectory.dir("generated/res/servdealFavicon")
+android.sourceSets.getByName("main").res.srcDir(generatedServDealIconRes)
+
+val generateServDealLauncherIcon by tasks.registering(Copy::class) {
+    from(rootProject.file("../frontend/public/favicon.png"))
+    into(generatedServDealIconRes.map { it.dir("drawable-nodpi") })
+    rename { "servdeal_favicon.png" }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(generateServDealLauncherIcon)
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
