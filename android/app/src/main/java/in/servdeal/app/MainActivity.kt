@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
             val channel = NotificationChannel("servdeal_updates", "ServDeal updates", NotificationManager.IMPORTANCE_DEFAULT)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
-        setContent { MaterialTheme(colorScheme = lightColorScheme(primary=Orange, secondary=Navy, background=Canvas)) { ServDealApp() } }
+        setContent { ServDealTheme { ServDealApp() } }
     }
 }
 
