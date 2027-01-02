@@ -12,10 +12,12 @@ export const getDashboardStats = catchAsync(async (req, res) => {
   today.setHours(0, 0, 0, 0);
   const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
 
-  const [totalUsers, totalProviders, totalBookings, payments, pendingBookings, pendingVerifications, monthlyPayments, failedPaymentsToday, recentBookings] =
+  const [activeUserGroups, totalBookings, payments, pendingBookings, pendingVerifications, monthlyPayments, failedPaymentsToday, recentBookings] =
     await Promise.all([
-      User.countDocuments({ role: { $in: ['customer', 'provider'] } }),
-      User.countDocuments({ role: 'provider' }),
+      User.aggregate([
+        { $match: { deletedAt: null } },
+        { $group: { _id: { role: '$role', isBlocked: '$isBlocked' }, count: { $sum: 1 } } },
+      ]),
       Booking.countDocuments(),
       Payment.aggregate([{ $match: { status: 'paid' } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
       Booking.countDocuments({ status: 'pending' }),
@@ -24,6 +26,18 @@ export const getDashboardStats = catchAsync(async (req, res) => {
       Payment.countDocuments({ status: 'failed', updatedAt: { $gte: today } }),
       Booking.find().populate('service', 'name').populate('customer', 'name avatar').sort('-createdAt').limit(5).lean(),
     ]);
+
+  const roleCounts = Object.fromEntries(
+    ['customer', 'provider', 'worker', 'employee', 'employer', 'admin', 'superadmin']
+      .map((role) => [role, activeUserGroups
+        .filter((group) => group._id.role === role)
+        .reduce((sum, group) => sum + group.count, 0)]),
+  );
+  const totalUsers = Object.values(roleCounts).reduce((sum, count) => sum + count, 0);
+  const totalProviders = roleCounts.provider;
+  const blockedUsers = activeUserGroups
+    .filter((group) => group._id.isBlocked)
+    .reduce((sum, group) => sum + group.count, 0);
 
   const completed = await Booking.countDocuments({ status: { $in: ['completed', 'paid'] } });
   const cancelled = await Booking.countDocuments({ status: 'cancelled' });
@@ -56,9 +70,14 @@ export const getDashboardStats = catchAsync(async (req, res) => {
       monthlyBookings,
       topProviders,
       userStats: {
-        customers: await User.countDocuments({ role: 'customer', isBlocked: false }),
-        providers: totalProviders,
-        blocked: await User.countDocuments({ isBlocked: true }),
+        customers: roleCounts.customer,
+        providers: roleCounts.provider,
+        workers: roleCounts.worker,
+        employees: roleCounts.employee,
+        employers: roleCounts.employer,
+        admins: roleCounts.admin,
+        superadmins: roleCounts.superadmin,
+        blocked: blockedUsers,
       },
       bookingStats: {
         completed: await Booking.countDocuments({ status: { $in: ['completed', 'paid'] } }),
