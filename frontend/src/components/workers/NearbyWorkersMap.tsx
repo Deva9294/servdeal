@@ -49,7 +49,7 @@ export default function NearbyWorkersMap({
           className="h-80 w-full rounded-xl"
         />
       </div>
-      <p className="text-xs text-slate-500">Map pins are intentionally rounded and do not reveal a worker's exact home address or live GPS coordinates.</p>
+      <p className="text-xs text-slate-500">Map pins are intentionally rounded and do not reveal the worker exact home address or live GPS coordinates.</p>
     </section>
   );
 }
