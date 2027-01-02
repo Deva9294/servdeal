@@ -3,6 +3,7 @@ import Service from '../models/Service.js';
 import { getCatalogueDefinition } from '../scripts/sync-services.js';
 import { AppError } from '../utils/AppError.js';
 import { uploadToCloudinary, deleteFromCloudinary } from '../utils/cloudinaryUpload.js';
+import { hasAllowedImageSignature } from '../utils/imageSignature.js';
 
 const masterServiceSlugs = getCatalogueDefinition().services.map((service) => service.slug);
 import { catchAsync } from '../utils/catchAsync.js';
@@ -42,6 +43,7 @@ export const getAdminWorkerSkills = catchAsync(async (_req, res) => {
 
 export const uploadWorkerSkillImage = catchAsync(async (req, res) => {
   if (!req.file) throw new AppError('Choose a JPG, PNG or WEBP image first.', 400);
+  if (!hasAllowedImageSignature(req.file.buffer, req.file.mimetype)) throw new AppError('The uploaded file is not a valid image.', 400);
   const skill = await Skill.findOne({ _id: req.params.id, kind: 'worker' }).select('imagePublicId');
   if (!skill) throw new AppError('Worker skill not found.', 404);
   const uploaded = await uploadToCloudinary(req.file.buffer, 'servdeal/catalogue/worker-skills', {
