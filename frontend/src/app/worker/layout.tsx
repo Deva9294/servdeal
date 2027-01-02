@@ -104,7 +104,7 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
           name: displayName,
           role: 'Skilled Worker',
           avatar: user?.avatar,
-          isOnline: true,
+          isOnline: Boolean(workerPresence?.availableForWork && workerPresence?.locationVerificationStatus === 'verified'),
         }}
       />
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
