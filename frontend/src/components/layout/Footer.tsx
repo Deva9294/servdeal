@@ -104,10 +104,10 @@ export function Footer() {
 
         <div className="mt-9 flex flex-wrap items-center gap-3 border-t border-white/10 pt-6">
           <p className="mr-1 text-xs font-semibold uppercase tracking-[0.16em] text-white/55">Get the app</p>
-          <span title="Android app download coming soon" aria-label="Android app download coming soon" className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-white/[0.06] text-white/85">
+          <span title="Android app download coming soon" role="img" aria-label="Android app download coming soon" className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-white/[0.06] text-white/85">
             <Smartphone className="h-5 w-5" />
           </span>
-          <span title="iOS app download coming soon" aria-label="iOS app download coming soon" className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-white/[0.06] text-white/85">
+          <span title="iOS app download coming soon" role="img" aria-label="iOS app download coming soon" className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-white/[0.06] text-white/85">
             <Apple className="h-5 w-5" />
           </span>
         </div>
