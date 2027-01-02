@@ -9,7 +9,7 @@ const skillSchema = new mongoose.Schema(
     kind: { type: String, enum: ['service', 'worker'], default: 'service', index: true },
     icon: String,
     image: String,
-    imagePublicId: String,
+    imagePublicId: { type: String, select: false },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }
