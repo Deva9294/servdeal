@@ -37,7 +37,9 @@ export const registerWorker = catchAsync(async (req, res) => {
     expectedMonthlySalary: Number(expectedMonthlySalary || 0),
     availabilityType,
     workingRadiusKm: Number(workingRadiusKm || 10),
-    location: normalizeLocation(location),
+    pendingLocation: normalizeLocation(location),
+    locationVerificationStatus: 'pending',
+    availableForWork: false,
   });
 
   await Wallet.findOneAndUpdate({ user: req.user._id }, { $setOnInsert: { user: req.user._id, role: 'worker', balance: 0, pendingBalance: 0, totalEarnings: 0, totalWithdrawn: 0 } }, { upsert: true, returnDocument: 'after' });
@@ -59,7 +61,7 @@ export const updateMyWorkerProfile = catchAsync(async (req, res) => {
   const worker = await Worker.findOne({ user: req.user._id });
   if (!worker) throw new AppError('Worker profile not found', 404);
 
-  const allowedFields = ['experienceYears', 'experienceSummary', 'experienceStartedAt', 'experienceProofUrls', 'workCategories', 'expectedDailyWage', 'expectedMonthlySalary', 'availabilityType', 'availableForWork', 'availability', 'workingRadiusKm', 'bio', 'profilePicture', 'address'];
+  const allowedFields = ['experienceYears', 'experienceSummary', 'experienceStartedAt', 'experienceProofUrls', 'workCategories', 'expectedDailyWage', 'expectedMonthlySalary', 'availabilityType', 'availability', 'workingRadiusKm', 'bio', 'profilePicture', 'address'];
   for (const field of allowedFields) {
     if (req.body[field] !== undefined) worker[field] = req.body[field];
   }
@@ -93,7 +95,17 @@ export const updateMyWorkerProfile = catchAsync(async (req, res) => {
     if (validSkills.length !== uniqueSkills.length) throw new AppError('One or more selected skills are not active in the master service catalogue.', 400);
     worker.skills = validSkills.map((skill) => skill._id);
   }
-  if (req.body.location !== undefined) { worker.location = normalizeLocation(req.body.location); worker.locationUpdatedAt = new Date(); }
+  if (req.body.location !== undefined) {
+    worker.pendingLocation = normalizeLocation(req.body.location);
+    worker.locationVerificationStatus = 'pending';
+    worker.locationVerifiedAt = null;
+    worker.locationVerifiedBy = null;
+    worker.location = undefined;
+    worker.liveLocation = undefined;
+    worker.lastOnlineAt = null;
+    worker.availableForWork = false;
+    worker.locationUpdatedAt = new Date();
+  }
   await worker.save();
 
   await worker.populate('skills', 'name category kind image');
@@ -106,24 +118,42 @@ export const toggleAvailability = catchAsync(async (req, res) => {
   const worker = await Worker.findOne({ user: req.user._id });
   if (!worker) throw new AppError('Worker profile not found', 404);
   if (!worker.availableForWork && worker.verificationStatus !== 'verified') throw new AppError('Complete Worker KYC and wait for Admin verification before going online.', 403);
+  if (!worker.availableForWork && worker.locationVerificationStatus !== 'verified') throw new AppError('Submit your GPS location and wait for Admin location approval before going online.', 403);
+  if (!worker.availableForWork && !worker.location?.coordinates?.length) throw new AppError('Your approved GPS location is missing. Submit it again for Admin approval.', 403);
   worker.availableForWork = !worker.availableForWork;
-  if (worker.availableForWork) worker.lastOnlineAt = new Date();
+  if (worker.availableForWork) { worker.lastOnlineAt = new Date(); worker.liveLocation = worker.location; }
   await worker.save();
   res.json({ success: true, availableForWork: worker.availableForWork });
+});
+
+export const heartbeatWorkerLocation = catchAsync(async (req, res) => {
+  const worker = await Worker.findOne({ user: req.user._id });
+  if (!worker) throw new AppError('Worker profile not found.', 404);
+  if (!worker.availableForWork || worker.verificationStatus !== 'verified' || worker.locationVerificationStatus !== 'verified') {
+    throw new AppError('Only an approved online worker can share live location.', 403);
+  }
+  const liveLocation = normalizeLocation(req.body.location);
+  worker.liveLocation = liveLocation;
+  worker.lastOnlineAt = new Date();
+  await worker.save();
+  res.json({ success: true, lastSeenAt: worker.lastOnlineAt });
 });
 
 export const getNearbyWorkers = catchAsync(async (req, res) => {
   const lng = Number(req.query.lng);
   const lat = Number(req.query.lat);
-  const radiusKm = Math.min(100, Math.max(1, Number(req.query.radiusKm) || 20));
+  const radiusKm = Math.min(20, Math.max(1, Number(req.query.radiusKm) || 20));
   if (req.query.lng == null || req.query.lat == null || !Number.isFinite(lng) || !Number.isFinite(lat)
     || lng < -180 || lng > 180 || lat < -90 || lat > 90 || (lng === 0 && lat === 0)) {
     throw new AppError('Valid customer GPS coordinates are required to search nearby workers.', 400);
   }
+  const onlineSince = new Date(Date.now() - 5 * 60 * 1000);
   const filter = {
     availableForWork: true,
     verificationStatus: 'verified',
-    location: {
+    locationVerificationStatus: 'verified',
+    lastOnlineAt: { $gte: onlineSince },
+    liveLocation: {
       $near: {
         $geometry: { type: 'Point', coordinates: [lng, lat] },
         $maxDistance: radiusKm * 1000,
@@ -135,24 +165,25 @@ export const getNearbyWorkers = catchAsync(async (req, res) => {
     filter.skills = req.query.skillId;
   }
   const workers = await Worker.find(filter)
-    .select('user skills experienceYears experienceSummary completedWorkCount bio profilePicture expectedDailyWage expectedMonthlySalary availabilityType availableForWork workingRadiusKm location ratingAvg ratingCount trustScore verificationStatus')
+    .select('user skills experienceYears experienceSummary completedWorkCount bio profilePicture expectedDailyWage expectedMonthlySalary availabilityType availableForWork workingRadiusKm liveLocation ratingAvg ratingCount trustScore verificationStatus locationVerificationStatus lastOnlineAt')
     .limit(50)
     .populate('user', 'name avatar city')
     .populate('skills', 'name category kind image');
   const safeWorkers = workers.map((worker) => {
-    const coordinates = worker.location?.coordinates || [];
+    const coordinates = worker.liveLocation?.coordinates || [];
     const [workerLng, workerLat] = coordinates.map(Number);
     const toRad = (value) => value * Math.PI / 180;
     const dLat = toRad(workerLat - lat);
     const dLng = toRad(workerLng - lng);
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat)) * Math.cos(toRad(workerLat)) * Math.sin(dLng / 2) ** 2;
     const distanceKm = 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-    const workerRadius = Math.min(100, Math.max(1, Number(worker.workingRadiusKm) || 10));
+    const workerRadius = Math.min(20, Math.max(1, Number(worker.workingRadiusKm) || 20));
+    if (distanceKm > workerRadius) return null;
     const safe = worker.toObject();
-    delete safe.location;
-    return { ...safe, distanceKm: Math.round(distanceKm * 10) / 10, withinWorkerRadius: distanceKm <= workerRadius };
-  }).filter((worker) => worker.withinWorkerRadius).map(({ withinWorkerRadius, ...worker }) => worker);
-  res.json({ success: true, count: safeWorkers.length, workers: safeWorkers });
+    delete safe.liveLocation;
+    return { ...safe, distanceKm: Math.round(distanceKm * 10) / 10, mapLocation: { lat: Number(workerLat.toFixed(2)), lng: Number(workerLng.toFixed(2)), precision: 'approximate' }, online: true };
+  }).filter(Boolean);
+  res.json({ success: true, count: safeWorkers.length, radiusKm, onlineWindowMinutes: 5, workers: safeWorkers });
 });
 
 export const getMyApplications = catchAsync(async (req, res) => {
