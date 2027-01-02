@@ -61,17 +61,18 @@ export function WorkerServices({ compact = true }: { compact?: boolean }) {
               <article key={skill._id} className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-[0_5px_18px_rgba(11,31,77,.05)]">
                 <div className="relative h-36 overflow-hidden sm:h-44">
                   <img src={photoFor(skill)} alt={skill.name} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#07172f]/85 via-[#07172f]/10 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#07172f]/90 via-[#07172f]/15 to-transparent" />
                   <div className="absolute inset-x-3 bottom-3">
                     <p className="line-clamp-2 text-sm font-bold text-white drop-shadow sm:text-base">{skill.name}</p>
                     <p className="mt-1 line-clamp-1 text-[11px] font-medium text-white/75">{skill.category || 'Skilled worker'}</p>
+                    <p className="mt-2 inline-flex rounded-full bg-white/95 px-2.5 py-1 text-xs font-extrabold text-[#0b1f4d] shadow-sm">₹500 <span className="ml-1 font-semibold text-slate-600">/ day</span></p>
                   </div>
                 </div>
               </article>
             ))}
           </div>
         ) : <p className="mt-6 rounded-xl bg-slate-50 p-5 text-sm text-slate-600">Worker skills will appear here when the active catalogue is available.</p>}
-        {!compact && <p className="mt-5 text-xs text-slate-500">Nearby worker discovery is available only inside the customer dashboard.</p>}
+        {!compact && <p className="mt-5 text-xs text-slate-500">Displayed worker rate: ₹500 per day. Nearby worker discovery is available only inside the customer dashboard.</p>}
       </div>
     </section>
   );
