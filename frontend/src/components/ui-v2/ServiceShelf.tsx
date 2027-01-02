@@ -5,13 +5,14 @@ import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
 import type { MarketplaceService } from '@/lib/marketplace/adapters';
 
-export function ServiceShelf({ title, subtitle, services, loading = false, emptyText = 'No active services are available here yet.', compact = false }: {
+export function ServiceShelf({ title, subtitle, services, loading = false, emptyText = 'No active services are available here yet.', compact = false, showAdminPrice = false }: {
   title: string;
   subtitle?: string;
   services: MarketplaceService[];
   loading?: boolean;
   emptyText?: string;
   compact?: boolean;
+  showAdminPrice?: boolean;
 }) {
   const photo = (id: string) => 'https://images.unsplash.com/' + id + '?auto=format&fit=crop&w=900&q=82';
   const pools: Record<string, string[]> = {
@@ -54,7 +55,7 @@ export function ServiceShelf({ title, subtitle, services, loading = false, empty
   const usedImages = new Set<string>();
   const imageFor = (service: MarketplaceService) => {
     const candidates = poolFor(service);
-    const preferred = service.image && !usedImages.has(service.image) ? service.image : undefined;
+    const preferred = service.image || undefined;
     if (preferred) { usedImages.add(preferred); return preferred; }
     let hash = 0;
     for (const char of service.slug) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
@@ -87,7 +88,7 @@ export function ServiceShelf({ title, subtitle, services, loading = false, empty
                   <span className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-orange-700 shadow-sm"><ServiceIcon name={service.icon || 'Sparkles'} className="!h-8 !w-8 bg-transparent" iconClassName="h-4 w-4" /></span>
                 </div>
                 <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-                  <span className="min-w-0 truncate text-xs font-medium text-slate-500">{service.category || 'Home service'}</span>
+                  <div className="min-w-0"><span className="block truncate text-xs font-medium text-slate-500">{service.category || 'Home service'}</span>{showAdminPrice && typeof service.startingPrice === 'number' && service.startingPrice > 0 && <span className="mt-1 block text-xs font-extrabold text-[#0b1f4d]">Starting at ₹{service.startingPrice.toLocaleString('en-IN')}</span>}</div>
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-50 text-orange-700 transition group-hover:bg-orange-600 group-hover:text-white"><ArrowUpRight className="h-4 w-4" /></span>
                 </div>
               </Link>
