@@ -3,7 +3,7 @@ import { SERVICES } from '@/data/services';
 import { SITE_URL } from '@/lib/constants';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = SITE_URL.replace(/\\/$/, '');
+  const base = SITE_URL.replace(/\/$/, '');
   const staticPages = [
     '', 'about', 'services', 'how-it-works', 'become-provider', 'contact',
     'faqs', 'blog', 'careers', 'terms', 'privacy', 'refund', 'safety', 'help', 'support',
