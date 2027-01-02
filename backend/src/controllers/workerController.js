@@ -45,7 +45,7 @@ export const registerWorker = catchAsync(async (req, res) => {
 });
 
 export const getMyWorkerProfile = catchAsync(async (req, res) => {
-  const worker = await Worker.findOne({ user: req.user._id }).populate('skills', 'name category kind');
+  const worker = await Worker.findOne({ user: req.user._id }).populate('skills', 'name category kind image');
   if (!worker) throw new AppError('Worker profile not found', 404);
   const completedWorkCount = await JobPost.countDocuments({ applicants: worker._id, status: 'completed' });
   const WalletTransaction = (await import('../models/WalletTransaction.js')).default;
