@@ -95,6 +95,8 @@ export function HeroSection() {
           key={current.image}
           src={current.image}
           alt={current.alt}
+          width={1440}
+          height={540}
           loading={active === 0 ? 'eager' : 'lazy'}
           fetchPriority={active === 0 ? 'high' : 'auto'}
           className="block h-auto w-full select-none"
@@ -124,8 +126,10 @@ export function HeroSection() {
               onClick={() => setActive(index)}
               aria-label={`Show slide ${index + 1}: ${slide.label}`}
               aria-current={active === index ? 'true' : undefined}
-              className={`h-1.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${active === index ? 'w-7 bg-white' : 'w-1.5 bg-white/65 hover:bg-white'}`}
-            />
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <span aria-hidden="true" className={`block h-1.5 rounded-full transition-all ${active === index ? 'w-7 bg-white' : 'w-1.5 bg-white/65 hover:bg-white'}`} />
+            </button>
           ))}
         </div>
       </div>
