@@ -31,19 +31,22 @@ const offers = [
 
 function getNearbyServices(providers: NearbyProvider[]) {
   const seen = new Set<string>();
-  const services: { name: string; slug: string; icon: string; color: string; price: string }[] = [];
-  for (const p of providers || []) {
-    for (const s of p.services || []) {
-      if (!seen.has(s.slug)) {
-        seen.add(s.slug);
-        services.push({
-          name: s.name,
-          slug: s.slug,
-          icon: s.icon || 'Wrench',
-          color: s.color || 'bg-orange-100 text-brand-orange',
-          price: `₹${s.basePrice || 299}`,
-        });
-      }
+  const services: { name: string; slug: string; icon: string; color: string; image?: string; price: string }[] = [];
+  for (const provider of providers || []) {
+    for (const service of provider.services || []) {
+      const configured = (provider.servicePricing || []).find((item) =>
+        String(item.service?._id || item.service || '') === String(service._id || '')
+      );
+      if (!configured || seen.has(service.slug)) continue;
+      seen.add(service.slug);
+      services.push({
+        name: service.name,
+        slug: service.slug,
+        icon: service.icon || 'Wrench',
+        color: service.color || 'bg-orange-100 text-brand-orange',
+        image: service.image,
+        price: formatCurrency(Number(configured.serviceFee || 0)),
+      });
       if (services.length >= 8) break;
     }
     if (services.length >= 8) break;
@@ -60,7 +63,8 @@ interface NearbyProvider {
   rating?: number;
   experienceYears?: number;
   categories?: string[];
-  services?: { name: string; slug: string; icon?: string; color?: string; basePrice?: number }[];
+  services?: { _id?: string; name: string; slug: string; icon?: string; color?: string; image?: string; basePrice?: number }[];
+  servicePricing?: { service?: string | { _id?: string }; serviceFee: number }[];
   distance?: number;
   currentLocation?: { coordinates?: [number, number] };
 }
@@ -432,9 +436,9 @@ export default function CustomerDashboard() {
             {getNearbyServices(nearbyProviders).map((r) => (
               <Link key={r.slug} href={`/services/${r.slug}`}>
                 <Card className="p-4 hover:shadow-lg transition">
-                  <ServiceIcon name={r.icon} className={r.color} />
+                  {r.image ? <img src={r.image} alt={r.name} className="h-12 w-12 rounded-xl object-cover" /> : <ServiceIcon name={r.icon} className={r.color} />}
                   <p className="mt-2 font-semibold text-sm">{r.name}</p>
-                  <p className="text-xs text-slate-500">Starting from {r.price}</p>
+                  <p className="text-xs text-slate-500">Provider price {r.price}</p>
                   <Button size="sm" className="mt-3 w-full text-xs">Book Now</Button>
                 </Card>
               </Link>
