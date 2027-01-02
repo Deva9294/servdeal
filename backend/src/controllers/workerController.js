@@ -96,7 +96,7 @@ export const updateMyWorkerProfile = catchAsync(async (req, res) => {
   if (req.body.location !== undefined) { worker.location = normalizeLocation(req.body.location); worker.locationUpdatedAt = new Date(); }
   await worker.save();
 
-  await worker.populate('skills', 'name category kind');
+  await worker.populate('skills', 'name category kind image');
   const safeWorker = worker.toObject();
   if (safeWorker.bankDetails?.accountNumber) safeWorker.bankDetails.accountNumber = '••••' + String(safeWorker.bankDetails.accountNumber).slice(-4);
   res.json({ success: true, worker: safeWorker });
@@ -138,7 +138,7 @@ export const getNearbyWorkers = catchAsync(async (req, res) => {
     .select('user skills experienceYears experienceSummary completedWorkCount bio profilePicture expectedDailyWage expectedMonthlySalary availabilityType availableForWork workingRadiusKm location ratingAvg ratingCount trustScore verificationStatus')
     .limit(50)
     .populate('user', 'name avatar city')
-    .populate('skills', 'name category kind');
+    .populate('skills', 'name category kind image');
   const safeWorkers = workers.map((worker) => {
     const coordinates = worker.location?.coordinates || [];
     const [workerLng, workerLat] = coordinates.map(Number);
