@@ -1,0 +1,36 @@
+name: ServDeal Mobile Shared Core
+on:
+  pull_request:
+    paths:
+      - 'packages/**'
+      - 'docs/mobile/**'
+      - '.github/workflows/mobile-shared-core.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/**'
+      - '.github/workflows/mobile-shared-core.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install and build contracts
+        run: |
+          npm install --no-audit --no-fund --prefix packages/contracts
+          npm run build --prefix packages/contracts
+      - name: Install and build shared domain package
+        run: |
+          npm install --no-audit --no-fund --prefix packages/shared
+          npm run build --prefix packages/shared
+      - name: Install, build and test API client
+        run: |
+          npm install --no-audit --no-fund --prefix packages/api-client
+          npm run build --prefix packages/api-client
+          npm test --prefix packages/api-client
