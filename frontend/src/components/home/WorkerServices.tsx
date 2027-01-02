@@ -7,23 +7,49 @@ import { ArrowRight, ShieldCheck, Users } from 'lucide-react';
 
 type WorkerSkill = { _id: string; name: string; category?: string; icon?: string; image?: string };
 
-function photoFor(skill: WorkerSkill) {
-  if (skill.image) return skill.image;
-  const key = `${skill.name} ${skill.category || ''}`.toLowerCase();
-  if (/farm|agri|crop|harvest|tractor|kheti|garden|mali|खेती|कृषि|फसल/.test(key)) return 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=720&q=82';
-  if (/electric|wiring|इलेक्ट्रीशियन|बिजली/.test(key)) return 'https://images.unsplash.com/photo-1621905251189-236bf8be1a1a?auto=format&fit=crop&w=720&q=82';
-  if (/plumb|pipe|प्लंबर|नल/.test(key)) return 'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=720&q=82';
-  if (/clean|सफाई|housekeep|कचरा/.test(key)) return 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=720&q=82';
-  if (/cook|cater|भोजन|रसोइया|वेटर/.test(key)) return 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=720&q=82';
-  if (/driver|transport|लोडिंग|ड्राइवर|डिलीवरी|moving/.test(key)) return 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=720&q=82';
-  if (/build|mason|construction|राजमिस्त्री|मजदूर|बेलदार|ईंट|प्लास्टर/.test(key)) return 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=720&q=82';
-  if (/paint|पेंट/.test(key)) return 'https://images.unsplash.com/photo-1562259949-e8e7689d7828?auto=format&fit=crop&w=720&q=82';
-  if (/carpent|बढ़ई|लकड़ी/.test(key)) return 'https://images.unsplash.com/photo-1620626011761-996317b8d101?auto=format&fit=crop&w=720&q=82';
-  if (/weld|वेल्ड/.test(key)) return 'https://images.unsplash.com/photo-1504917595217-d4dc5ebe6122?auto=format&fit=crop&w=720&q=82';
-  if (/care|बुजुर्ग|बच्चों|nurs/.test(key)) return 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=720&q=82';
-  if (/security|guard|चौकीदार|गार्ड/.test(key)) return 'https://images.unsplash.com/photo-1557597774-9d273605dfa9?auto=format&fit=crop&w=720&q=82';
-  if (/pack|warehouse|गोदाम|पैकिंग/.test(key)) return 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=720&q=82';
-  return 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=720&q=82';
+const workerPhotoPools: Record<string, string[]> = {
+  farm: ['photo-1500382017468-9049fed747ef','photo-1500937386664-56d1dfef3854','photo-1499529112087-3cb3b73a0e1a'],
+  electrical: ['photo-1621905251189-236bf8be1a1a','photo-1621905251918-48416bd8575a','photo-1581092921461-eab62e97a780'],
+  plumbing: ['photo-1607472586893-edb57bdc0e39','photo-1600566753086-00f18fb6b3ea','photo-1620626011761-996317b8d101'],
+  cleaning: ['photo-1581578731548-c64695cc6952','photo-1527515637462-cff94eecc1ac','photo-1563453392212-326f5e854473'],
+  cooking: ['photo-1556911220-e15b29be8c8f','photo-1556912172-45b7abe8b7e1','photo-1498837167922-ddd27525d352'],
+  driving: ['photo-1449965408869-eaa3f722e40d','photo-1503376780353-7e6692767b70','photo-1492144534655-ae79c964c9d7'],
+  construction: ['photo-1504307651254-35680f356dfd','photo-1503387762-592deb58ef4e','photo-1504917595217-d4dc5ebe6122'],
+  paint: ['photo-1562259949-e8e7689d7828','photo-1589939705384-5185137a7f0f'],
+  carpentry: ['photo-1620626011761-996317b8d101','photo-1600566753086-00f18fb6b3ea','photo-1600607687939-ce8a6c25118c'],
+  welding: ['photo-1504917595217-d4dc5ebe6122','photo-1504307651254-35680f356dfd'],
+  care: ['photo-1576091160399-112ba8d25d1d','photo-1584515933487-779824d29309'],
+  security: ['photo-1557597774-9d273605dfa9','photo-1582139329536-e7284fece509'],
+  warehouse: ['photo-1586528116311-ad8dd3c8310d','photo-1587293852726-70cdb56c2866'],
+  other: ['photo-1521737711867-e3b97375f902','photo-1521791136064-7986c2920216','photo-1521737604893-d14cc237f11d'],
+};
+function photoPool(skill: WorkerSkill) {
+  const key = (skill.name + ' ' + (skill.category || '')).toLowerCase();
+  if (/farm|agri|crop|harvest|tractor|kheti|garden|mali|खेती|कृषि|फसल/.test(key)) return workerPhotoPools.farm;
+  if (/electric|wiring|इलेक्ट्रीशियन|बिजली/.test(key)) return workerPhotoPools.electrical;
+  if (/plumb|pipe|प्लंबर|नल/.test(key)) return workerPhotoPools.plumbing;
+  if (/clean|सफाई|housekeep|कचरा/.test(key)) return workerPhotoPools.cleaning;
+  if (/cook|cater|भोजन|रसोइया|वेटर/.test(key)) return workerPhotoPools.cooking;
+  if (/driver|transport|लोडिंग|ड्राइवर|डिलीवरी|moving/.test(key)) return workerPhotoPools.driving;
+  if (/build|mason|construction|राजमिस्त्री|मजदूर|बेलदार|ईंट|प्लास्टर/.test(key)) return workerPhotoPools.construction;
+  if (/paint|पेंट/.test(key)) return workerPhotoPools.paint;
+  if (/carpent|बढ़ई|लकड़ी/.test(key)) return workerPhotoPools.carpentry;
+  if (/weld|वेल्ड/.test(key)) return workerPhotoPools.welding;
+  if (/care|बुजुर्ग|बच्चों|nurs/.test(key)) return workerPhotoPools.care;
+  if (/security|guard|चौकीदार|गार्ड/.test(key)) return workerPhotoPools.security;
+  if (/pack|warehouse|गोदाम|पैकिंग/.test(key)) return workerPhotoPools.warehouse;
+  return workerPhotoPools.other;
+}
+function photoFor(skill: WorkerSkill, used: Set<string>) {
+  if (skill.image && !used.has(skill.image)) { used.add(skill.image); return skill.image; }
+  const pool = photoPool(skill);
+  let hash = 0;
+  for (const char of skill.name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  const start = hash % pool.length;
+  const selected = pool.map((_, offset) => pool[(start + offset) % pool.length]).find((id) => !used.has(id));
+  const chosen = selected || workerPhotoPools.other.find((id) => !used.has(id)) || workerPhotoPools.other[start % workerPhotoPools.other.length];
+  used.add(chosen);
+  return 'https://images.unsplash.com/' + chosen + '?auto=format&fit=crop&w=900&q=82';
 }
 
 export function WorkerServices({ compact = true }: { compact?: boolean }) {
@@ -37,6 +63,7 @@ export function WorkerServices({ compact = true }: { compact?: boolean }) {
   });
   const skills = data.filter((skill) => skill._id && skill.name);
   const visibleSkills = compact ? skills.slice(0, 8) : skills;
+  const usedSkillImages = new Set<string>();
 
   return (
     <section aria-labelledby="worker-services-heading" className="bg-white py-8 sm:py-11">
@@ -60,7 +87,7 @@ export function WorkerServices({ compact = true }: { compact?: boolean }) {
             {visibleSkills.map((skill) => (
               <article key={skill._id} className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-[0_5px_18px_rgba(11,31,77,.05)]">
                 <div className="relative h-36 overflow-hidden sm:h-44">
-                  <img src={photoFor(skill)} alt={skill.name} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                  <img src={photoFor(skill, usedSkillImages)} alt={skill.name} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#07172f]/90 via-[#07172f]/15 to-transparent" />
                   <div className="absolute inset-x-3 bottom-3">
                     <p className="line-clamp-2 text-sm font-bold text-white drop-shadow sm:text-base">{skill.name}</p>
