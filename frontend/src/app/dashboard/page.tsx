@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
+import { getServiceImage } from '@/lib/serviceImages';
 import { formatCurrency } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { useQuery } from '@tanstack/react-query';
@@ -185,7 +186,7 @@ export default function CustomerDashboard() {
                   <div className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-xl border bg-white shadow-lg">
                     {matchingServices.length ? matchingServices.map((service: { slug: string; name: string; basePrice: number; image?: string }) => (
                       <Link key={service.slug} href={'/services/' + service.slug} onClick={() => setServiceSearch('')} className="block border-b px-4 py-3 text-sm last:border-0 hover:bg-orange-50">
-                        <span className="inline-flex items-center gap-2 font-semibold text-brand-navy">{service.image && <img src={service.image} alt="" className="h-8 w-8 rounded-md object-cover" />}{service.name}</span>
+                        <span className="inline-flex items-center gap-2 font-semibold text-brand-navy"><img src={getServiceImage(service)} alt="" className="h-9 w-9 rounded-lg object-cover ring-1 ring-slate-200" />{service.name}</span>
                         
                       </Link>
                     )) : <p className="px-4 py-3 text-sm text-slate-500">No matching services found.</p>}
@@ -220,7 +221,7 @@ export default function CustomerDashboard() {
           <div className="flex gap-3 overflow-x-auto pb-2">
             {(activeServices as { _id: string; slug: string; name: string; icon?: string; color?: string; image?: string }[]).slice(0, 6).map((s) => (
               <Link key={s._id} href={`/services/${s.slug}`} className="flex shrink-0 flex-col items-center gap-2">
-                {s.image ? <img src={s.image} alt={s.name} className="h-14 w-14 rounded-2xl object-cover" /> : <ServiceIcon name={s.icon || 'Wrench'} className={s.color || 'bg-orange-100 text-brand-orange'} />}
+                <img src={getServiceImage(s)} alt={s.name} loading="lazy" className="h-16 w-16 rounded-2xl object-cover shadow-sm ring-1 ring-slate-200 transition duration-300 group-hover:scale-105" />
                 <span className="text-xs font-medium text-center">{s.name}</span>
               </Link>
             ))}
