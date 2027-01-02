@@ -37,7 +37,7 @@ export function WorkerServices() {
     staleTime: 60_000,
   });
   const skills = data.filter((skill) => skill._id && skill.name);
-  const featuredSkills = skills.slice(0, 12);
+  const featuredSkills = skills;
 
   return (
     <section aria-labelledby="worker-services-heading" className="bg-[#f7f8fb] py-9 sm:py-14">
