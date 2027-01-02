@@ -18,6 +18,7 @@ const quickActions = [
   { icon: RotateCcw, label: 'Book Again', desc: 'Repeat last booking', href: '/dashboard/bookings' },
   { icon: MapPin, label: 'Track Booking', desc: 'Live on map', href: '/dashboard/bookings/track' },
   { icon: MapPin, label: 'My Addresses', desc: 'Manage locations', href: '/dashboard/addresses' },
+  { icon: Search, label: 'Find Workers', desc: 'Discover nearby workers', href: '/workers/find' },
   { icon: Headphones, label: 'Help & Support', desc: '24/7 assistance', href: '/dashboard/support' },
 ];
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import api from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
@@ -31,7 +31,8 @@ type Coordinates = { lat: number; lng: number };
 function FindWorkersContent() {
   const params = useSearchParams();
   const initialSkillId = params.get('skillId') || '';
-  const { user, isLoggedIn } = useAuth();
+  const { user, isLoggedIn, isInitializing } = useAuth();
+  const router = useRouter();
   const [skills, setSkills] = useState<Skill[]>([]);
   const [skillId, setSkillId] = useState(initialSkillId);
   const [coords, setCoords] = useState<Coordinates | null>(null);
@@ -46,10 +47,22 @@ function FindWorkersContent() {
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
+    if (isInitializing) return;
+    if (!isLoggedIn) {
+      router.replace('/login?redirect=%2Fworkers%2Ffind');
+      return;
+    }
+    if (user?.role !== 'customer') {
+      router.replace(user?.role === 'provider' ? '/provider/dashboard' : user?.role === 'worker' ? '/worker' : '/');
+    }
+  }, [isInitializing, isLoggedIn, user?.role, router]);
+
+  useEffect(() => {
+    if (!isLoggedIn || user?.role !== 'customer') return;
     api.get('/skills', { params: { kind: 'worker' } })
       .then((response) => setSkills(response.data?.skills || []))
       .catch(() => toast.error('Could not load worker skills.'));
-  }, []);
+  }, [isLoggedIn, user?.role]);
 
   const loadNearby = useCallback(async (location: Coordinates, selectedSkill = skillId) => {
     setLoading(true);
@@ -121,6 +134,10 @@ function FindWorkersContent() {
       toast.error(err.response?.data?.message || 'Could not send work request.');
     } finally { setSending(false); }
   };
+
+  if (isInitializing || !isLoggedIn || user?.role !== 'customer') {
+    return <div className="min-h-[60vh] bg-slate-50 px-4 py-16 text-center text-sm text-slate-600">Customer account required. Redirecting to the appropriate page…</div>;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 py-8">

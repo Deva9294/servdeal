@@ -52,9 +52,9 @@ export function ServiceShelf({ title, subtitle, services, loading = false, empty
             {Array.from({ length: 4 }).map((_, index) => <div key={index} className="h-48 w-40 shrink-0 animate-pulse rounded-[22px] bg-white ring-1 ring-slate-200" />)}
           </div>
         ) : services.length ? (
-          <div className="sd-scroll-shelf flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3">
+          <div className="grid grid-cols-2 gap-3 pb-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {services.map((service) => (
-              <Link key={service.id} href={`/services/${service.slug}`} className="sd-focus sd-surface group w-44 shrink-0 snap-start rounded-[22px] p-4 transition hover:-translate-y-1 hover:shadow-lg sm:w-52">
+              <Link key={service.id} href={`/services/${service.slug}`} className="sd-focus sd-surface group min-w-0 rounded-[22px] p-3 transition hover:-translate-y-1 hover:shadow-lg sm:p-4">
                 <div className="relative h-28 overflow-hidden rounded-2xl bg-slate-100 sm:h-32">
                   <img src={imageFor(service)} alt={service.name} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
                   <div className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-xl border border-white/70 bg-white/90 text-orange-700 shadow-sm backdrop-blur">

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { HeroSection } from '@/components/home/HeroSection';
+import { PopularServices } from '@/components/home/PopularServices';
 import { WorkerServices } from '@/components/home/WorkerServices';
 import { HowItWorks } from '@/components/home/HowItWorks';
 import { ProviderCTA } from '@/components/home/ProviderCTA';
@@ -21,6 +22,7 @@ export default function HomePage() {
   return (
     <PublicLayout>
       <HeroSection />
+      <PopularServices />
       <WorkerServices />
       <HowItWorks />
       <HomePlatformSection />

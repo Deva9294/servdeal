@@ -80,7 +80,7 @@ export default function CustomerDashboardLayout({ children }: { children: React.
 
   return (
     <div className="flex min-h-screen bg-slate-50">
-      <DashboardSidebar items={navItems} />
+      <DashboardSidebar items={navItems} dark title="FIXING PROBLEMS, DELIVERING TRUST" />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur sm:px-5 lg:px-6 lg:py-4">
           <button onClick={fetchCity} className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-medium sm:px-3 sm:text-sm" title="Refresh location">

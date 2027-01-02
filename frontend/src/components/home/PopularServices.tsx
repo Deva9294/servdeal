@@ -16,7 +16,7 @@ export function PopularServices() {
     staleTime: 60_000,
   });
 
-  const services = toMarketplaceServices(data).slice(0, 12);
+  const services = toMarketplaceServices(data);
 
   return (
     <div className="sd-page">
