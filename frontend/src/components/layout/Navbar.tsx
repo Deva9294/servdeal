@@ -16,7 +16,6 @@ import { useAuth } from '@/hooks/useAuth';
 const links = [
   { href: '/', label: 'Home' },
   { href: '/services', label: 'Services' },
-  { href: '/workers/find', label: 'Hire a Worker' },
   { href: '/how-it-works', label: 'How It Works' },
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },
