@@ -31,19 +31,22 @@ const offers = [
 
 function getNearbyServices(providers: NearbyProvider[]) {
   const seen = new Set<string>();
-  const services: { name: string; slug: string; icon: string; color: string; price: string }[] = [];
-  for (const p of providers || []) {
-    for (const s of p.services || []) {
-      if (!seen.has(s.slug)) {
-        seen.add(s.slug);
-        services.push({
-          name: s.name,
-          slug: s.slug,
-          icon: s.icon || 'Wrench',
-          color: s.color || 'bg-orange-100 text-brand-orange',
-          price: `₹${s.basePrice || 299}`,
-        });
-      }
+  const services: { name: string; slug: string; icon: string; color: string; image?: string; price: string }[] = [];
+  for (const provider of providers || []) {
+    for (const service of provider.services || []) {
+      const configured = (provider.servicePricing || []).find((item) =>
+        String(typeof item.service === 'string' ? item.service : item.service?._id || '') === String(service._id || '')
+      );
+      if (!configured || seen.has(service.slug)) continue;
+      seen.add(service.slug);
+      services.push({
+        name: service.name,
+        slug: service.slug,
+        icon: service.icon || 'Wrench',
+        color: service.color || 'bg-orange-100 text-brand-orange',
+        image: service.image,
+        price: formatCurrency(Number(configured.serviceFee || 0)),
+      });
       if (services.length >= 8) break;
     }
     if (services.length >= 8) break;
@@ -60,7 +63,8 @@ interface NearbyProvider {
   rating?: number;
   experienceYears?: number;
   categories?: string[];
-  services?: { name: string; slug: string; icon?: string; color?: string; basePrice?: number }[];
+  services?: { _id?: string; name: string; slug: string; icon?: string; color?: string; image?: string; basePrice?: number }[];
+  servicePricing?: { service?: string | { _id?: string }; serviceFee: number }[];
   distance?: number;
   currentLocation?: { coordinates?: [number, number] };
 }
@@ -179,10 +183,10 @@ export default function CustomerDashboard() {
                 <Input placeholder="Search for a service..." value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} className="pl-10" />
                 {serviceSearch.trim().length >= 2 && (
                   <div className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-xl border bg-white shadow-lg">
-                    {matchingServices.length ? matchingServices.map((service: { slug: string; name: string; basePrice: number }) => (
+                    {matchingServices.length ? matchingServices.map((service: { slug: string; name: string; basePrice: number; image?: string }) => (
                       <Link key={service.slug} href={'/services/' + service.slug} onClick={() => setServiceSearch('')} className="block border-b px-4 py-3 text-sm last:border-0 hover:bg-orange-50">
-                        <span className="font-semibold text-brand-navy">{service.name}</span>
-                        <span className="ml-2 text-xs text-slate-500">From {formatCurrency(service.basePrice)}</span>
+                        <span className="inline-flex items-center gap-2 font-semibold text-brand-navy">{service.image && <img src={service.image} alt="" className="h-8 w-8 rounded-md object-cover" />}{service.name}</span>
+                        
                       </Link>
                     )) : <p className="px-4 py-3 text-sm text-slate-500">No matching services found.</p>}
                   </div>
@@ -214,9 +218,9 @@ export default function CustomerDashboard() {
         <div>
           <h2 className="mb-4 font-semibold text-brand-navy">What would you like to book?</h2>
           <div className="flex gap-3 overflow-x-auto pb-2">
-            {(activeServices as { _id: string; slug: string; name: string; icon?: string; color?: string }[]).slice(0, 6).map((s) => (
+            {(activeServices as { _id: string; slug: string; name: string; icon?: string; color?: string; image?: string }[]).slice(0, 6).map((s) => (
               <Link key={s._id} href={`/services/${s.slug}`} className="flex shrink-0 flex-col items-center gap-2">
-                <ServiceIcon name={s.icon || 'Wrench'} className={s.color || 'bg-orange-100 text-brand-orange'} />
+                {s.image ? <img src={s.image} alt={s.name} className="h-14 w-14 rounded-2xl object-cover" /> : <ServiceIcon name={s.icon || 'Wrench'} className={s.color || 'bg-orange-100 text-brand-orange'} />}
                 <span className="text-xs font-medium text-center">{s.name}</span>
               </Link>
             ))}
@@ -432,9 +436,9 @@ export default function CustomerDashboard() {
             {getNearbyServices(nearbyProviders).map((r) => (
               <Link key={r.slug} href={`/services/${r.slug}`}>
                 <Card className="p-4 hover:shadow-lg transition">
-                  <ServiceIcon name={r.icon} className={r.color} />
+                  {r.image ? <img src={r.image} alt={r.name} className="h-12 w-12 rounded-xl object-cover" /> : <ServiceIcon name={r.icon} className={r.color} />}
                   <p className="mt-2 font-semibold text-sm">{r.name}</p>
-                  <p className="text-xs text-slate-500">Starting from {r.price}</p>
+                  <p className="text-xs text-slate-500">Provider price {r.price}</p>
                   <Button size="sm" className="mt-3 w-full text-xs">Book Now</Button>
                 </Card>
               </Link>

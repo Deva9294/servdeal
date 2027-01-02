@@ -243,10 +243,10 @@ export default function ProviderDashboard() {
             {(providerProfile?.services || []).length === 0 && (
               <p className="text-sm text-slate-500 col-span-full">No services selected. Go to Manage Services to add services you offer.</p>
             )}
-            {(providerProfile?.services || []).map((s: { _id: string; slug: string; name: string; icon: string; color?: string }) => (
+            {(providerProfile?.services || []).map((s: { _id: string; slug: string; name: string; icon: string; image?: string; color?: string }) => (
               <div key={s._id} className="flex items-center justify-between rounded-xl border p-3">
                 <div className="flex items-center gap-3">
-                  <ServiceIcon name={s.icon} className={s.color || 'bg-orange-100 text-brand-orange'} />
+                  {s.image ? <img src={s.image} alt={s.name} className="h-10 w-10 rounded-lg object-cover" /> : <ServiceIcon name={s.icon} className={s.color || 'bg-orange-100 text-brand-orange'} />}
                   <span className="font-medium text-sm">{s.name}</span>
                 </div>
                 <span className="text-xs px-2 py-1 rounded-full bg-green-100 text-green-700">Active</span>
