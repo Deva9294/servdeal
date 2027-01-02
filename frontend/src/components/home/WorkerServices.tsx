@@ -52,7 +52,7 @@ export function WorkerServices() {
               <div className="mt-3 flex flex-wrap gap-3 text-xs font-semibold text-slate-500">
                 <span className="inline-flex items-center gap-1"><ShieldCheck className="h-4 w-4 text-emerald-600" /> Verified profiles</span>
                 <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4 text-orange-600" /> Nearby worker discovery</span>
-                {!isLoading && !isError && <span>{skills.length} worker skills listed</span>}
+                {!isLoading && !isError && <span>{skills.length} worker skills across 7 categories</span>}
               </div>
             </div>
             <Link href="/workers/find" className="inline-flex w-fit shrink-0 items-center gap-2 rounded-xl bg-[#ff7a00] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-orange-700">Find workers <ArrowRight className="h-4 w-4" /></Link>
