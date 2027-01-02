@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/Button';
 import toast from 'react-hot-toast';
 import { MapPin, Search, Star, ShieldCheck, UserRound, ArrowRight } from 'lucide-react';
 
-type Skill = { _id: string; name: string; category?: string };
+type Skill = { _id: string; name: string; category?: string; image?: string };
 type Worker = {
   _id: string;
   user?: { name?: string; avatar?: string; city?: string };
@@ -177,7 +177,7 @@ function FindWorkersContent() {
               {worker.profilePicture || worker.user?.avatar ? <img src={worker.profilePicture || worker.user?.avatar} alt="" className="h-14 w-14 rounded-full object-cover" /> : <div className="flex h-14 w-14 items-center justify-center rounded-full bg-orange-50 text-orange-700"><UserRound className="h-7 w-7" /></div>}
               <div className="min-w-0"><h3 className="truncate font-bold text-brand-navy">{worker.user?.name || 'Verified worker'}</h3><p className="text-xs text-slate-500">{worker.user?.city || 'Nearby'} · {worker.distanceKm ?? '—'} km away</p><p className="mt-1 flex items-center gap-1 text-xs text-amber-600"><Star className="h-3.5 w-3.5 fill-current" />{Number(worker.ratingAvg || 0).toFixed(1)} ({worker.ratingCount || 0} reviews)</p></div>
             </div>
-            <div className="mt-4 flex flex-wrap gap-1.5">{worker.skills?.map((skill) => <span key={skill._id} className="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-800">{skill.name}</span>)}</div>
+            <div className="mt-4 flex flex-wrap gap-1.5">{worker.skills?.map((skill) => <span key={skill._id} className="inline-flex items-center gap-1.5 overflow-hidden rounded-full bg-orange-50 pr-2.5 text-xs font-medium text-orange-800">{skill.image && <img src={skill.image} alt="" className="h-7 w-7 object-cover" />}{skill.name}</span>)}</div>
             <p className="mt-3 line-clamp-2 min-h-10 text-sm text-slate-600">{worker.bio || worker.experienceYears + ' years of work experience'}</p>
             <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-sm">
               <div><p className="text-xs text-slate-500">Experience</p><strong className="text-brand-navy">{worker.experienceYears || 0} years</strong></div>

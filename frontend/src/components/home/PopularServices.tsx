@@ -67,7 +67,7 @@ export function PopularServices() {
       {isError ? (
         <div className="mx-auto max-w-7xl px-4 py-8 lg:px-6"><div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Services could not be loaded right now. Please try again shortly.</div></div>
       ) : (
-        <ServiceShelf title="Popular services" subtitle="A quick look at services available on ServDeal." services={featured} loading={isLoading} emptyText="There are no active services to show right now." compact />
+        <ServiceShelf title="Popular services" subtitle="A quick look at services available on ServDeal." services={featured} loading={isLoading} emptyText="There are no active services to show right now." compact showAdminPrice />
       )}
     </section>
   );

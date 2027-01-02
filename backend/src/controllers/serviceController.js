@@ -6,6 +6,8 @@ import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import { smartSearch } from '../services/aiService.js';
 import { getCatalogueDefinition } from '../scripts/sync-services.js';
+import { uploadToCloudinary, deleteFromCloudinary } from '../utils/cloudinaryUpload.js';
+import { hasAllowedImageSignature } from '../utils/imageSignature.js';
 
 const masterCatalogue = getCatalogueDefinition();
 const masterCategorySlugs = masterCatalogue.categories.map((category) => category.slug);
@@ -40,6 +42,7 @@ export const getServicesByCategory = catchAsync(async (req, res) => {
       name: s.name,
       slug: s.slug,
       icon: s.icon,
+      image: s.image,
       color: s.color || 'bg-orange-100 text-brand-orange',
       basePrice: s.basePrice,
       description: s.shortDescription || s.description || '',
@@ -83,4 +86,25 @@ export const updateService = catchAsync(async (req, res) => {
     await Skill.updateMany({ service: service._id }, { $set: { isActive: Boolean(service.isActive) } });
   }
   res.json({ success: true, data: service });
+});
+
+
+export const uploadServiceImage = catchAsync(async (req, res) => {
+  if (!req.file) throw new AppError('Choose a JPG, PNG or WEBP image first.', 400);
+  if (req.file.size > 5 * 1024 * 1024) throw new AppError('Image must be 5 MB or smaller.', 400);
+  if (!hasAllowedImageSignature(req.file.buffer, req.file.mimetype)) throw new AppError('The uploaded file is not a valid image.', 400);
+  const service = await Service.findById(req.params.id).select('slug image imagePublicId');
+  if (!service || !masterServiceSlugs.includes(service.slug)) throw new AppError('Service not found.', 404);
+  const uploaded = await uploadToCloudinary(req.file.buffer, 'servdeal/catalogue/services', {
+    resource_type: 'image',
+    transformation: [{ width: 1200, height: 800, crop: 'fill', gravity: 'auto', quality: 'auto', fetch_format: 'auto' }],
+  });
+  const updated = await Service.findByIdAndUpdate(service._id, {
+    $set: { image: uploaded.secure_url, imagePublicId: uploaded.public_id },
+  }, { new: true, runValidators: true }).populate('category');
+  await Skill.updateMany({ service: service._id }, { $set: { image: uploaded.secure_url, imagePublicId: uploaded.public_id } });
+  if (service.imagePublicId && service.imagePublicId !== uploaded.public_id) {
+    await deleteFromCloudinary(service.imagePublicId).catch(() => null);
+  }
+  res.json({ success: true, data: updated });
 });

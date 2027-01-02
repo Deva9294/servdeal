@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  LayoutDashboard, Users, Wrench, Calendar, DollarSign, Star, FileText, Bell, Settings, Ticket, LogOut, Wallet, Receipt, AlertTriangle,
+  LayoutDashboard, Users, Wrench, Calendar, DollarSign, Star, FileText, Bell, Settings, Ticket, LogOut, Wallet, Receipt, AlertTriangle, Image as ImageIcon,
   RotateCcw, ShieldCheck, BarChart3, HardHat,
 } from 'lucide-react';
 import { DashboardSidebar } from '@/components/layout/DashboardSidebar';
@@ -19,6 +19,7 @@ const baseNavItems = [
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/providers', label: 'Providers', icon: Wrench },
   { href: '/admin/services', label: 'Service Catalogue', icon: Wrench },
+  { href: '/admin/worker-skills', label: 'Worker Skill Images', icon: ImageIcon },
   { href: '/admin/bookings', label: 'Bookings', icon: Calendar },
   { href: '/admin/earnings', label: 'Earnings', icon: DollarSign },
   { href: '/admin/provider-payouts', label: 'Provider Payouts', icon: Wallet },

@@ -41,7 +41,7 @@ function photoPool(skill: WorkerSkill) {
   return workerPhotoPools.other;
 }
 function photoFor(skill: WorkerSkill, used: Set<string>) {
-  if (skill.image && !used.has(skill.image)) { used.add(skill.image); return skill.image; }
+  if (skill.image) return skill.image;
   const pool = photoPool(skill);
   let hash = 0;
   for (const char of skill.name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
@@ -92,14 +92,13 @@ export function WorkerServices({ compact = true }: { compact?: boolean }) {
                   <div className="absolute inset-x-3 bottom-3">
                     <p className="line-clamp-2 text-sm font-bold text-white drop-shadow sm:text-base">{skill.name}</p>
                     <p className="mt-1 line-clamp-1 text-[11px] font-medium text-white/75">{skill.category || 'Skilled worker'}</p>
-                    <p className="mt-2 inline-flex rounded-full bg-white/95 px-2.5 py-1 text-xs font-extrabold text-[#0b1f4d] shadow-sm">₹500 <span className="ml-1 font-semibold text-slate-600">/ day</span></p>
                   </div>
                 </div>
               </article>
             ))}
           </div>
         ) : <p className="mt-6 rounded-xl bg-slate-50 p-5 text-sm text-slate-600">Worker skills will appear here when the active catalogue is available.</p>}
-        {!compact && <p className="mt-5 text-xs text-slate-500">Displayed worker rate: ₹500 per day. Nearby worker discovery is available only inside the customer dashboard.</p>}
+        {!compact && <p className="mt-5 text-xs text-slate-500">Worker-specific rates are set by each worker and shown to customers in nearby results and during booking.</p>}
       </div>
     </section>
   );

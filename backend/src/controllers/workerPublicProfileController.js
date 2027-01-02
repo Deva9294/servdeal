@@ -15,7 +15,7 @@ export const getPublicWorkerProfile = catchAsync(async (req, res) => {
   })
     .select('user skills experienceYears experienceSummary completedWorkCount bio profilePicture expectedDailyWage expectedMonthlySalary availabilityType workingRadiusKm ratingAvg ratingCount trustScore verificationStatus address.city address.state createdAt')
     .populate('user', 'name avatar city state')
-    .populate('skills', 'name category kind')
+    .populate('skills', 'name category kind image')
     .lean();
   if (!worker) throw new AppError('This worker is not currently available.', 404);
   const completedWorkCount = Number(worker.completedWorkCount || await JobPost.countDocuments({ acceptedApplicants: worker._id, status: 'completed' }));
@@ -27,7 +27,7 @@ export const getPublicWorkerProfile = catchAsync(async (req, res) => {
       avatar: worker.profilePicture || worker.user?.avatar || '',
       city: worker.user?.city || worker.address?.city || '',
       state: worker.user?.state || worker.address?.state || '',
-      skills: (worker.skills || []).map((skill) => ({ _id: String(skill._id), name: skill.name, category: skill.category })),
+      skills: (worker.skills || []).map((skill) => ({ _id: String(skill._id), name: skill.name, category: skill.category, image: skill.image || '' })),
       experienceYears: Number(worker.experienceYears || 0),
       experienceSummary: worker.experienceSummary || '',
       bio: worker.bio || '',

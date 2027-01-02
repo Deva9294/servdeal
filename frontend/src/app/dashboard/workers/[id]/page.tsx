@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 type PublicWorker = {
   _id: string; name: string; avatar: string; city: string; state: string;
-  skills: { _id: string; name: string; category?: string }[];
+  skills: { _id: string; name: string; category?: string; image?: string }[];
   experienceYears: number; experienceSummary: string; bio: string;
   expectedDailyWage: number; expectedMonthlySalary: number; availabilityType: string;
   workingRadiusKm: number; ratingAvg: number; ratingCount: number;
@@ -56,7 +56,7 @@ export default function CustomerWorkerProfilePage() {
     </Card>
     <div className="grid gap-5 md:grid-cols-2">
       <Card className="p-5"><h2 className="mb-3 flex items-center gap-2 font-bold text-brand-navy"><UserRound className="h-5 w-5 text-orange-600"/> About worker</h2><p className="whitespace-pre-line text-sm leading-6 text-slate-600">{worker.bio || worker.experienceSummary || 'No description added yet.'}</p><p className="mt-4 text-xs text-slate-500">Availability: {worker.availabilityType} · Travel range: up to {worker.workingRadiusKm} km</p></Card>
-      <Card className="p-5"><h2 className="mb-3 flex items-center gap-2 font-bold text-brand-navy"><Wrench className="h-5 w-5 text-orange-600"/> Skills</h2><div className="flex flex-wrap gap-2">{worker.skills.map(skill=><span key={skill._id} className="rounded-full bg-orange-50 px-3 py-1.5 text-xs font-medium text-orange-800">{skill.name}</span>)}</div><p className="mt-4 text-sm text-slate-600">Expected daily wage: {worker.expectedDailyWage > 0 ? '₹'+worker.expectedDailyWage : 'Discuss with worker'}</p>{worker.expectedMonthlySalary > 0 && <p className="mt-1 text-sm text-slate-600">Expected monthly salary: ₹{worker.expectedMonthlySalary}</p>}</Card>
+      <Card className="p-5"><h2 className="mb-3 flex items-center gap-2 font-bold text-brand-navy"><Wrench className="h-5 w-5 text-orange-600"/> Skills</h2><div className="flex flex-wrap gap-2">{worker.skills.map(skill=><span key={skill._id} className="inline-flex items-center gap-1.5 overflow-hidden rounded-full bg-orange-50 pr-3 text-xs font-medium text-orange-800">{skill.image && <img src={skill.image} alt="" className="h-8 w-8 object-cover" />}{skill.name}</span>)}</div><p className="mt-4 text-sm text-slate-600">Expected daily wage: {worker.expectedDailyWage > 0 ? '₹'+worker.expectedDailyWage : 'Discuss with worker'}</p>{worker.expectedMonthlySalary > 0 && <p className="mt-1 text-sm text-slate-600">Expected monthly salary: ₹{worker.expectedMonthlySalary}</p>}</Card>
     </div>
     <Card className="flex flex-wrap items-center justify-between gap-3 p-5"><div><p className="font-semibold text-brand-navy">Request this worker</p><p className="mt-1 text-xs text-slate-500">Phone, email and exact location stay private until a request is accepted.</p></div><Link href={`/workers/find${worker.skills[0]?`?skillId=${worker.skills[0]._id}`:""}`}><Button className="bg-orange-600 hover:bg-orange-700">Find & request worker</Button></Link></Card>
   </main>;

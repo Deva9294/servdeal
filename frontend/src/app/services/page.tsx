@@ -93,13 +93,13 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
           <h2 className="text-2xl font-bold text-brand-navy">{query ? `Results for “${params.q || params.search}”` : 'All Services'}</h2>
           {!services.length && <p className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">No active services match this search. Try another service name or browse all categories.</p>}
           <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {services.map((service: { slug: string; icon?: string; color?: string; name: string; description?: string; shortDescription?: string }) => (
+            {services.map((service: { slug: string; icon?: string; color?: string; image?: string; name: string; description?: string; shortDescription?: string }) => (
               <Link
                 key={service.slug}
                 href={`/services/${service.slug}`}
                 className="group rounded-2xl bg-white p-5 card-shadow border border-slate-100 transition hover:-translate-y-1 hover:border-brand-orange/30"
               >
-                <ServiceIcon name={service.icon || "Wrench"} className={service.color || "bg-orange-100 text-brand-orange"} />
+                {service.image ? <div className="mb-3 h-28 overflow-hidden rounded-xl bg-slate-100"><img src={service.image} alt={service.name} loading="lazy" className="h-full w-full object-cover" /></div> : <ServiceIcon name={service.icon || "Wrench"} className={service.color || "bg-orange-100 text-brand-orange"} />}
                 <h2 className="mt-4 font-semibold text-brand-navy">{service.name}</h2>
                 <p className="mt-1 text-sm text-slate-600 line-clamp-2">{service.shortDescription || service.description || ''}</p>
                 <div className="mt-3 flex items-center justify-between">

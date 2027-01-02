@@ -8,6 +8,8 @@ const skillSchema = new mongoose.Schema(
     category: { type: String, default: 'general', trim: true },
     kind: { type: String, enum: ['service', 'worker'], default: 'service', index: true },
     icon: String,
+    image: String,
+    imagePublicId: { type: String, select: false },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }

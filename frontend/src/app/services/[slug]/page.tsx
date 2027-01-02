@@ -67,7 +67,7 @@ export default async function ServiceDetailPage({ params }: Props) {
         <div className="mx-auto max-w-7xl px-4 lg:px-6">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="flex items-start gap-5">
-              <ServiceIcon name={service.icon} className={`${service.color || 'bg-white/10 text-white'} !h-20 !w-20`} iconClassName="!h-10 !w-10" />
+              <div className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl bg-white/10 md:h-32 md:w-40">{service.image ? <img src={service.image} alt={service.name} className="h-full w-full object-cover" /> : <ServiceIcon name={service.icon} className={`${service.color || 'bg-white/10 text-white'} !h-full !w-full`} iconClassName="!h-10 !w-10" />}</div>
               <div><Badge status="active" className="mb-2 bg-white/15 text-white">Service category</Badge><h1 className="text-3xl font-bold md:text-4xl">{service.name}</h1><p className="mt-2 max-w-xl leading-7 text-white/80">{service.description}</p><p className="mt-3 text-sm text-white/70">Choose a professional to see their current price and availability.</p></div>
             </div>
             <Link href={`/dashboard/book?service=${service.slug}`}><Button size="lg" className="w-full md:w-auto">Check providers &amp; pricing</Button></Link>
