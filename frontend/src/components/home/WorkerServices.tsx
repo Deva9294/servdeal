@@ -22,7 +22,6 @@ function photoFor(skill: WorkerSkill) {
   if (/weld|वेल्ड/.test(key)) return 'https://images.unsplash.com/photo-1504917595217-d4dc5ebe6122?auto=format&fit=crop&w=720&q=82';
   if (/care|बुजुर्ग|बच्चों|nurs/.test(key)) return 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=720&q=82';
   if (/security|guard|चौकीदार|गार्ड/.test(key)) return 'https://images.unsplash.com/photo-1557597774-9d273605dfa9?auto=format&fit=crop&w=720&q=82';
-  if (/temple|मंदिर|पूजा|धार्मिक/.test(key)) return 'https://images.unsplash.com/photo-1606293926075-69a00dbbz?auto=format&fit=crop&w=720&q=82';
   if (/pack|warehouse|गोदाम|पैकिंग/.test(key)) return 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=720&q=82';
   return 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=720&q=82';
 }
