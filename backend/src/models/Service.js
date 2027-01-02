@@ -17,7 +17,7 @@ const serviceSchema = new mongoose.Schema(
     description: String,
     icon: String,
     image: String,
-    imagePublicId: String,
+    imagePublicId: { type: String, select: false },
     basePrice: { type: Number, required: true },
     packages: [packageSchema],
     faqs: [{ question: String, answer: String }],
