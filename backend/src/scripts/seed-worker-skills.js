@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { connectDB } from '../config/db.js';
 import mongoose from 'mongoose';
+import { pathToFileURL } from 'node:url';
 import Skill from '../models/Skill.js';
 import { workerSkillCatalogue } from './worker-skill-catalogue.js';
 
@@ -19,7 +20,7 @@ export const syncWorkerSkills = async () => {
   return { workerSkillCount: count, workerCategoryCount: workerSkillCatalogue.length };
 };
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     await connectDB();
     const result = await syncWorkerSkills();
