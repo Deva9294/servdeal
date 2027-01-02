@@ -139,7 +139,6 @@ export function HeroSection() {
         <span className="hidden h-1 w-1 rounded-full bg-slate-300 sm:block" />
         <Link href="/services" className="inline-flex items-center gap-1 font-bold text-[var(--sd-market-navy)] hover:text-[var(--sd-market-accent)]">Browse all services <ArrowRight className="h-3.5 w-3.5" /></Link>
         <span className="hidden h-1 w-1 rounded-full bg-slate-300 sm:block" />
-        <Link href="/workers/find" className="font-semibold text-[var(--sd-market-navy)] hover:text-[var(--sd-market-accent)]">Find a worker</Link>
       </div>
     </section>
   );
