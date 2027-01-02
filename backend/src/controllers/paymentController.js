@@ -97,16 +97,21 @@ const dispatchPaidBookingToProvider = async (booking, io) => {
   const existing = await Notification.findOne({
     user: provider.user,
     type: 'booking',
-    title,
-    message,
+    $or: [
+      { 'metadata.bookingId': String(booking._id) },
+      { title, message },
+    ],
   }).select('_id').lean();
   if (!existing) {
     await Notification.create({
       user: provider.user, title, message, type: 'booking',
       metadata: { bookingId: String(booking._id), source: 'payu_payment_confirmation' },
     });
-    io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
   }
+  // Always emit on reconciliation retries, even when the durable notification
+  // already exists. The original socket event may have been missed while the
+  // provider was disconnected; the inbox endpoint remains the source of truth.
+  io?.to(`user:${provider.user}`).emit('booking:new', { bookingId: booking._id });
   return true;
 };
 
