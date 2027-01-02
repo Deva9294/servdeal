@@ -2,9 +2,9 @@ import Link from 'next/link';
 import { ArrowRight, BadgeCheck, BriefcaseBusiness, ClipboardList, Compass, WalletCards } from 'lucide-react';
 
 const highlights = [
-  { value: '154', label: 'combined catalogue entries' },
+  { value: '153', label: 'combined catalogue entries' },
   { value: '85', label: 'provider services' },
-  { value: '69', label: 'worker skills' },
+  { value: '68', label: 'worker skills' },
 ];
 
 const steps = [
