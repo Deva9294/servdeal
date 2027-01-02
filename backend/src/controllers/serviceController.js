@@ -7,6 +7,7 @@ import { AppError } from '../utils/AppError.js';
 import { smartSearch } from '../services/aiService.js';
 import { getCatalogueDefinition } from '../scripts/sync-services.js';
 import { uploadToCloudinary, deleteFromCloudinary } from '../utils/cloudinaryUpload.js';
+import { hasAllowedImageSignature } from '../utils/imageSignature.js';
 
 const masterCatalogue = getCatalogueDefinition();
 const masterCategorySlugs = masterCatalogue.categories.map((category) => category.slug);
@@ -90,6 +91,7 @@ export const updateService = catchAsync(async (req, res) => {
 
 export const uploadServiceImage = catchAsync(async (req, res) => {
   if (!req.file) throw new AppError('Choose a JPG, PNG or WEBP image first.', 400);
+  if (!hasAllowedImageSignature(req.file.buffer, req.file.mimetype)) throw new AppError('The uploaded file is not a valid image.', 400);
   const service = await Service.findById(req.params.id).select('slug image imagePublicId');
   if (!service || !masterServiceSlugs.includes(service.slug)) throw new AppError('Service not found.', 404);
   const uploaded = await uploadToCloudinary(req.file.buffer, 'servdeal/catalogue/services', {
