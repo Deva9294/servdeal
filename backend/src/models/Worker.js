@@ -38,7 +38,7 @@ const workerSchema = new mongoose.Schema(
     },
     availableForWork: { type: Boolean, default: true },
     availability: { type: mongoose.Schema.Types.Mixed, default: {} },
-    workingRadiusKm: { type: Number, default: 10, min: 1, max: 100 },
+    workingRadiusKm: { type: Number, default: 20, min: 1, max: 20 },
     location: {
       type: { type: String, enum: ['Point'] },
       coordinates: { type: [Number], default: undefined }, // populated only from worker-approved GPS
