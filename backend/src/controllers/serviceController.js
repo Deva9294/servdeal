@@ -41,6 +41,7 @@ export const getServicesByCategory = catchAsync(async (req, res) => {
       name: s.name,
       slug: s.slug,
       icon: s.icon,
+      image: s.image,
       color: s.color || 'bg-orange-100 text-brand-orange',
       basePrice: s.basePrice,
       description: s.shortDescription || s.description || '',
@@ -98,6 +99,7 @@ export const uploadServiceImage = catchAsync(async (req, res) => {
   const updated = await Service.findByIdAndUpdate(service._id, {
     $set: { image: uploaded.secure_url, imagePublicId: uploaded.public_id },
   }, { new: true, runValidators: true }).populate('category');
+  await Skill.updateMany({ service: service._id }, { $set: { image: uploaded.secure_url, imagePublicId: uploaded.public_id } });
   if (service.imagePublicId && service.imagePublicId !== uploaded.public_id) {
     await deleteFromCloudinary(service.imagePublicId).catch(() => null);
   }
