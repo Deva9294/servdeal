@@ -171,8 +171,8 @@ export const syncCatalogue = async ({ connect = true } = {}) => {
       { upsert: true, returnDocument: 'after' }
     );
 
-    // Keep the worker skill picker on the exact same canonical 85-service list.
-    // Upsert by name first so existing worker skill references remain valid.
+    // Keep provider compatibility skill records aligned with the 85-service catalogue.
+    // Worker-only skills are synced separately below, preserving their existing IDs.
     await Skill.findOneAndUpdate(
       { name: svc.name },
       { $set: { name: svc.name, slug: svc.slug, service: service._id, category: primaryCatSlug, icon: svc.icon, isActive: service.isActive } },
