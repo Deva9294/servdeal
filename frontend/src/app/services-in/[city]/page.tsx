@@ -26,6 +26,11 @@ export async function generateMetadata({ params }: { params: Promise<{ city: str
   const city = CITIES.find((item) => item.slug === slug);
   if (!city) return { title: 'City not found' };
   const isSehore = slug === 'sehore';
+  const unavailableServiceSlugs = new Set([
+    'chimney-service', 'dishwasher-repair', 'geyser-repair', 'microwave-repair',
+    'refrigerator-repair', 'tablet-repair', 'tv-repair', 'game-console-repair',
+  ]);
+  const availableCatalogueServices = SERVICES.filter((service) => !unavailableServiceSlugs.has(service.slug));
   const title = `Home Services in ${city.name}, ${city.state}`;
   const description = isSehore
     ? 'Find home services in Sehore, MP. Browse services and check verified local provider availability on ServDeal.'
@@ -88,7 +93,7 @@ export default async function CityServicesPage({ params }: { params: Promise<{ c
       <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-2xl font-bold text-brand-navy">Browse home services in {city.name}</h2><p className="mt-1 text-sm text-slate-500">Catalogue and provider availability may vary by location.</p></div><Link href="/services" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-orange">All services <ArrowRight className="h-4 w-4" /></Link></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {SERVICES.map((service) => <Link key={service.slug} href={`/services/${service.slug}`} className="group rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:border-brand-orange/50 hover:shadow-lg"><div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-brand-navy group-hover:text-brand-orange">{service.name} in {city.name}</h3><p className="mt-1 text-sm text-slate-500">{service.description}</p></div><ArrowRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-brand-orange" /></div><p className="mt-4 text-sm font-semibold text-brand-orange">View service details</p></Link>)}
+          {availableCatalogueServices.map((service) => <Link key={service.slug} href={`/services/${service.slug}`} className="group rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:border-brand-orange/50 hover:shadow-lg"><div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-brand-navy group-hover:text-brand-orange">{service.name} in {city.name}</h3><p className="mt-1 text-sm text-slate-500">{service.description}</p></div><ArrowRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-brand-orange" /></div><p className="mt-4 text-sm font-semibold text-brand-orange">View service details</p></Link>)}
         </div>
       </section>
 
