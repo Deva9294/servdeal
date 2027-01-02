@@ -19,7 +19,7 @@ const NearbyMap = dynamic(
   { ssr: false }
 );
 
-type ActiveService = { _id: string; name: string; slug: string; icon?: string; basePrice: number; shortDescription?: string; description?: string };
+type ActiveService = { _id: string; name: string; slug: string; icon?: string; image?: string; basePrice: number; shortDescription?: string; description?: string };
 
 type NearbyProvider = {
   _id: string;
@@ -274,11 +274,11 @@ function BookForm() {
       <PageHeader title="Book Service" description="Select provider, schedule, pay and confirm" />
 
       <Card className="flex items-center gap-4 p-4">
-        <ServiceIcon name={service?.icon || 'Wrench'} className="bg-orange-100 text-brand-orange" />
+        {service?.image ? <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl"><img src={service.image} alt={service.name} className="h-full w-full object-cover" /></div> : <ServiceIcon name={service?.icon || 'Wrench'} className="bg-orange-100 text-brand-orange" />}
         <div>
           <p className="font-semibold text-brand-navy">{serviceLoading ? 'Loading service…' : service?.name || (slug ? 'Service unavailable' : 'Select a service')}</p>
-          <p className="text-lg font-bold text-brand-orange">{service ? formatCurrency(selectedQuote ? selectedQuote.serviceFee : service.basePrice) : '—'}</p>
-          <p className="text-xs text-slate-500">{selectedQuote ? 'Selected provider ka service fee' : 'Catalogue starting price · provider select karein for exact price'}</p>
+          <p className="text-lg font-bold text-brand-orange">{selectedQuote ? formatCurrency(selectedQuote.serviceFee) : 'Select provider to see price'}</p>
+          <p className="text-xs text-slate-500">{selectedQuote ? 'Selected provider ka own service fee' : 'Final price selected provider ke dashboard rate ke hisaab se hoga'}</p>
         </div>
       </Card>
 
