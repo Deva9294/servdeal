@@ -177,8 +177,7 @@ export const getNearbyWorkers = catchAsync(async (req, res) => {
     const dLng = toRad(workerLng - lng);
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat)) * Math.cos(toRad(workerLat)) * Math.sin(dLng / 2) ** 2;
     const distanceKm = 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-    const workerRadius = Math.min(20, Math.max(1, Number(worker.workingRadiusKm) || 20));
-    if (distanceKm > workerRadius) return null;
+    if (distanceKm > radiusKm) return null;
     const safe = worker.toObject();
     delete safe.liveLocation;
     return { ...safe, distanceKm: Math.round(distanceKm * 10) / 10, mapLocation: { lat: Number(workerLat.toFixed(2)), lng: Number(workerLng.toFixed(2)), precision: 'approximate' }, online: true };
