@@ -26,11 +26,6 @@ export async function generateMetadata({ params }: { params: Promise<{ city: str
   const city = CITIES.find((item) => item.slug === slug);
   if (!city) return { title: 'City not found' };
   const isSehore = slug === 'sehore';
-  const unavailableServiceSlugs = new Set([
-    'chimney-service', 'dishwasher-repair', 'geyser-repair', 'microwave-repair',
-    'refrigerator-repair', 'tablet-repair', 'tv-repair', 'game-console-repair',
-  ]);
-  const availableCatalogueServices = SERVICES.filter((service) => !unavailableServiceSlugs.has(service.slug));
   const title = `Home Services in ${city.name}, ${city.state}`;
   const description = isSehore
     ? 'Find home services in Sehore, MP. Browse services and check verified local provider availability on ServDeal.'
@@ -51,6 +46,11 @@ export default async function CityServicesPage({ params }: { params: Promise<{ c
   const city = CITIES.find((item) => item.slug === slug);
   if (!city) notFound();
   const isSehore = slug === 'sehore';
+  const unavailableServiceSlugs = new Set([
+    'chimney-service', 'dishwasher-repair', 'geyser-repair', 'microwave-repair',
+    'refrigerator-repair', 'tablet-repair', 'tv-repair', 'game-console-repair',
+  ]);
+  const availableCatalogueServices = SERVICES.filter((service) => !unavailableServiceSlugs.has(service.slug));
   const faqSchema = isSehore ? {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
