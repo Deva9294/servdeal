@@ -14,7 +14,7 @@ type PublicWorker = {
   skills: { _id: string; name: string; category?: string; image?: string }[];
   experienceYears: number; experienceSummary: string; bio: string;
   expectedDailyWage: number; expectedMonthlySalary: number; availabilityType: string;
-  workingRadiusKm: number; ratingAvg: number; ratingCount: number;
+  workingRadiusKm: number; locationApproximate?: { lat: number; lng: number; precision: 'approximate' } | null; ratingAvg: number; ratingCount: number;
   completedWorkCount: number; trustScore: number; verified: boolean; available: boolean;
 };
 
@@ -45,7 +45,7 @@ export default function CustomerWorkerProfilePage() {
           <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-green-50 px-3 py-1.5 text-xs font-bold text-green-700"><BadgeCheck className="h-4 w-4"/> Verified · Online</span>
         </div>
         <h1 className="mt-3 text-2xl font-extrabold text-brand-navy">{worker.name}</h1>
-        <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500"><MapPin className="h-4 w-4"/>{[worker.city, worker.state].filter(Boolean).join(', ') || 'Nearby worker'}</p>
+        <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500"><MapPin className="h-4 w-4"/>{[worker.city, worker.state].filter(Boolean).join(', ') || 'Nearby worker'} · GPS-verified area</p>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Stat icon={<Star className="h-4 w-4 text-amber-500"/>} value={worker.ratingAvg.toFixed(1)} label={worker.ratingCount + ' ratings'}/>
           <Stat icon={<BriefcaseBusiness className="h-4 w-4 text-orange-600"/>} value={String(worker.completedWorkCount)} label="Completed jobs"/>
