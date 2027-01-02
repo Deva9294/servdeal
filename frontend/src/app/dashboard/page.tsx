@@ -35,7 +35,7 @@ function getNearbyServices(providers: NearbyProvider[]) {
   for (const provider of providers || []) {
     for (const service of provider.services || []) {
       const configured = (provider.servicePricing || []).find((item) =>
-        String(item.service?._id || item.service || '') === String(service._id || '')
+        String(typeof item.service === 'string' ? item.service : item.service?._id || '') === String(service._id || '')
       );
       if (!configured || seen.has(service.slug)) continue;
       seen.add(service.slug);
