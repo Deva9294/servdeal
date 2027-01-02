@@ -27,7 +27,7 @@ export const registerWorker = catchAsync(async (req, res) => {
   const { skills, experienceYears, expectedDailyWage, expectedMonthlySalary, availabilityType, workingRadiusKm, location } = req.body;
   if (!Array.isArray(skills) || skills.length === 0) throw new AppError('Select at least one skill.', 400);
   const uniqueSkills = [...new Set(skills.map((value) => String(value)))];
-  const validSkills = await Skill.find({ _id: { $in: uniqueSkills }, isActive: true }).select('_id');
+  const validSkills = await Skill.find({ _id: { $in: uniqueSkills }, kind: 'worker', isActive: true }).select('_id');
   if (validSkills.length !== uniqueSkills.length) throw new AppError('One or more selected skills are not active in the master service catalogue.', 400);
   const worker = await Worker.create({
     user: req.user._id,
@@ -89,7 +89,7 @@ export const updateMyWorkerProfile = catchAsync(async (req, res) => {
   if (req.body.skills !== undefined) {
     if (!Array.isArray(req.body.skills)) throw new AppError('Skills must be an array.', 400);
     const uniqueSkills = [...new Set(req.body.skills.map((value) => String(value)))];
-    const validSkills = await Skill.find({ _id: { $in: uniqueSkills }, isActive: true }).select('_id');
+    const validSkills = await Skill.find({ _id: { $in: uniqueSkills }, kind: 'worker', isActive: true }).select('_id');
     if (validSkills.length !== uniqueSkills.length) throw new AppError('One or more selected skills are not active in the master service catalogue.', 400);
     worker.skills = validSkills.map((skill) => skill._id);
   }

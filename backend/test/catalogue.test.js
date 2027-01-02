@@ -26,3 +26,20 @@ test('every master service has a usable worker skill mapping', () => {
     assert.ok(service.icon);
   }
 });
+
+import { workerSkillCatalogue } from '../src/scripts/worker-skill-catalogue.js';
+
+test('worker catalogue contains exactly 68 unique skills across 7 categories', () => {
+  const skills = workerSkillCatalogue.flatMap(([category, ...names]) => names.map((name) => ({ category, name })));
+  assert.equal(workerSkillCatalogue.length, 7);
+  assert.equal(skills.length, 68);
+  assert.equal(new Set(skills.map((skill) => skill.name)).size, 68);
+  assert.ok(skills.every((skill) => skill.category && skill.name.trim()));
+});
+
+test('combined provider and worker catalogues contain 153 distinct entries', () => {
+  const { services } = getCatalogueDefinition();
+  const workerNames = workerSkillCatalogue.flatMap(([, ...names]) => names);
+  assert.equal(services.length + workerNames.length, 153);
+  assert.equal(workerNames.filter((name) => services.some((service) => service.name === name)).length, 0);
+});

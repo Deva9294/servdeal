@@ -29,5 +29,5 @@ export const listSkills = catchAsync(async (req, res) => {
   const workerSkills = await Skill.find({ kind: 'worker', isActive: true }).sort({ category: 1, name: 1 }).lean();
   const combined = requestedKind === 'worker' ? workerSkills : requestedKind === 'service' ? allSkills : [...allSkills, ...workerSkills];
   const skills = query ? combined.filter((skill) => skill.name.toLowerCase().includes(query) || skill.category.toLowerCase().includes(query)) : combined;
-  res.json({ success: true, count: skills.length, skills, workerCategories: [...new Set(workerSkills.map((skill) => skill.category))] });
+  res.json({ success: true, count: skills.length, providerServiceCount: allSkills.length, workerSkillCount: workerSkills.length, combinedCatalogueCount: allSkills.length + workerSkills.length, skills, workerCategories: [...new Set(workerSkills.map((skill) => skill.category))] });
 });

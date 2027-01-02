@@ -30,7 +30,7 @@ export default function WorkerPage() {
   const [locationUpdating, setLocationUpdating] = useState(false);
 
   const loadData = useCallback(async () => {
-    const skillsRes = await api.get('/skills');
+    const skillsRes = await api.get('/skills', { params: { kind: 'worker' } });
     setSkills(skillsRes.data.skills || []);
     let profileRes;
     try { profileRes = await api.get('/workers/me'); } catch { setData(null); return; }

@@ -29,7 +29,7 @@ export default function WorkerProfilePage() {
   const [documentType, setDocumentType] = useState('aadhaar');
   const [documentUploading, setDocumentUploading] = useState(false);
   useEffect(() => {
-    Promise.allSettled([api.get('/skills'), api.get('/workers/me')]).then(([skillsResult, profileResult]) => {
+    Promise.allSettled([api.get('/skills', { params: { kind: 'worker' } }), api.get('/workers/me')]).then(([skillsResult, profileResult]) => {
       if (skillsResult.status === 'fulfilled') setCatalogue(skillsResult.value.data.skills || []);
       else toast.error('Could not load the master service catalogue.');
       if (profileResult.status === 'fulfilled') { const worker = profileResult.value.data.worker; setSelectedSkills((worker?.skills || []).map((skill: { _id: string }) => skill._id)); setBio(worker?.bio || ''); setExperienceYears(String(worker?.experienceYears || 0)); setExperienceSummary(worker?.experienceSummary || ''); setDailyWage(String(worker?.expectedDailyWage || 0)); setTravelRange(String(worker?.workingRadiusKm || 10)); setAddress({ line1: worker?.address?.line1 || '', line2: worker?.address?.line2 || '', landmark: worker?.address?.landmark || '', city: worker?.address?.city || '', district: worker?.address?.district || '', state: worker?.address?.state || '', pincode: worker?.address?.pincode || '' }); setBank({ accountName: worker?.bankDetails?.accountName || '', accountNumber: '', ifsc: worker?.bankDetails?.ifsc || '', upiId: worker?.bankDetails?.upiId || '' }); }
@@ -135,7 +135,7 @@ export default function WorkerProfilePage() {
       </Card>
 
       <Card className="space-y-4 p-6">
-        <div><h3 className="font-semibold text-brand-navy">My Service Skills</h3><p className="mt-1 text-sm text-slate-500">Select from the same active 85-service master catalogue used across ServDeal.</p></div>
+        <div><h3 className="font-semibold text-brand-navy">My Service Skills</h3><p className="mt-1 text-sm text-slate-500">Select from the active 68-skill worker catalogue across 7 work categories.</p></div>
         <Input value={skillSearch} onChange={(e) => setSkillSearch(e.target.value)} placeholder="Search service skills" />
         <p className="text-xs text-slate-500">Selected: {selectedSkills.length} · Available: {catalogue.length}</p>
         <div className="flex max-h-64 flex-wrap gap-2 overflow-y-auto">

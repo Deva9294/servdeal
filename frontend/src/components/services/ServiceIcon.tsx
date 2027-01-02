@@ -7,7 +7,7 @@ import {
   Palette, Activity, TrendingUp, UtensilsCrossed, PartyPopper, Recycle,
   Pencil, Lock, Sofa, Battery, Fan, Printer, Dog, Shirt, PenTool, Scale,
   PanelsTopLeft, Grid3x3, Layers, CookingPot, Sprout, Tractor, Siren,
-  Briefcase, Building2, LucideIcon,
+  Briefcase, Building2, Users, Stethoscope, Baby, House, Warehouse, ShieldCheck, Leaf, CarFront, BusFront, HandHeart, Flower2, Drill, Waves, Footprints, TreeDeciduous, LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -20,7 +20,7 @@ const icons: Record<string, LucideIcon> = {
   Palette, Activity, TrendingUp, UtensilsCrossed, PartyPopper, Recycle,
   Pencil, Lock, Sofa, Battery, Fan, Printer, Dog, Shirt, PenTool, Scale,
   PanelsTopLeft, Grid3x3, Layers, CookingPot, Sprout, Tractor, Siren,
-  Briefcase, Building2,
+  Briefcase, Building2, Users, Stethoscope, Baby, House, Warehouse, ShieldCheck, Leaf, CarFront, BusFront, HandHeart, Flower2, Drill, Waves, Footprints, TreeDeciduous,
 };
 
 export function ServiceIcon({

@@ -41,18 +41,18 @@ export function WorkerServices() {
   const featuredSkills = skills.slice(0, 12);
 
   return (
-    <section aria-labelledby="worker-services-heading" className="bg-[#f7f8fb] py-9 sm:py-14">
+    <section aria-labelledby="worker-services-heading" className="bg-[#f5f7fb] py-8 sm:py-12">
       <div className="mx-auto max-w-7xl px-4 lg:px-6">
-        <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white p-5 shadow-[0_16px_45px_rgba(11,31,77,.06)] sm:p-8">
+        <div className="overflow-hidden rounded-[26px] border border-slate-200/80 bg-white p-5 shadow-[0_16px_45px_rgba(11,31,77,.07)] sm:p-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-orange-700"><Users className="h-4 w-4" /> ServDeal worker marketplace</p>
-              <h2 id="worker-services-heading" className="mt-2 text-2xl font-extrabold tracking-tight text-[#0b1f4d] sm:text-3xl">Find available workers near you</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Choose the work you need and discover available, admin-verified workers nearby.</p>
+              <h2 id="worker-services-heading" className="mt-2 text-2xl font-extrabold tracking-tight text-[#0b1f4d] sm:text-3xl">Find workers for every kind of work</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Choose a skill below to discover available, admin-verified workers near your location.</p>
               <div className="mt-3 flex flex-wrap gap-3 text-xs font-semibold text-slate-500">
                 <span className="inline-flex items-center gap-1"><ShieldCheck className="h-4 w-4 text-emerald-600" /> Verified profiles</span>
                 <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4 text-orange-600" /> Nearby worker discovery</span>
-                {!isLoading && !isError && <span>{skills.length} worker skills listed</span>}
+                {!isLoading && !isError && <span>{skills.length} worker skills across 7 categories</span>}
               </div>
             </div>
             <Link href="/workers/find" className="inline-flex w-fit shrink-0 items-center gap-2 rounded-xl bg-[#ff7a00] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-orange-700">Find workers <ArrowRight className="h-4 w-4" /></Link>
@@ -64,8 +64,8 @@ export function WorkerServices() {
             <>
               <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 {featuredSkills.map((skill, index) => (
-                  <Link key={skill._id} href={`/workers/find?skillId=${encodeURIComponent(skill._id)}`} className="group flex min-h-32 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-[#fbfcff] px-3 py-4 text-center transition hover:-translate-y-0.5 hover:border-orange-300 hover:bg-orange-50/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
-                    <ServiceIcon name={iconFor(skill)} className={`h-14 w-14 rounded-2xl ${['bg-sky-100 text-sky-700','bg-amber-100 text-amber-700','bg-emerald-100 text-emerald-700','bg-violet-100 text-violet-700','bg-rose-100 text-rose-700','bg-cyan-100 text-cyan-700'][index % 6]}`} iconClassName="h-7 w-7" />
+                  <Link key={skill._id} href={`/workers/find?skillId=${encodeURIComponent(skill._id)}`} className="group flex min-h-[150px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-[#fbfcff] px-3 py-4 text-center transition duration-200 hover:-translate-y-1 hover:border-orange-300 hover:bg-orange-50/70 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
+                    <ServiceIcon name={iconFor(skill)} className={`h-16 w-16 rounded-[20px] ${['bg-sky-100 text-sky-700','bg-amber-100 text-amber-700','bg-emerald-100 text-emerald-700','bg-violet-100 text-violet-700','bg-rose-100 text-rose-700','bg-cyan-100 text-cyan-700'][index % 6]}`} iconClassName="h-8 w-8" />
                     <strong className="mt-3 line-clamp-2 text-sm leading-5 text-slate-800">{skill.name}</strong>
                     <span className="mt-1 line-clamp-1 text-[11px] text-slate-500">{skill.category || 'Worker service'}</span>
                   </Link>
