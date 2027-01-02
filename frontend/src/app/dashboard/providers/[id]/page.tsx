@@ -15,7 +15,7 @@ type ProviderProfile = {
   shopName: string; shopPhoto: string; shopAddress: { line1?: string; city?: string; state?: string; pincode?: string };
   experienceYears: number; rating: number; reviewCount: number; completedJobs: number;
   totalJobRequests: number; acceptedJobs: number; bio: string; skills: string[];
-  categories: string[]; services: { _id: string; name: string; slug: string; basePrice?: number }[];
+  categories: string[]; services: { _id: string; name: string; slug: string; image?: string; basePrice?: number }[];
   servicePricing: { service: string; serviceFee: number; labourCharge: number }[];
   travelRatePerKm: number; labourCharge: number; verified: boolean; memberSince?: string;
 };
@@ -82,7 +82,7 @@ export default function CustomerProviderProfilePage() {
         {(profile.services || []).map((service) => {
           const pricing = priceFor(service._id);
           return <div key={service._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 p-3">
-            <div><p className="font-semibold text-slate-800">{service.name}</p><p className="mt-1 text-xs text-slate-500">Provider service fee {pricing ? formatCurrency(pricing.serviceFee) : 'Contact for price'} · Labour {pricing ? formatCurrency(pricing.labourCharge) : formatCurrency(profile.labourCharge)}</p></div>
+            <div className="flex min-w-0 items-center gap-3">{service.image && <img src={service.image} alt={service.name} className="h-12 w-12 shrink-0 rounded-lg object-cover" />}<div><p className="font-semibold text-slate-800">{service.name}</p><p className="mt-1 text-xs text-slate-500">Provider service fee {pricing ? formatCurrency(pricing.serviceFee) : 'Contact for price'} · Labour {pricing ? formatCurrency(pricing.labourCharge) : formatCurrency(profile.labourCharge)}</p></div></div>
             <Link href={`/dashboard/book?provider=${profile._id}&service=${service.slug}`}><Button size="sm" className="bg-brand-orange hover:bg-brand-orange/90">Book</Button></Link>
           </div>;
         })}
