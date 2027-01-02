@@ -11,6 +11,7 @@ import {
   buildPayuPayload,
   verifyPayuResponseHash,
   isPayuConfigured,
+  getPayuVerifyPaymentUrl,
 } from '../services/paymentService.js';
 import { getBookingPaymentFailurePatch, PAYU_RETRYABLE_STATUSES } from '../services/paymentStateService.js';
 import { creditProviderEarningForBooking } from '../services/providerEarningsService.js';
@@ -579,9 +580,7 @@ export const verifyBookingPaymentStatus = catchAsync(async (req, res) => {
     const command = 'verify_payment';
     const txnid = String(payment.gatewayOrderId);
     const hash = crypto.createHash('sha512').update([key, command, txnid, salt].join('|')).digest('hex');
-    const configuredBase = String(process.env.PAYU_BASE_URL || '').toLowerCase();
-    const isTest = process.env.PAYU_ENV === 'sandbox' || configuredBase.includes('test.payu.in');
-    const endpoint = isTest ? 'https://test.payu.in/merchant/postservice.php?form=2' : 'https://info.payu.in/merchant/postservice.php?form=2';
+    const endpoint = getPayuVerifyPaymentUrl();
     const form = new URLSearchParams({ key, command, var1: txnid, hash });
     const gatewayResponse = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString(), signal: AbortSignal.timeout(12000) });
     if (!gatewayResponse.ok) throw new AppError('PayU verification service is temporarily unavailable.', 502);
@@ -685,11 +684,7 @@ export const reconcileBookingPayment = catchAsync(async (req, res) => {
   const command = 'verify_payment';
   const txnid = String(payment.gatewayOrderId);
   const hash = crypto.createHash('sha512').update([key, command, txnid, salt].join('|')).digest('hex');
-  const configuredBase = String(process.env.PAYU_BASE_URL || '').toLowerCase();
-  const isTest = process.env.PAYU_ENV === 'sandbox' || configuredBase.includes('test.payu.in');
-  const endpoint = isTest
-    ? 'https://test.payu.in/merchant/postservice.php?form=2'
-    : 'https://info.payu.in/merchant/postservice.php?form=2';
+  const endpoint = getPayuVerifyPaymentUrl();
 
   const form = new URLSearchParams({ key, command, var1: txnid, hash });
   const gatewayResponse = await fetch(endpoint, {

@@ -44,6 +44,25 @@ export const getPayuActionUrl = (baseUrl = process.env.PAYU_BASE_URL, environmen
 
 const PAYU_ACTION_URL = getPayuActionUrl();
 
+
+/** Keep server-to-server verification on the same PayU environment as checkout. */
+export const isPayuSandbox = (environment = process.env.PAYU_ENV, baseUrl = process.env.PAYU_BASE_URL) => {
+  const env = String(environment || '').trim().toLowerCase();
+  if (['production', 'prod', 'live'].includes(env)) return false;
+  if (['sandbox', 'test', 'testing'].includes(env)) return true;
+  const base = String(baseUrl || '').trim().toLowerCase();
+  if (base.includes('test.payu.in')) return true;
+  if (base.includes('secure.payu.in') || base.includes('info.payu.in')) return false;
+  // Checkout defaults to PayU test.payu.in when no environment is specified.
+  return true;
+};
+
+export const getPayuVerifyPaymentUrl = (environment = process.env.PAYU_ENV, baseUrl = process.env.PAYU_BASE_URL) => (
+  isPayuSandbox(environment, baseUrl)
+    ? 'https://test.payu.in/merchant/postservice.php?form=2'
+    : 'https://info.payu.in/merchant/postservice.php?form=2'
+);
+
 export const isPayuConfigured = () => Boolean(getPayuKey() && getPayuSalt());
 
 const buildPayuHash = ({
