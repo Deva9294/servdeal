@@ -30,6 +30,8 @@ export default function AdminServicesPage() {
     },
   });
 
+  const { data: workerSkills = [] } = useQuery({ queryKey: ['admin-worker-skill-count'], queryFn: async () => { const response = await api.get('/skills', { params: { kind: 'worker' } }); return response.data.skills || []; } });
+
   const updateMutation = useMutation({
     mutationFn: async ({ id, update }: { id: string; update: { basePrice?: number; isActive?: boolean } }) => {
       const response = await api.patch(`/services/${id}`, update);
@@ -66,13 +68,13 @@ export default function AdminServicesPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-brand-navy">Master Service Catalogue</h1>
-        <p className="mt-1 text-sm text-slate-600">One catalogue powers customer discovery, provider selection and worker skills. Provider-specific service prices remain in the Provider dashboard.</p>
+        <p className="mt-1 text-sm text-slate-600">The catalogue contains 85 provider services and 68 worker-only skills (153 total entries). Provider-specific service prices remain in the Provider dashboard.</p>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="p-4"><p className="text-xs text-slate-500">Total services</p><p className="text-2xl font-bold">{services.length}</p></Card>
+        <Card className="p-4"><p className="text-xs text-slate-500">Provider services</p><p className="text-2xl font-bold">{services.length}</p></Card>
         <Card className="p-4"><p className="text-xs text-slate-500">Active</p><p className="text-2xl font-bold text-green-700">{services.filter((s) => s.isActive).length}</p></Card>
         <Card className="p-4"><p className="text-xs text-slate-500">Inactive</p><p className="text-2xl font-bold">{services.filter((s) => !s.isActive).length}</p></Card>
-        <Card className="p-4"><p className="text-xs text-slate-500">Worker skills</p><p className="text-2xl font-bold">85</p></Card>
+        <Card className="p-4"><p className="text-xs text-slate-500">Worker skills</p><p className="text-2xl font-bold">{workerSkills.length}</p></Card>
       </div>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -80,7 +82,7 @@ export default function AdminServicesPage() {
       </div>
       {isLoading ? <p className="text-sm text-slate-500">Loading catalogue…</p> : (
         <Card className="overflow-hidden">
-          <div className="flex items-center justify-between border-b p-4"><h2 className="font-semibold">All catalogue services</h2><span className="text-sm text-slate-500">{visible.length} shown</span></div>
+          <div className="flex items-center justify-between border-b p-4"><h2 className="font-semibold">All provider services</h2><span className="text-sm text-slate-500">{visible.length} shown</span></div>
           <div className="divide-y">
             {visible.map((service) => (
               <div key={service._id} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_150px_auto] sm:items-center">
