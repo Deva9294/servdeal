@@ -26,7 +26,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const provider = await getProvider(id);
   if (!provider) return { title: 'Provider profile not found' };
-  const title = `${provider.shopName || provider.name} | Verified ServDeal Professional`;
+  const verificationLabel = provider.verified ? 'Verified ServDeal Professional' : 'ServDeal Professional';
+  const title = `${provider.shopName || provider.name} | ${verificationLabel}`;
   const description = `View services, experience, ratings and contact details for ${provider.shopName || provider.name} on ServDeal.`;
   return {
     title, description,
@@ -51,7 +52,7 @@ export default async function PublicProviderPage({ params }: { params: Promise<{
             {provider.avatar || provider.shopPhoto ? <img src={provider.avatar || provider.shopPhoto} alt={provider.name} className="h-full w-full object-cover" /> : provider.name.slice(0, 1).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800"><ShieldCheck className="h-3.5 w-3.5" /> ServDeal Verified</span><span className="inline-flex items-center gap-1 text-sm text-slate-600"><Star className="h-4 w-4 fill-amber-400 text-amber-400" /> {Number(provider.rating || 0).toFixed(1)} ({provider.reviewCount || 0} reviews)</span></div>
+            <div className="flex flex-wrap items-center gap-2"><span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${provider.verified ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>{provider.verified && <ShieldCheck className="h-3.5 w-3.5" />} {provider.verified ? 'ServDeal Verified' : 'ServDeal Professional'}</span><span className="inline-flex items-center gap-1 text-sm text-slate-600"><Star className="h-4 w-4 fill-amber-400 text-amber-400" /> {Number(provider.rating || 0).toFixed(1)} ({provider.reviewCount || 0} reviews)</span></div>
             <h1 className="mt-3 text-3xl font-extrabold text-brand-navy sm:text-4xl">{provider.shopName || provider.name}</h1>
             <p className="mt-1 text-sm text-slate-600">{provider.name} · {provider.experienceYears || 0} years experience</p>
             {address && <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><MapPin className="h-4 w-4" /> {address}</p>}
