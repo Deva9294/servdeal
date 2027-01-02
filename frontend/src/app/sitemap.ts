@@ -15,7 +15,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // Expand this list only after operations confirm active provider coverage in a new city.
   const citySlugs = ['rehti', 'sehore'];
 
-  // These legacy catalogue slugs currently return 404 from the live service API.
+  // These catalogue slugs currently resolve to Service Not Found on the live site.
   // Keep them out of the XML sitemap until the corresponding services are active.
   const unavailableServiceSlugs = new Set([
     'chimney-service',
@@ -23,6 +23,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     'geyser-repair',
     'microwave-repair',
     'refrigerator-repair',
+    'tablet-repair',
+    'tv-repair',
   ]);
 
   return [
