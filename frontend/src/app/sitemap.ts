@@ -15,6 +15,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // Expand this list only after operations confirm active provider coverage in a new city.
   const citySlugs = ['rehti', 'sehore'];
 
+  // These legacy catalogue slugs currently return 404 from the live service API.
+  // Keep them out of the XML sitemap until the corresponding services are active.
+  const unavailableServiceSlugs = new Set([
+    'chimney-service',
+    'dishwasher-repair',
+    'geyser-repair',
+    'microwave-repair',
+    'refrigerator-repair',
+  ]);
+
   return [
     ...staticPages.map((path) => ({
       url: path ? `${base}/${path}` : base,
@@ -26,7 +36,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'weekly' as const,
       priority: city === 'sehore' ? 0.8 : 0.65,
     })),
-    ...SERVICES.map((service) => ({
+    ...SERVICES.filter((service) => !unavailableServiceSlugs.has(service.slug)).map((service) => ({
       url: `${base}/services/${service.slug}`,
       changeFrequency: 'weekly' as const,
       priority: 0.8,
