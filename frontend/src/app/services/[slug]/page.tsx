@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const service = await getService(slug);
   if (!service) return { title: 'Service Not Found' };
   return {
-    title: `${service.name} | ServDeal`,
+    title: service.name,
     alternates: { canonical: `/services/${slug}` },
     description: `Explore ${service.name} on ServDeal. Check active local professional availability, service scope and provider-specific pricing before booking.`,
   };
