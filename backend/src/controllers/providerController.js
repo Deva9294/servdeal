@@ -557,7 +557,7 @@ export const getPublicProviderProfile = catchAsync(async (req, res) => {
     verificationStatus: 'verified',
   })
     .populate('user', 'name phone avatar')
-    .populate('services', 'name slug icon color basePrice')
+    .populate('services', 'name slug icon color basePrice image')
     .select('fullName shopName shopAddress user services categories experienceYears rating reviewCount completedJobs totalJobRequests acceptedJobs bio skills profilePicture shopPhoto verificationStatus availability servicePricing travelRatePerKm labourCharge createdAt')
     .lean();
 
