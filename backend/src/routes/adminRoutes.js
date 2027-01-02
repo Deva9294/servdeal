@@ -36,6 +36,7 @@ router.patch('/provider-payouts/:id/release', payout.releaseProviderPayout);
 router.patch('/provider-payouts/:id/reject', payout.rejectProviderPayout);
 router.get('/workers', adminWorker.getPendingWorkers);
 router.patch('/workers/:id/verify', adminWorker.reviewWorker);
+router.patch('/workers/:id/location/review', adminWorker.reviewWorkerLocation);
 router.get('/worker-payouts', workerPayout.getAdminWorkerPayouts);
 router.patch('/worker-payouts/:id/release', workerPayout.releaseWorkerPayout);
 router.patch('/worker-payouts/:id/reject', workerPayout.rejectWorkerPayout);
