@@ -179,10 +179,10 @@ export default function CustomerDashboard() {
                 <Input placeholder="Search for a service..." value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} className="pl-10" />
                 {serviceSearch.trim().length >= 2 && (
                   <div className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-xl border bg-white shadow-lg">
-                    {matchingServices.length ? matchingServices.map((service: { slug: string; name: string; basePrice: number }) => (
+                    {matchingServices.length ? matchingServices.map((service: { slug: string; name: string; basePrice: number; image?: string }) => (
                       <Link key={service.slug} href={'/services/' + service.slug} onClick={() => setServiceSearch('')} className="block border-b px-4 py-3 text-sm last:border-0 hover:bg-orange-50">
-                        <span className="font-semibold text-brand-navy">{service.name}</span>
-                        <span className="ml-2 text-xs text-slate-500">From {formatCurrency(service.basePrice)}</span>
+                        <span className="inline-flex items-center gap-2 font-semibold text-brand-navy">{service.image && <img src={service.image} alt="" className="h-8 w-8 rounded-md object-cover" />}{service.name}</span>
+                        
                       </Link>
                     )) : <p className="px-4 py-3 text-sm text-slate-500">No matching services found.</p>}
                   </div>
@@ -214,9 +214,9 @@ export default function CustomerDashboard() {
         <div>
           <h2 className="mb-4 font-semibold text-brand-navy">What would you like to book?</h2>
           <div className="flex gap-3 overflow-x-auto pb-2">
-            {(activeServices as { _id: string; slug: string; name: string; icon?: string; color?: string }[]).slice(0, 6).map((s) => (
+            {(activeServices as { _id: string; slug: string; name: string; icon?: string; color?: string; image?: string }[]).slice(0, 6).map((s) => (
               <Link key={s._id} href={`/services/${s.slug}`} className="flex shrink-0 flex-col items-center gap-2">
-                <ServiceIcon name={s.icon || 'Wrench'} className={s.color || 'bg-orange-100 text-brand-orange'} />
+                {s.image ? <img src={s.image} alt={s.name} className="h-14 w-14 rounded-2xl object-cover" /> : <ServiceIcon name={s.icon || 'Wrench'} className={s.color || 'bg-orange-100 text-brand-orange'} />}
                 <span className="text-xs font-medium text-center">{s.name}</span>
               </Link>
             ))}
