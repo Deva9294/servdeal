@@ -14,7 +14,6 @@ Disallow: /forgot-password
 Disallow: /reset-password
 Disallow: /api/
 
-Host: https://servdeal.in
 Sitemap: https://servdeal.in/sitemap.xml
 `;
 
