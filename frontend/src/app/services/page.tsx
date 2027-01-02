@@ -25,12 +25,12 @@ async function getCatalogue() {
 
 export const metadata: Metadata = {
   title: 'All Services',
-  description: `Browse active local services in ${BRAND.defaultCity}. Compare available professionals and review their individual prices before booking.`,
+  description: `Browse active local services in ${BRAND.defaultCity}. Compare available professionals and review their individual prices before booking.`.replace(/\.{2,}/g, '.'),
   keywords: ['home services', 'AC repair', 'electrician', 'plumber', 'cleaning', 'construction', 'ServDeal', 'Rehti', 'Sehore'],
   alternates: { canonical: '/services' },
   openGraph: {
     title: `All Services | ${BRAND.name}`,
-    description: `Browse active services in ${BRAND.defaultCity}. Compare professionals and review provider-specific pricing.`,
+    description: `Browse active services in ${BRAND.defaultCity}. Compare professionals and review provider-specific pricing.`.replace(/\.{2,}/g, '.'),
     url: '/services',
   },
 };
@@ -100,14 +100,10 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
                 className="group rounded-2xl bg-white p-5 card-shadow border border-slate-100 transition hover:-translate-y-1 hover:border-brand-orange/30"
               >
                 <ServiceIcon name={service.icon || "Wrench"} className={service.color || "bg-orange-100 text-brand-orange"} />
-                <h2 className="mt-4 font-semibold text-brand-navy group-hover:text-brand-orange">
-                  {service.name}
-                </h2>
+                <h2 className="mt-4 font-semibold text-brand-navy">{service.name}</h2>
                 <p className="mt-1 text-sm text-slate-600 line-clamp-2">{service.shortDescription || service.description || ''}</p>
                 <div className="mt-3 flex items-center justify-between">
-                  <span className="text-sm font-semibold text-brand-orange">
-                    View service details →
-                  </span>
+                  <span className="text-sm font-semibold text-brand-orange">View service details →</span>
                 </div>
               </Link>
             ))}
