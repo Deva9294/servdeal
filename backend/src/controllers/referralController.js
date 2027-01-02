@@ -62,6 +62,14 @@ const commitReferralCredit = async ({ referrerId, refereeId, code, amount, trigg
       }], { session });
       reward = created[0];
     });
+  } catch (error) {
+    // A concurrent retry may win the unique (referee, trigger) index after
+    // this transaction has already checked for an existing reward. The
+    // losing request must resolve to that committed reward, not fail the
+    // payment reconciliation that invoked it.
+    if (error?.code !== 11000) throw error;
+    reward = await ReferralReward.findOne({ referee: refereeId, trigger });
+    if (!reward) throw error;
   } finally {
     await session.endSession();
   }
