@@ -13,7 +13,7 @@ type WorkerProfile = {
   _id: string; skills: Skill[]; experienceYears: number; expectedDailyWage: number;
   expectedMonthlySalary?: number; verificationStatus: string; availableForWork: boolean;
   workingRadiusKm: number; ratingAvg?: number; ratingCount?: number; completedWorkCount?: number;
-  location?: { coordinates?: [number, number] }; address?: { city?: string; state?: string };
+  location?: { coordinates?: [number, number] }; pendingLocation?: { coordinates?: [number, number] }; locationVerificationStatus?: string; locationVerifiedAt?: string | null; address?: { city?: string; state?: string };
   kycDocuments?: { type: string; status: string }[]; bankDetails?: { verificationStatus?: string };
 };
 type DashboardData = { worker: WorkerProfile; wallet?: { balance: number; transactions: { transactionId: string; amount: number; type: string; status: string; description?: string; createdAt: string }[] } };
@@ -24,7 +24,7 @@ export default function WorkerPage() {
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [experienceYears, setExperienceYears] = useState('1');
   const [expectedDailyWage, setExpectedDailyWage] = useState('800');
-  const [workingRadiusKm, setWorkingRadiusKm] = useState('10');
+  const [workingRadiusKm, setWorkingRadiusKm] = useState('20');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [locationUpdating, setLocationUpdating] = useState(false);
@@ -39,10 +39,11 @@ export default function WorkerPage() {
     setSelectedSkills((payload.worker.skills || []).map((skill) => skill._id));
     setExperienceYears(String(payload.worker.experienceYears ?? 0));
     setExpectedDailyWage(String(payload.worker.expectedDailyWage ?? 0));
-    setWorkingRadiusKm(String(payload.worker.workingRadiusKm ?? 10));
+    setWorkingRadiusKm(String(payload.worker.workingRadiusKm ?? 20));
   }, []);
 
   useEffect(() => { loadData().catch(() => toast.error('Could not load worker dashboard.')).finally(() => setLoading(false)); }, [loadData]);
+
 
   const getGps = () => new Promise<GeolocationPosition>((resolve, reject) => {
     if (!navigator.geolocation) return reject(new Error('GPS is not supported on this device.'));
@@ -57,7 +58,7 @@ export default function WorkerPage() {
       const pos = await getGps();
       await api.patch('/workers/me', { location: { type: 'Point', coordinates: [pos.coords.longitude, pos.coords.latitude] } });
       await loadData();
-      toast.success('GPS location updated.');
+      toast.success('GPS submitted. Admin approval is required before you appear in Find Worker.');
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
       toast.error(e.response?.data?.message || (err instanceof Error ? err.message : 'GPS update failed.'));
@@ -93,7 +94,7 @@ export default function WorkerPage() {
   };
 
   if (loading) return <div className="p-6 text-sm text-slate-500">Loading your Worker workspace...</div>;
-  if (!data) return <Card className="space-y-5 p-6"><h1 className="text-xl font-bold text-brand-navy">Create your Worker profile</h1><p className="text-sm text-slate-500">Select your work skills, experience, expected wage and travel range. GPS is required to discover nearby work.</p><div className="flex flex-wrap gap-2">{skills.map((skill) => { const active = selectedSkills.includes(skill._id); return <button key={skill._id} type="button" onClick={() => setSelectedSkills((old) => active ? old.filter((id) => id !== skill._id) : [...old, skill._id])} className={'rounded-full border px-3 py-2 text-sm ' + (active ? 'border-brand-orange bg-orange-50 text-brand-orange' : 'border-slate-200')}>{skill.name}</button>; })}</div><div className="grid gap-3 sm:grid-cols-3"><label className="text-sm">Experience years<input className="mt-1 w-full rounded-xl border p-2" type="number" value={experienceYears} onChange={(e) => setExperienceYears(e.target.value)} /></label><label className="text-sm">Daily wage ₹<input className="mt-1 w-full rounded-xl border p-2" type="number" value={expectedDailyWage} onChange={(e) => setExpectedDailyWage(e.target.value)} /></label><label className="text-sm">Travel range km<input className="mt-1 w-full rounded-xl border p-2" type="number" min="1" max="100" value={workingRadiusKm} onChange={(e) => setWorkingRadiusKm(e.target.value)} /></label></div><Button onClick={createProfile} disabled={selectedSkills.length === 0}>Create worker profile using GPS</Button></Card>;
+  if (!data) return <Card className="space-y-5 p-6"><h1 className="text-xl font-bold text-brand-navy">Create your Worker profile</h1><p className="text-sm text-slate-500">Select your work skills, experience, expected wage and travel range. GPS is required to discover nearby work.</p><div className="flex flex-wrap gap-2">{skills.map((skill) => { const active = selectedSkills.includes(skill._id); return <button key={skill._id} type="button" onClick={() => setSelectedSkills((old) => active ? old.filter((id) => id !== skill._id) : [...old, skill._id])} className={'rounded-full border px-3 py-2 text-sm ' + (active ? 'border-brand-orange bg-orange-50 text-brand-orange' : 'border-slate-200')}>{skill.name}</button>; })}</div><div className="grid gap-3 sm:grid-cols-3"><label className="text-sm">Experience years<input className="mt-1 w-full rounded-xl border p-2" type="number" value={experienceYears} onChange={(e) => setExperienceYears(e.target.value)} /></label><label className="text-sm">Daily wage ₹<input className="mt-1 w-full rounded-xl border p-2" type="number" value={expectedDailyWage} onChange={(e) => setExpectedDailyWage(e.target.value)} /></label><label className="text-sm">Travel range km<input className="mt-1 w-full rounded-xl border p-2" type="number" min="1" max="20" value={workingRadiusKm} onChange={(e) => setWorkingRadiusKm(e.target.value)} /></label></div><Button onClick={createProfile} disabled={selectedSkills.length === 0}>Create worker profile using GPS</Button></Card>;
 
   const worker = data.worker;
   const balance = data.wallet?.balance || 0;
@@ -110,7 +111,7 @@ export default function WorkerPage() {
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <span className={worker.availableForWork ? 'rounded-full bg-emerald-400/20 px-3 py-1.5 text-sm font-semibold text-emerald-200' : 'rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold text-white/70'}>{worker.availableForWork ? '● ONLINE — Available for work' : '○ OFFLINE — Hidden from new work'}</span>
-          <Button onClick={toggleOnline} className="bg-brand-orange text-white hover:bg-orange-600">{worker.availableForWork ? 'Go Offline' : 'Go Online'}</Button>
+          <Button onClick={toggleOnline} disabled={!worker.availableForWork && (worker.verificationStatus !== 'verified' || worker.locationVerificationStatus !== 'verified')} className="bg-brand-orange text-white hover:bg-orange-600">{worker.availableForWork ? 'Go Offline' : 'Go Online'}</Button>
           <Link href="/worker/jobs" className="inline-flex items-center gap-1 rounded-xl border border-white/25 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">Find jobs <ArrowUpRight className="h-4 w-4" /></Link>
         </div>
       </section>
@@ -138,15 +139,15 @@ export default function WorkerPage() {
 
         <Card className="space-y-4 p-5 sm:p-6">
           <div className="flex items-center gap-2"><MapPin className="h-5 w-5 text-brand-orange" /><h2 className="font-bold text-brand-navy">Work location & travel</h2></div>
-          <p className="text-sm text-slate-500">Your current GPS is used to find suitable nearby work within your selected travel range.</p>
-          <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Preferred work area</p><p className="mt-1 font-semibold text-brand-navy">{worker.address?.city || 'City not added'}{worker.address?.state ? ', ' + worker.address.state : ''}</p><p className="mt-2 text-xs text-slate-500">Search radius</p><p className="font-semibold text-brand-navy">{worker.workingRadiusKm || 10} km</p><p className="mt-2 text-xs text-slate-500">GPS status: {worker.location?.coordinates ? 'Location saved' : 'Not set'}</p></div>
+          <p className="text-sm text-slate-500">Submit your GPS for Admin approval. Only verified workers who are online and sending a recent location appear in customer Find Worker.</p>
+          <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Preferred work area</p><p className="mt-1 font-semibold text-brand-navy">{worker.address?.city || 'City not added'}{worker.address?.state ? ', ' + worker.address.state : ''}</p><p className="mt-2 text-xs text-slate-500">Search radius</p><p className="font-semibold text-brand-navy">{worker.workingRadiusKm || 20} km</p><p className="mt-2 text-xs text-slate-500">GPS approval: <strong className="capitalize">{worker.locationVerificationStatus || 'pending'}</strong></p><p className="mt-1 text-xs text-slate-500">Submitted GPS: {worker.pendingLocation?.coordinates ? 'Awaiting Admin review' : worker.location?.coordinates ? 'Approved' : 'Not submitted'}</p></div>
           <Button variant="outline" onClick={updateGps} disabled={locationUpdating} className="w-full"><Navigation className="mr-2 h-4 w-4" />{locationUpdating ? 'Updating GPS...' : 'Refresh current GPS'}</Button>
-          <p className="text-xs text-slate-500">GPS access is requested only when you choose to update your location.</p>
+          <p className="text-xs text-slate-500">GPS access is requested when you refresh location. When online, this dashboard sends a location heartbeat every minute. If heartbeats stop for 5 minutes, you are automatically hidden from Find Worker results.</p>
         </Card>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <Card className="p-5 sm:p-6"><div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-brand-orange" /><h2 className="font-bold text-brand-navy">Profile & KYC status</h2></div><div className="mt-4 space-y-3 text-sm"><div className="flex justify-between"><span className="text-slate-500">Worker verification</span><span className="font-semibold capitalize">{worker.verificationStatus || 'pending'}</span></div><div className="flex justify-between"><span className="text-slate-500">KYC documents approved</span><span className="font-semibold">{approvedKyc}/{totalKyc}</span></div><div className="flex justify-between"><span className="text-slate-500">Bank verification</span><span className="font-semibold capitalize">{worker.bankDetails?.verificationStatus || 'not submitted'}</span></div></div><Link href="/worker/profile"><Button variant="outline" className="mt-5 w-full">Complete profile & documents</Button></Link></Card>
+        <Card className="p-5 sm:p-6"><div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-brand-orange" /><h2 className="font-bold text-brand-navy">Profile & KYC status</h2></div><div className="mt-4 space-y-3 text-sm"><div className="flex justify-between"><span className="text-slate-500">Worker verification</span><span className="font-semibold capitalize">{worker.verificationStatus || 'pending'}</span></div><div className="flex justify-between"><span className="text-slate-500">GPS location approval</span><span className="font-semibold capitalize">{worker.locationVerificationStatus || 'pending'}</span></div><div className="flex justify-between"><span className="text-slate-500">KYC documents approved</span><span className="font-semibold">{approvedKyc}/{totalKyc}</span></div><div className="flex justify-between"><span className="text-slate-500">Bank verification</span><span className="font-semibold capitalize">{worker.bankDetails?.verificationStatus || 'not submitted'}</span></div></div><Link href="/worker/profile"><Button variant="outline" className="mt-5 w-full">Complete profile & documents</Button></Link></Card>
         <Card className="p-5 sm:p-6"><div className="flex items-center gap-2"><FileBadge className="h-5 w-5 text-brand-orange" /><h2 className="font-bold text-brand-navy">Experience certificates</h2></div><p className="mt-2 text-sm text-slate-500">Download a ServDeal work experience record when your profile meets the selected duration.</p><div className="mt-4 grid grid-cols-2 gap-2">{[['6 Months','6-months'],['1 Year','1-year'],['5 Years','5-years'],['10 Years','10-years']].map(([label, period]) => <a key={period} href={'/api/v1/workers/certificates/' + period} className="rounded-xl border border-slate-200 px-3 py-2 text-center text-sm font-semibold text-brand-navy hover:border-brand-orange">{label}</a>)}</div></Card>
       </div>
 

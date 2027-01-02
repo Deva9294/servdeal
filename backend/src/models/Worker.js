@@ -17,7 +17,18 @@ const workerSchema = new mongoose.Schema(
     kycDocuments: [{ type: { type: String, enum: ['aadhaar', 'pan', 'photo', 'address-proof', 'skill-certificate', 'other'], required: true }, url: { type: String, required: true }, lastFour: { type: String, maxlength: 4, default: '' }, status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' }, rejectionReason: { type: String, maxlength: 300, default: '' }, uploadedAt: { type: Date, default: Date.now } }],
     bankDetails: { accountName: { type: String, trim: true, maxlength: 100, default: '' }, accountNumber: { type: String, select: false, default: '' }, ifsc: { type: String, uppercase: true, trim: true, default: '' }, upiId: { type: String, trim: true, default: '' }, verificationStatus: { type: String, enum: ['not-submitted', 'pending', 'verified', 'rejected'], default: 'not-submitted' } },
     locationUpdatedAt: { type: Date, default: null },
-    lastOnlineAt: { type: Date, default: null },
+    locationVerificationStatus: { type: String, enum: ['pending', 'verified', 'rejected'], default: 'pending', index: true },
+    locationVerifiedAt: { type: Date, default: null },
+    locationVerifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    pendingLocation: {
+      type: { type: String, enum: ['Point'] },
+      coordinates: { type: [Number], default: undefined },
+    },
+    liveLocation: {
+      type: { type: String, enum: ['Point'] },
+      coordinates: { type: [Number], default: undefined },
+    },
+    lastOnlineAt: { type: Date, default: null, index: true },
     expectedDailyWage: { type: Number, default: 0, min: 0 },
     expectedMonthlySalary: { type: Number, default: 0, min: 0 },
     availabilityType: {
@@ -27,7 +38,7 @@ const workerSchema = new mongoose.Schema(
     },
     availableForWork: { type: Boolean, default: true },
     availability: { type: mongoose.Schema.Types.Mixed, default: {} },
-    workingRadiusKm: { type: Number, default: 10, min: 1, max: 100 },
+    workingRadiusKm: { type: Number, default: 20, min: 1, max: 20 },
     location: {
       type: { type: String, enum: ['Point'] },
       coordinates: { type: [Number], default: undefined }, // populated only from worker-approved GPS
@@ -60,6 +71,8 @@ const workerSchema = new mongoose.Schema(
 );
 
 workerSchema.index({ location: '2dsphere' });
+workerSchema.index({ pendingLocation: '2dsphere' });
+workerSchema.index({ liveLocation: '2dsphere' });
 workerSchema.index({ skills: 1, availableForWork: 1 });
 
 export default mongoose.model('Worker', workerSchema);

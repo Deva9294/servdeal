@@ -26,5 +26,6 @@ router.post('/me/payouts', protect, restrictTo('worker'), payout.requestWorkerPa
 router.patch('/me', protect, restrictTo('worker'), ctrl.updateMyWorkerProfile);
 router.post('/documents', protect, restrictTo('worker'), upload.single('document'), ctrl.uploadWorkerDocument);
 router.patch('/availability', protect, restrictTo('worker'), ctrl.toggleAvailability);
+router.post('/location/heartbeat', protect, restrictTo('worker'), ctrl.heartbeatWorkerLocation);
 
 export default router;

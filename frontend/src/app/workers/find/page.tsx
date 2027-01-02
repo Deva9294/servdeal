@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { BRAND } from '@/lib/constants';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import NearbyWorkersMap from '@/components/workers/NearbyWorkersMap';
 import toast from 'react-hot-toast';
 import { MapPin, Search, Star, ShieldCheck, UserRound, ArrowRight } from 'lucide-react';
 
@@ -24,6 +25,8 @@ type Worker = {
   ratingCount?: number;
   completedWorkCount?: number;
   distanceKm?: number;
+  mapLocation?: { lat: number; lng: number; precision: 'approximate' };
+  online?: boolean;
   bio?: string;
 };
 type Coordinates = { lat: number; lng: number };
@@ -187,7 +190,8 @@ function FindWorkersContent() {
             <div className="mt-4 grid grid-cols-2 gap-2"><Link href={`/dashboard/workers/${worker._id}`} className="inline-flex items-center justify-center rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-brand-navy hover:bg-slate-50">View profile</Link><Button onClick={() => openHire(worker)} className="w-full bg-orange-600 hover:bg-orange-700">Request worker</Button></div>
           </Card>)}
         </div>}
-        {coords && !loading && visibleWorkers.length === 0 && <Card className="mt-5 p-8 text-center"><Search className="mx-auto h-9 w-9 text-slate-300" /><p className="mt-3 font-semibold text-brand-navy">No workers found for this search</p><p className="mt-1 text-sm text-slate-500">Try another skill or check again later.</p></Card>}
+        {coords && !loading && visibleWorkers.length === 0 && <Card className="mt-5 p-8 text-center"><Search className="mx-auto h-9 w-9 text-slate-300" /><p className="mt-3 font-semibold text-brand-navy">No online verified workers found</p><p className="mt-1 text-sm text-slate-500">Only active, GPS-approved workers currently online within 20 km are shown. Try another skill or check again later.</p></Card>}
+        {coords && !loading && <NearbyWorkersMap center={coords} workers={visibleWorkers} />}
       </div>
 
       {selectedWorker && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4" onClick={() => setSelectedWorker(null)}>

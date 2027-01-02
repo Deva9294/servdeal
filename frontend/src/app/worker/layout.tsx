@@ -56,6 +56,36 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
     staleTime: 5000,
     retry: 1,
   });
+  const { data: workerPresence } = useQuery({
+    queryKey: ['worker-location-presence'],
+    queryFn: async () => {
+      const response = await api.get('/workers/me');
+      return response.data.worker as { availableForWork?: boolean; locationVerificationStatus?: string };
+    },
+    enabled: !isInitializing && isLoggedIn && user?.role === 'worker',
+    refetchInterval: 30_000,
+    staleTime: 10_000,
+  });
+
+  useEffect(() => {
+    if (!workerPresence?.availableForWork || workerPresence.locationVerificationStatus !== 'verified') return;
+    const heartbeat = () => {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          void api.post('/workers/location/heartbeat', {
+            location: { type: 'Point', coordinates: [position.coords.longitude, position.coords.latitude] },
+          }).catch(() => undefined);
+        },
+        () => undefined,
+        { enableHighAccuracy: true, timeout: 12_000, maximumAge: 30_000 },
+      );
+    };
+    heartbeat();
+    const timer = window.setInterval(heartbeat, 60_000);
+    return () => window.clearInterval(timer);
+  }, [workerPresence?.availableForWork, workerPresence?.locationVerificationStatus]);
+
   const workerNavItems = navItems.map((item) => item.href === '/worker/jobs'
     ? { ...item, badge: availableJobCount }
     : item);
@@ -74,7 +104,7 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
           name: displayName,
           role: 'Skilled Worker',
           avatar: user?.avatar,
-          isOnline: true,
+          isOnline: Boolean(workerPresence?.availableForWork && workerPresence?.locationVerificationStatus === 'verified'),
         }}
       />
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">

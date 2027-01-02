@@ -11,9 +11,11 @@ export const getPublicWorkerProfile = catchAsync(async (req, res) => {
   const worker = await Worker.findOne({
     _id: req.params.id,
     verificationStatus: 'verified',
+    locationVerificationStatus: 'verified',
     availableForWork: true,
+    lastOnlineAt: { $gte: new Date(Date.now() - 5 * 60 * 1000) },
   })
-    .select('user skills experienceYears experienceSummary completedWorkCount bio profilePicture expectedDailyWage expectedMonthlySalary availabilityType workingRadiusKm ratingAvg ratingCount trustScore verificationStatus address.city address.state createdAt')
+    .select('user skills experienceYears experienceSummary completedWorkCount bio profilePicture expectedDailyWage expectedMonthlySalary availabilityType workingRadiusKm ratingAvg ratingCount trustScore verificationStatus location address.city address.state createdAt')
     .populate('user', 'name avatar city state')
     .populate('skills', 'name category kind image')
     .lean();
@@ -41,6 +43,7 @@ export const getPublicWorkerProfile = catchAsync(async (req, res) => {
       trustScore: Number(worker.trustScore || 0),
       verified: true,
       available: true,
+      locationApproximate: worker.location?.coordinates?.length === 2 ? { lat: Number(Number(worker.location.coordinates[1]).toFixed(2)), lng: Number(Number(worker.location.coordinates[0]).toFixed(2)), precision: 'approximate' } : null,
       memberSince: worker.createdAt,
     },
   });
