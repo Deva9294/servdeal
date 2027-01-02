@@ -13,6 +13,7 @@ export const getPublicWorkerProfile = catchAsync(async (req, res) => {
     verificationStatus: 'verified',
     locationVerificationStatus: 'verified',
     availableForWork: true,
+    lastOnlineAt: { $gte: new Date(Date.now() - 5 * 60 * 1000) },
   })
     .select('user skills experienceYears experienceSummary completedWorkCount bio profilePicture expectedDailyWage expectedMonthlySalary availabilityType workingRadiusKm ratingAvg ratingCount trustScore verificationStatus location address.city address.state createdAt')
     .populate('user', 'name avatar city state')
