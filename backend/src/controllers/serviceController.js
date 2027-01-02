@@ -6,6 +6,7 @@ import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
 import { smartSearch } from '../services/aiService.js';
 import { getCatalogueDefinition } from '../scripts/sync-services.js';
+import { uploadToCloudinary, deleteFromCloudinary } from '../utils/cloudinaryUpload.js';
 
 const masterCatalogue = getCatalogueDefinition();
 const masterCategorySlugs = masterCatalogue.categories.map((category) => category.slug);
@@ -83,4 +84,22 @@ export const updateService = catchAsync(async (req, res) => {
     await Skill.updateMany({ service: service._id }, { $set: { isActive: Boolean(service.isActive) } });
   }
   res.json({ success: true, data: service });
+});
+
+
+export const uploadServiceImage = catchAsync(async (req, res) => {
+  if (!req.file) throw new AppError('Choose a JPG, PNG or WEBP image first.', 400);
+  const service = await Service.findById(req.params.id).select('slug image imagePublicId');
+  if (!service || !masterServiceSlugs.includes(service.slug)) throw new AppError('Service not found.', 404);
+  const uploaded = await uploadToCloudinary(req.file.buffer, 'servdeal/catalogue/services', {
+    resource_type: 'image',
+    transformation: [{ width: 1200, height: 800, crop: 'fill', gravity: 'auto', quality: 'auto', fetch_format: 'auto' }],
+  });
+  const updated = await Service.findByIdAndUpdate(service._id, {
+    $set: { image: uploaded.secure_url, imagePublicId: uploaded.public_id },
+  }, { new: true, runValidators: true }).populate('category');
+  if (service.imagePublicId && service.imagePublicId !== uploaded.public_id) {
+    await deleteFromCloudinary(service.imagePublicId).catch(() => null);
+  }
+  res.json({ success: true, data: updated });
 });
