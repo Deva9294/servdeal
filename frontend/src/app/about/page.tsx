@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Handshake, ShieldCheck, Eye, MapPin, ArrowRight } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'About ServDeal',
+  title: 'About',
   description: 'Learn about ServDeal, a service marketplace connecting customers with independent local professionals.',
   alternates: { canonical: '/about' },
   openGraph: { title: 'About ServDeal', description: 'Fixing Problems, Delivering Trust.' },
