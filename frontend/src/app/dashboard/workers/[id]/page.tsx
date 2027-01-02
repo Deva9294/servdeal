@@ -8,6 +8,7 @@ import api from '@/lib/api';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
+import WorkerAreaMap from '@/components/workers/WorkerAreaMap';
 
 type PublicWorker = {
   _id: string; name: string; avatar: string; city: string; state: string;
@@ -54,6 +55,7 @@ export default function CustomerWorkerProfilePage() {
         </div>
       </div>
     </Card>
+    {worker.locationApproximate && <Card className="space-y-3 p-5"><div><h2 className="font-bold text-brand-navy">Approximate verified service area</h2><p className="mt-1 text-sm text-slate-500">Worker GPS area has been reviewed by ServDeal Admin.</p></div><WorkerAreaMap location={worker.locationApproximate}/></Card>}
     <div className="grid gap-5 md:grid-cols-2">
       <Card className="p-5"><h2 className="mb-3 flex items-center gap-2 font-bold text-brand-navy"><UserRound className="h-5 w-5 text-orange-600"/> About worker</h2><p className="whitespace-pre-line text-sm leading-6 text-slate-600">{worker.bio || worker.experienceSummary || 'No description added yet.'}</p><p className="mt-4 text-xs text-slate-500">Availability: {worker.availabilityType} · Travel range: up to {worker.workingRadiusKm} km</p></Card>
       <Card className="p-5"><h2 className="mb-3 flex items-center gap-2 font-bold text-brand-navy"><Wrench className="h-5 w-5 text-orange-600"/> Skills</h2><div className="flex flex-wrap gap-2">{worker.skills.map(skill=><span key={skill._id} className="inline-flex items-center gap-1.5 overflow-hidden rounded-full bg-orange-50 pr-3 text-xs font-medium text-orange-800">{skill.image && <img src={skill.image} alt="" className="h-8 w-8 object-cover" />}{skill.name}</span>)}</div><p className="mt-4 text-sm text-slate-600">Expected daily wage: {worker.expectedDailyWage > 0 ? '₹'+worker.expectedDailyWage : 'Discuss with worker'}</p>{worker.expectedMonthlySalary > 0 && <p className="mt-1 text-sm text-slate-600">Expected monthly salary: ₹{worker.expectedMonthlySalary}</p>}</Card>
