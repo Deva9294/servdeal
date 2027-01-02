@@ -35,3 +35,40 @@ export const reviewWorker = catchAsync(async (req, res) => {
   await worker.save();
   res.json({ success: true, data: { workerId: worker._id, verificationStatus: worker.verificationStatus, bankVerificationStatus: worker.bankDetails?.verificationStatus }, message: 'Worker verification updated.' });
 });
+
+
+export const reviewWorkerLocation = catchAsync(async (req, res) => {
+  const status = String(req.body.status || '');
+  if (!['verified', 'rejected'].includes(status)) throw new AppError('Choose verified or rejected location status.', 400);
+  const worker = await Worker.findById(req.params.id);
+  if (!worker) throw new AppError('Worker profile not found.', 404);
+  const submitted = worker.pendingLocation?.coordinates?.length ? worker.pendingLocation : worker.location;
+  if (status === 'verified') {
+    if (!Array.isArray(submitted?.coordinates) || submitted.coordinates.length !== 2) {
+      throw new AppError('Worker has not submitted valid GPS coordinates.', 400);
+    }
+    worker.location = submitted;
+    worker.locationVerificationStatus = 'verified';
+    worker.locationVerifiedAt = new Date();
+    worker.locationVerifiedBy = req.user._id;
+    worker.pendingLocation = undefined;
+  } else {
+    worker.locationVerificationStatus = 'rejected';
+    worker.locationVerifiedAt = null;
+    worker.locationVerifiedBy = req.user._id;
+    worker.pendingLocation = undefined;
+    worker.availableForWork = false;
+    worker.liveLocation = undefined;
+    worker.lastOnlineAt = null;
+  }
+  await worker.save();
+  res.json({
+    success: true,
+    data: {
+      workerId: worker._id,
+      locationVerificationStatus: worker.locationVerificationStatus,
+      locationVerifiedAt: worker.locationVerifiedAt,
+    },
+    message: status === 'verified' ? 'Worker GPS location approved.' : 'Worker GPS location rejected.',
+  });
+});
