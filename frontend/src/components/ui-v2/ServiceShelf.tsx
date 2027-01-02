@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, Clock3, Star } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
 import type { MarketplaceService } from '@/lib/marketplace/adapters';
 
