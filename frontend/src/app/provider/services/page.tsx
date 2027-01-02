@@ -16,7 +16,7 @@ interface ServiceItem {
   slug: string;
   icon: string;
   color?: string;
-  basePrice: number;
+  basePrice: number; image?: string;
   description: string;
 }
 
@@ -215,7 +215,7 @@ export default function ProviderServicesPage() {
                     >
                       <div className="flex items-center justify-between" onClick={() => toggleService(s._id)}>
                         <div className="flex items-center gap-3">
-                          <ServiceIcon name={s.icon} className={s.color || 'bg-orange-100 text-brand-orange'} />
+                          {s.image ? <img src={s.image} alt={s.name} className="h-12 w-12 rounded-xl object-cover" /> : <ServiceIcon name={s.icon} className={s.color || 'bg-orange-100 text-brand-orange'} />}
                           <div>
                             <span className="font-medium text-sm">{s.name}</span>
                             <p className="text-xs text-slate-500">Catalogue base ₹{s.basePrice}</p>
