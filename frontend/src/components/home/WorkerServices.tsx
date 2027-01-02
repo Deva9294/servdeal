@@ -3,9 +3,30 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import api from '@/lib/api';
-import { ArrowRight, Users } from 'lucide-react';
+import { ArrowRight, Users, MapPin, ShieldCheck } from 'lucide-react';
+import { ServiceIcon } from '@/components/services/ServiceIcon';
 
 type WorkerSkill = { _id: string; name: string; category?: string; icon?: string };
+
+function iconFor(skill: WorkerSkill) {
+  if (skill.icon) return skill.icon;
+  const value = `${skill.name} ${skill.category || ''}`.toLowerCase();
+  if (/farm|agri|crop|harvest|tractor|kheti|garden|mali|बुवाई|खेती|कृषि|फसल|माली/.test(value)) return 'Sprout';
+  if (/electric|wiring|इलेक्ट्रीशियन|बिजली/.test(value)) return 'Zap';
+  if (/plumb|pipe|प्लंबर|नल/.test(value)) return 'Wrench';
+  if (/clean|सफाई|housekeep|कचरा/.test(value)) return 'Sparkles';
+  if (/cook|cater|भोजन|रसोइया|वेटर|प्रसाद/.test(value)) return 'ChefHat';
+  if (/driver|transport|लोडिंग|ड्राइवर|डिलीवरी|मूविंग/.test(value)) return 'Truck';
+  if (/build|mason|construction|राजमिस्त्री|मजदूर|बेलदार|ईंट|प्लास्टर/.test(value)) return 'HardHat';
+  if (/paint|पेंट/.test(value)) return 'Paintbrush';
+  if (/carpent|बढ़ई|लकड़ी/.test(value)) return 'Hammer';
+  if (/weld|वेल्ड/.test(value)) return 'Flame';
+  if (/care|बुजुर्ग|बच्चों|nurs/.test(value)) return 'Heart';
+  if (/security|guard|चौकीदार|गार्ड/.test(value)) return 'Shield';
+  if (/temple|मंदिर|पूजा|धार्मिक/.test(value)) return 'Landmark';
+  if (/pack|warehouse|गोदाम|पैकिंग/.test(value)) return 'Package';
+  return 'Users';
+}
 
 export function WorkerServices() {
   const { data = [], isLoading, isError } = useQuery({
@@ -16,31 +37,46 @@ export function WorkerServices() {
     },
     staleTime: 60_000,
   });
-  const skills = data.filter((skill) => skill._id && skill.name).slice(0, 12);
+  const skills = data.filter((skill) => skill._id && skill.name);
+  const featuredSkills = skills.slice(0, 12);
 
   return (
-    <section className="py-9 sm:py-12">
+    <section aria-labelledby="worker-services-heading" className="bg-[#f7f8fb] py-9 sm:py-14">
       <div className="mx-auto max-w-7xl px-4 lg:px-6">
-        <div className="rounded-[28px] bg-[#0b1f4d] p-5 text-white sm:p-8">
+        <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white p-5 shadow-[0_16px_45px_rgba(11,31,77,.06)] sm:p-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[.18em] text-orange-200">Hire skilled workers</p>
-              <h2 className="mt-2 text-2xl font-bold sm:text-3xl">Need a helping hand?</h2>
-              <p className="mt-2 max-w-xl text-sm text-white/75">Find available, verified workers for daily work, one-time tasks and regular help.</p>
+              <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-orange-700"><Users className="h-4 w-4" /> ServDeal worker marketplace</p>
+              <h2 id="worker-services-heading" className="mt-2 text-2xl font-extrabold tracking-tight text-[#0b1f4d] sm:text-3xl">Find available workers near you</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Choose the work you need and discover available, admin-verified workers nearby.</p>
+              <div className="mt-3 flex flex-wrap gap-3 text-xs font-semibold text-slate-500">
+                <span className="inline-flex items-center gap-1"><ShieldCheck className="h-4 w-4 text-emerald-600" /> Verified profiles</span>
+                <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4 text-orange-600" /> Nearby worker discovery</span>
+                {!isLoading && !isError && <span>{skills.length} worker skills listed</span>}
+              </div>
             </div>
-            <Link href="/workers/find" className="inline-flex w-fit items-center gap-2 rounded-full bg-orange-600 px-5 py-3 text-sm font-bold text-white hover:bg-orange-700">Find a worker <ArrowRight className="h-4 w-4" /></Link>
+            <Link href="/workers/find" className="inline-flex w-fit shrink-0 items-center gap-2 rounded-xl bg-[#ff7a00] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-orange-700">Find workers <ArrowRight className="h-4 w-4" /></Link>
           </div>
-          {isError ? <p className="mt-6 rounded-xl bg-white/10 p-4 text-sm text-white/80">Worker services are temporarily unavailable.</p> : isLoading ? (
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-white/10" />)}</div>
-          ) : skills.length ? (
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {skills.map((skill) => <Link key={skill._id} href={`/workers/find?skillId=${encodeURIComponent(skill._id)}`} className="group flex min-h-20 items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-3 transition hover:border-orange-300/70 hover:bg-white/15">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/20 text-orange-200"><Users className="h-5 w-5" /></span>
-                <span className="min-w-0"><strong className="block line-clamp-2 text-sm">{skill.name}</strong><small className="mt-1 block text-xs text-white/60">{skill.category || 'Skilled work'}</small></span>
-                <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-white/50 transition group-hover:translate-x-1 group-hover:text-orange-200" />
-              </Link>)}
-            </div>
-          ) : <p className="mt-6 rounded-xl bg-white/10 p-4 text-sm text-white/80">Worker skills will appear here as the active worker catalogue is available.</p>}
+
+          {isError ? <p role="status" className="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Worker skills are temporarily unavailable. Please try again shortly.</p> : isLoading ? (
+            <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">{Array.from({ length: 12 }).map((_, i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-slate-100" />)}</div>
+          ) : featuredSkills.length ? (
+            <>
+              <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                {featuredSkills.map((skill, index) => (
+                  <Link key={skill._id} href={`/workers/find?skillId=${encodeURIComponent(skill._id)}`} className="group flex min-h-32 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-[#fbfcff] px-3 py-4 text-center transition hover:-translate-y-0.5 hover:border-orange-300 hover:bg-orange-50/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
+                    <ServiceIcon name={iconFor(skill)} className={`h-14 w-14 rounded-2xl ${['bg-sky-100 text-sky-700','bg-amber-100 text-amber-700','bg-emerald-100 text-emerald-700','bg-violet-100 text-violet-700','bg-rose-100 text-rose-700','bg-cyan-100 text-cyan-700'][index % 6]}`} iconClassName="h-7 w-7" />
+                    <strong className="mt-3 line-clamp-2 text-sm leading-5 text-slate-800">{skill.name}</strong>
+                    <span className="mt-1 line-clamp-1 text-[11px] text-slate-500">{skill.category || 'Worker service'}</span>
+                  </Link>
+                ))}
+              </div>
+              <div className="mt-5 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-5 sm:flex-row">
+                <p className="text-sm text-slate-500">Browse all {skills.length} worker skills and filter by your location.</p>
+                <Link href="/workers/find" className="inline-flex items-center gap-2 text-sm font-bold text-[#0b1f4d] hover:text-orange-700">View all worker services <ArrowRight className="h-4 w-4" /></Link>
+              </div>
+            </>
+          ) : <p className="mt-6 rounded-xl bg-slate-50 p-5 text-sm text-slate-600">Worker skills will appear here when the active worker catalogue is available.</p>}
         </div>
       </div>
     </section>
