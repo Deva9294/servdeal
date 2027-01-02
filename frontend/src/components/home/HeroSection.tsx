@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, ChevronLeft, ChevronRight, Search, ShieldCheck, Sparkles } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 
 const slides = [
   { image: '/images/hero/hero-pest-control.webp', alt: 'ServDeal pest control service options', label: 'Pest control' },
@@ -91,17 +92,25 @@ export function HeroSection() {
         onTouchStart={(event) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null; }}
         onTouchEnd={(event) => { const endX = event.changedTouches[0]?.clientX; if (endX !== undefined) handleTouchEnd(endX); }}
       >
-        <img
-          key={current.image}
-          src={current.image}
-          alt={current.alt}
-          width={1440}
-          height={540}
-          loading={active === 0 ? 'eager' : 'lazy'}
-          fetchPriority={active === 0 ? 'high' : 'auto'}
-          className="block h-auto w-full select-none"
-          draggable={false}
-        />
+        <div className="relative aspect-[16/6] min-h-[190px] w-full overflow-hidden sm:aspect-[16/5.7] sm:min-h-[260px]">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.img
+              key={current.image}
+              src={current.image}
+              alt={current.alt}
+              width={1440}
+              height={540}
+              loading={active === 0 ? 'eager' : 'lazy'}
+              fetchPriority={active === 0 ? 'high' : 'auto'}
+              draggable={false}
+              initial={{ opacity: 0, scale: 1.035, filter: 'blur(3px)' }}
+              animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, scale: 0.985, filter: 'blur(2px)' }}
+              transition={{ duration: 0.58, ease: [0.22, 1, 0.36, 1] }}
+              className="absolute inset-0 block h-full w-full select-none object-cover"
+            />
+          </AnimatePresence>
+        </div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-[#081a3b]/75 via-[#081a3b]/25 to-transparent px-4 pb-4 pt-12 sm:px-7 sm:pb-6">
           <div className="min-w-0">
             <span className="inline-flex rounded-full border border-white/30 bg-[#0b1f4d]/50 px-3 py-1 text-xs font-semibold text-white backdrop-blur">
