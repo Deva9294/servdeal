@@ -50,7 +50,7 @@ export const createWorkerHireRequest = catchAsync(async (req, res) => {
   const dLng = toRad(workerLng - customerLng);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(customerLat)) * Math.cos(toRad(workerLat)) * Math.sin(dLng / 2) ** 2;
   const distanceKm = 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-  const radiusKm = Math.min(20, Math.max(1, Number(worker.workingRadiusKm) || 20));
+  const radiusKm = 20;
   if (!Number.isFinite(distanceKm) || distanceKm > radiusKm) throw new AppError('This worker is outside their working radius.', 409);
   const pending = await WorkerHireRequest.exists({ customer: req.user._id, worker: worker._id, status: 'pending' });
   if (pending) throw new AppError('You already have a pending request for this worker.', 409);
