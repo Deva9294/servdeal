@@ -9,7 +9,7 @@ ServDeal production hosting is **Render only**.
 - Production domain: https://servdeal.in
 - Git repository: https://github.com/Deva9294/servdeal
 
-Do not configure Vercel or add Vercel deployment hooks. GitHub Actions performs validation and Render deploy hooks are used for automated deployments when configured. Render services are also connected to the GitHub repository for deploy-on-push.
+GitHub Actions performs validation and triggers Render deployments. Render services are connected to the GitHub repository for deploy-on-push.
 
 ## Render service configuration
 
@@ -19,7 +19,7 @@ Do not configure Vercel or add Vercel deployment hooks. GitHub Actions performs 
 - Node.js: 20
 - Frontend build: `npm ci && npm run build`
 - Frontend start: `npm start`
-- Backend build/start commands: use the configured Render service settings and the backend package scripts.
+- Backend build/start commands: use the configured Render service settings and backend package scripts.
 - Keep secrets in Render environment variables; never commit credentials to this repository.
 
 ## Deployment checklist
@@ -34,7 +34,7 @@ Do not configure Vercel or add Vercel deployment hooks. GitHub Actions performs 
 
 ## Environment and integrations
 
-Production credentials are managed in the Render Dashboard. Verify the configured values for MongoDB, JWT/session authentication, PayU, email/OTP, SMS, Cloudinary, CORS, and frontend API/socket URLs before changing production integrations.
+Production credentials are managed in the Render Dashboard. Verify configured values for MongoDB, JWT/session authentication, PayU, email/OTP, SMS, Cloudinary, CORS, and frontend API/socket URLs before changing production integrations.
 
 Never print or commit secret values. Use PayU test mode for payment-flow validation; do not run real-money tests without explicit authorization.
 
