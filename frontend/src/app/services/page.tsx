@@ -4,7 +4,6 @@ import { PublicLayout } from '@/components/layout/PublicLayout';
 import { PageHero } from '@/components/content/PageHero';
 import { API_URL } from '@/lib/constants';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
-import { Badge } from '@/components/ui/Badge';
 import { BRAND, SITE_URL } from '@/lib/constants';
 
 
@@ -26,12 +25,12 @@ async function getCatalogue() {
 
 export const metadata: Metadata = {
   title: 'All Services',
-  description: `Browse all active home services in ${BRAND.defaultCity}. Find and book trusted professionals online.`,
+  description: `Browse active local services in ${BRAND.defaultCity}. Compare available professionals and review their individual prices before booking.`,
   keywords: ['home services', 'AC repair', 'electrician', 'plumber', 'cleaning', 'construction', 'ServDeal', 'Rehti', 'Sehore'],
   alternates: { canonical: '/services' },
   openGraph: {
     title: `All Services | ${BRAND.name}`,
-    description: `Browse active services in ${BRAND.defaultCity}. Instant booking and transparent pricing.`,
+    description: `Browse active services in ${BRAND.defaultCity}. Compare professionals and review provider-specific pricing.`,
     url: '/services',
   },
 };
@@ -94,7 +93,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
           <h2 className="text-2xl font-bold text-brand-navy">{query ? `Results for “${params.q || params.search}”` : 'All Services'}</h2>
           {!services.length && <p className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">No active services match this search. Try another service name or browse all categories.</p>}
           <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {services.map((service: { slug: string; icon?: string; color?: string; name: string; description?: string; shortDescription?: string; basePrice?: number }) => (
+            {services.map((service: { slug: string; icon?: string; color?: string; name: string; description?: string; shortDescription?: string }) => (
               <Link
                 key={service.slug}
                 href={`/services/${service.slug}`}
@@ -107,11 +106,8 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
                 <p className="mt-1 text-sm text-slate-600 line-clamp-2">{service.shortDescription || service.description || ''}</p>
                 <div className="mt-3 flex items-center justify-between">
                   <span className="text-sm font-semibold text-brand-orange">
-                    From ₹{service.basePrice || 0}
+                    View service details →
                   </span>
-                  <Badge status="active" className="text-[10px]">
-                    Popular
-                  </Badge>
                 </div>
               </Link>
             ))}
