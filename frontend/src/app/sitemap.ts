@@ -25,6 +25,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     'refrigerator-repair',
     'tablet-repair',
     'tv-repair',
+    'game-console-repair',
   ]);
 
   return [
