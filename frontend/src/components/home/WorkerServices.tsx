@@ -1,9 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import Link from 'next/link';
 import api from '@/lib/api';
-import { ArrowRight, Users, MapPin, ShieldCheck } from 'lucide-react';
+import { Users, ShieldCheck } from 'lucide-react';
 import { ServiceIcon } from '@/components/services/ServiceIcon';
 
 type WorkerSkill = { _id: string; name: string; category?: string; icon?: string };
@@ -47,15 +46,13 @@ export function WorkerServices() {
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-orange-700"><Users className="h-4 w-4" /> ServDeal worker marketplace</p>
-              <h2 id="worker-services-heading" className="mt-2 text-2xl font-extrabold tracking-tight text-[#0b1f4d] sm:text-3xl">Find available workers near you</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Choose the work you need and discover available, admin-verified workers nearby.</p>
+              <h2 id="worker-services-heading" className="mt-2 text-2xl font-extrabold tracking-tight text-[#0b1f4d] sm:text-3xl">Worker skills</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Explore the work categories supported by ServDeal. Find nearby workers from your customer dashboard.</p>
               <div className="mt-3 flex flex-wrap gap-3 text-xs font-semibold text-slate-500">
                 <span className="inline-flex items-center gap-1"><ShieldCheck className="h-4 w-4 text-emerald-600" /> Verified profiles</span>
-                <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4 text-orange-600" /> Nearby worker discovery</span>
                 {!isLoading && !isError && <span>{skills.length} worker skills listed</span>}
               </div>
             </div>
-            <Link href="/workers/find" className="inline-flex w-fit shrink-0 items-center gap-2 rounded-xl bg-[#ff7a00] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-orange-700">Find workers <ArrowRight className="h-4 w-4" /></Link>
           </div>
 
           {isError ? <p role="status" className="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Worker skills are temporarily unavailable. Please try again shortly.</p> : isLoading ? (
@@ -64,16 +61,15 @@ export function WorkerServices() {
             <>
               <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 {featuredSkills.map((skill, index) => (
-                  <Link key={skill._id} href={`/workers/find?skillId=${encodeURIComponent(skill._id)}`} className="group flex min-h-32 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-[#fbfcff] px-3 py-4 text-center transition hover:-translate-y-0.5 hover:border-orange-300 hover:bg-orange-50/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
+                  <div key={skill._id} className="flex min-h-32 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-[#fbfcff] px-3 py-4 text-center">
                     <ServiceIcon name={iconFor(skill)} className={`h-14 w-14 rounded-2xl ${['bg-sky-100 text-sky-700','bg-amber-100 text-amber-700','bg-emerald-100 text-emerald-700','bg-violet-100 text-violet-700','bg-rose-100 text-rose-700','bg-cyan-100 text-cyan-700'][index % 6]}`} iconClassName="h-7 w-7" />
                     <strong className="mt-3 line-clamp-2 text-sm leading-5 text-slate-800">{skill.name}</strong>
                     <span className="mt-1 line-clamp-1 text-[11px] text-slate-500">{skill.category || 'Worker service'}</span>
-                  </Link>
+                  </div>
                 ))}
               </div>
               <div className="mt-5 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-5 sm:flex-row">
-                <p className="text-sm text-slate-500">Browse all {skills.length} worker skills and filter by your location.</p>
-                <Link href="/workers/find" className="inline-flex items-center gap-2 text-sm font-bold text-[#0b1f4d] hover:text-orange-700">View all worker services <ArrowRight className="h-4 w-4" /></Link>
+                <p className="text-sm text-slate-500">Showing {featuredSkills.length} featured skills from the worker catalogue ({skills.length} total).</p>
               </div>
             </>
           ) : <p className="mt-6 rounded-xl bg-slate-50 p-5 text-sm text-slate-600">Worker skills will appear here when the active worker catalogue is available.</p>}
