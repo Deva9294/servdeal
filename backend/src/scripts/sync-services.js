@@ -4,6 +4,7 @@ import { connectDB } from '../config/db.js';
 import Category from '../models/Category.js';
 import Service from '../models/Service.js';
 import Skill from '../models/Skill.js';
+import { syncWorkerSkills } from './seed-worker-skills.js';
 
 const categories = [
   { name: 'Home Services', slug: 'home-services', icon: 'home', sortOrder: 1 },
@@ -179,13 +180,15 @@ export const syncCatalogue = async ({ connect = true } = {}) => {
     );
   }
 
+  const workerSync = await syncWorkerSkills();
+
   const syncedServiceCount = await Service.countDocuments({ slug: { $in: services.map((service) => service.slug) } });
   const syncedSkillCount = await Skill.countDocuments({ slug: { $in: services.map((service) => service.slug) } });
   const syncedCategoryCount = await Category.countDocuments({ slug: { $in: categories.map((category) => category.slug) } });
-  if (syncedServiceCount !== 85 || syncedSkillCount !== 85 || syncedCategoryCount !== categories.length) {
-    throw new Error(`Catalogue sync verification failed: ${syncedServiceCount}/85 services, ${syncedSkillCount}/85 worker skills and ${syncedCategoryCount}/${categories.length} categories found.`);
+  if (syncedServiceCount !== 85 || syncedSkillCount !== 85 || syncedCategoryCount !== categories.length || workerSync.workerSkillCount !== 68) {
+    throw new Error(`Catalogue sync verification failed: ${syncedServiceCount}/85 provider services, ${workerSync.workerSkillCount}/68 worker skills, ${syncedSkillCount}/85 provider skill mappings and ${syncedCategoryCount}/${categories.length} categories found.`);
   }
-  return { serviceCount: syncedServiceCount, skillCount: syncedSkillCount, categoryCount: syncedCategoryCount };
+  return { serviceCount: syncedServiceCount, skillCount: syncedSkillCount, workerSkillCount: workerSync.workerSkillCount, workerCategoryCount: workerSync.workerCategoryCount, categoryCount: syncedCategoryCount };
 };
 
 const isDirectExecution = process.argv[1]
@@ -193,8 +196,8 @@ const isDirectExecution = process.argv[1]
 
 if (isDirectExecution) {
   syncCatalogue()
-    .then(({ serviceCount, skillCount, categoryCount }) => {
-      console.log(`Verified ${serviceCount} catalogue services, ${skillCount} worker skills and ${categoryCount} categories in MongoDB.`);
+    .then(({ serviceCount, skillCount, workerSkillCount, workerCategoryCount, categoryCount }) => {
+      console.log(`Verified ${serviceCount} provider services, ${workerSkillCount} worker skills across ${workerCategoryCount} categories, ${skillCount} provider skill mappings and ${categoryCount} categories in MongoDB.`);
       process.exit(0);
     })
     .catch((error) => {
