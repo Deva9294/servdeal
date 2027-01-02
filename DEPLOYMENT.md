@@ -1,214 +1,46 @@
 # ServDeal Deployment Guide
 
-## Project Overview
-ServDeal is a full-stack service marketplace platform built with:
-- **Backend**: Node.js/Express with MongoDB
-- **Frontend**: Next.js 15 with React 19
-- **Architecture**: Monorepo using npm workspaces
+## Production hosting
 
----
+ServDeal production hosting is **Render only**.
 
-## Pre-Deployment Checklist
+- Frontend: https://servdeal-frontend.onrender.com
+- Backend: https://servdeal-backend.onrender.com
+- Production domain: https://servdeal.in
+- Git repository: https://github.com/Deva9294/servdeal
 
-### ✅ Completed Steps
-- [x] Initial project setup committed
-- [x] Dependencies installed
-- [x] Backend build validation passed
-- [x] Frontend production build successful
+Do not configure Vercel or add Vercel deployment hooks. GitHub Actions performs validation and Render deploy hooks are used for automated deployments when configured. Render services are also connected to the GitHub repository for deploy-on-push.
 
-### 📋 Required Before Deployment
-- [ ] Set up production environment variables (.env)
-- [ ] Configure MongoDB Atlas cluster
-- [ ] Set up PayU account and API keys
-- [ ] Configure MSG91 or Twilio for SMS
-- [ ] Set up Cloudinary for images
-- [ ] Configure SMTP email credentials
-- [ ] Get SSL certificate (Let's Encrypt)
-- [ ] Set up production domain
-- [ ] Run database seed script
-- [ ] Configure CI/CD pipeline
+## Render service configuration
 
----
+- Frontend root directory: `frontend`
+- Backend root directory: `backend`
+- Production branch: `main`
+- Node.js: 20
+- Frontend build: `npm ci && npm run build`
+- Frontend start: `npm start`
+- Backend build/start commands: use the configured Render service settings and the backend package scripts.
+- Keep secrets in Render environment variables; never commit credentials to this repository.
 
-## Key Credentials Needed
+## Deployment checklist
 
-### Payment (PayU)
-- Dashboard: dashboard.payu.in or your regional PayU merchant portal
-- Required: Merchant Key, Merchant Salt
+1. Confirm GitHub Actions lint/build and security checks pass.
+2. Merge the reviewed change into `main`.
+3. Confirm the expected Render frontend/backend deploy starts.
+4. Wait for Render status `live`.
+5. Check frontend at https://servdeal.in.
+6. Check backend health at https://servdeal-backend.onrender.com/api/v1/health.
+7. Run customer, provider, worker and admin smoke tests after deployment.
 
-### SMS Provider
-- **Recommended**: MSG91 (msg91.com) for India
-- Alternative: Twilio (twilio.com)
+## Environment and integrations
 
-### Image Storage
-- Cloudinary (cloudinary.com)
-- Required: Cloud Name, API Key, API Secret
+Production credentials are managed in the Render Dashboard. Verify the configured values for MongoDB, JWT/session authentication, PayU, email/OTP, SMS, Cloudinary, CORS, and frontend API/socket URLs before changing production integrations.
 
-### Email
-- Gmail/SMTP credentials
-- Create app-specific password if using Gmail
+Never print or commit secret values. Use PayU test mode for payment-flow validation; do not run real-money tests without explicit authorization.
 
-### Database
-- MongoDB Atlas cluster
-- Create production database user
+## Operational rules
 
----
-
-## Quick Start Deploy
-
-### 1. Install Dependencies
-```bash
-npm install --workspaces
-```
-
-### 2. Create Production .env
-```bash
-cp backend/.env.example backend/.env
-# Edit backend/.env with production values
-```
-
-### 3. Build Project
-```bash
-npm run build --workspaces
-```
-
-### 4. Start Server
-```bash
-# Terminal 1 - Backend
-npm start -w backend
-
-# Terminal 2 - Frontend  
-npm start -w frontend
-```
-
----
-
-## Docker Deployment
-
-### Build Images
-```bash
-docker build -t servdeal-backend backend/
-docker build -t servdeal-frontend frontend/
-```
-
-### Run Containers
-```bash
-docker run -p 5000:5000 --env-file backend/.env servdeal-backend
-docker run -p 3000:3000 servdeal-frontend
-```
-
----
-
-## Environment Variables Reference
-
-**Backend (.env)**
-```
-NODE_ENV=production
-PORT=5000
-CLIENT_URL=https://yourdomain.com
-
-MONGO_URI=mongodb+srv://user:pass@cluster.mongodb.net/servdeal
-JWT_SECRET=your-secret-key
-JWT_REFRESH_SECRET=your-refresh-key
-
-PAYU_MERCHANT_KEY=your_payu_merchant_key
-PAYU_MERCHANT_SALT=your_payu_merchant_salt
-
-SMS_PROVIDER=msg91
-MSG91_AUTH_KEY=xxxxx
-MSG91_SENDER_ID=SRVDEA
-
-CLOUDINARY_CLOUD_NAME=xxxxx
-CLOUDINARY_API_KEY=xxxxx
-CLOUDINARY_API_SECRET=xxxxx
-
-SMTP_HOST=smtp.gmail.com
-SMTP_USER=your-email@gmail.com
-SMTP_PASS=your-app-password
-
-PLATFORM_COMMISSION=15
-GST_PERCENT=18
-```
-
-**Frontend (.env.local)**
-```
-NEXT_PUBLIC_API_URL=https://api.yourdomain.com
-NEXT_PUBLIC_SOCKET_URL=https://api.yourdomain.com
-```
-
----
-
-## Deployment Platforms
-
-**Backend + Frontend → Render** (FREE tier, zero jhanjat)
-
-Why Render?
-- Completely FREE tier available
-- Auto-deploy from GitHub push
-- Zero config hassle — bas `render.yaml` daalo
-- Backend (Node.js) + Frontend (Next.js) dono support karta hai
-- SSL + custom domain built-in
-
-Config file:
-- `render.yaml` — defines both backend & frontend services
-
----
-
-## Production Checklist
-
-- [ ] `.env` configured with real credentials
-- [ ] MongoDB Atlas cluster created and IP whitelisted
-- [ ] PayU test keys replaced with live keys
-- [ ] SMS provider credentials added
-- [ ] Cloudinary account linked
-- [ ] SMTP email configured
-- [ ] SSL certificate obtained
-- [ ] Domain DNS configured
-- [ ] Backend deployed and running
-- [ ] Frontend deployed and running
-- [ ] Health checks passing
-- [ ] Webhook URLs configured
-- [ ] Monitoring/logging set up
-- [ ] Database backups enabled
-- [ ] Rate limiting tested
-
----
-
-## Known Issues
-
-### Security Vulnerabilities
-3 vulnerabilities found (npm audit):
-- nodemailer SMTP injection (nodemailer@8.0.9 available)
-- postcss XSS issue (update needed)
-- next dependency on vulnerable postcss
-
-**Fix**: Run `npm audit fix --force` with caution
-
-### Missing Dependencies
-- recharts requires react-is: `npm install react-is`
-
----
-
-## Support Files
-
-- **Backend Docker**: `backend/Dockerfile`
-- **Frontend Docker**: `frontend/Dockerfile`
-- **nginx config**: `nginx/nginx.conf`
-- **package.json scripts**: See workspaces
-
----
-
-## Next Steps
-
-1. Fill in `.env` with production credentials
-2. Test locally: `npm run dev --workspaces`
-3. Build: `npm run build --workspaces`
-4. Deploy backend to your hosting platform
-5. Deploy frontend to Vercel/your platform
-6. Run smoke tests and monitoring
-7. Set up automated backups
-
----
-
-**Generated**: 2026-05-29
-**Status**: Ready for Deployment
+- Render is the only supported deployment platform for ServDeal.
+- Keep the custom domain and DNS pointed to Render.
+- Do not remove or rotate production environment variables as part of routine UI changes.
+- Do not mark a release complete until Render reports the relevant deploy as live and health checks pass.
