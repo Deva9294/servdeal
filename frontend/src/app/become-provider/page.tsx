@@ -5,10 +5,18 @@ import { PageHero } from '@/components/content/PageHero';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Wallet, Calendar, BadgeCheck, Smartphone, TrendingUp, Headphones } from 'lucide-react';
+import { SITE_URL } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: 'Become a Service Professional',
   description: 'Join ServDeal as an independent service professional. Create a profile, list your skills and manage booking requests.',
+  alternates: { canonical: `${SITE_URL}/become-provider` },
+  openGraph: {
+    title: 'Become a Service Professional | ServDeal',
+    description: 'Join ServDeal as an independent service professional. Create a profile, list your skills and manage booking requests.',
+    url: `${SITE_URL}/become-provider`,
+    type: 'website',
+  },
 };
 
 const benefits = [
