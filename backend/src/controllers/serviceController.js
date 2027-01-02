@@ -91,6 +91,7 @@ export const updateService = catchAsync(async (req, res) => {
 
 export const uploadServiceImage = catchAsync(async (req, res) => {
   if (!req.file) throw new AppError('Choose a JPG, PNG or WEBP image first.', 400);
+  if (req.file.size > 5 * 1024 * 1024) throw new AppError('Image must be 5 MB or smaller.', 400);
   if (!hasAllowedImageSignature(req.file.buffer, req.file.mimetype)) throw new AppError('The uploaded file is not a valid image.', 400);
   const service = await Service.findById(req.params.id).select('slug image imagePublicId');
   if (!service || !masterServiceSlugs.includes(service.slug)) throw new AppError('Service not found.', 404);
