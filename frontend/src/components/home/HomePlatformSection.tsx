@@ -4,7 +4,7 @@ import { ArrowRight, BadgeCheck, BriefcaseBusiness, ClipboardList, Compass, Wall
 const highlights = [
   { value: '153', label: 'combined catalogue entries' },
   { value: '85', label: 'provider services' },
-  { value: '68', label: 'worker skills' },
+  { value: '68', label: 'worker skills · 7 categories' },
 ];
 
 const steps = [
