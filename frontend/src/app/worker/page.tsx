@@ -44,24 +44,6 @@ export default function WorkerPage() {
 
   useEffect(() => { loadData().catch(() => toast.error('Could not load worker dashboard.')).finally(() => setLoading(false)); }, [loadData]);
 
-  useEffect(() => {
-    if (!data?.worker.availableForWork || data.worker.locationVerificationStatus !== 'verified') return;
-    const sendHeartbeat = () => {
-      if (!navigator.geolocation) return;
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          void api.post('/workers/location/heartbeat', {
-            location: { type: 'Point', coordinates: [position.coords.longitude, position.coords.latitude] },
-          }).catch(() => undefined);
-        },
-        () => undefined,
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
-      );
-    };
-    sendHeartbeat();
-    const timer = window.setInterval(sendHeartbeat, 60_000);
-    return () => window.clearInterval(timer);
-  }, [data?.worker.availableForWork, data?.worker.locationVerificationStatus]);
 
   const getGps = () => new Promise<GeolocationPosition>((resolve, reject) => {
     if (!navigator.geolocation) return reject(new Error('GPS is not supported on this device.'));
