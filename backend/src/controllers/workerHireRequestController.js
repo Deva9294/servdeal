@@ -30,12 +30,18 @@ export const createWorkerHireRequest = catchAsync(async (req, res) => {
   if (!Number.isFinite(budget) || budget < 0 || budget > 10000000) throw new AppError('Enter a valid budget.', 400);
   if (!validCoordinates(coordinates)) throw new AppError('Allow location access and share a valid work location.', 400);
   const [worker, skill] = await Promise.all([
-    Worker.findOne({ _id: workerId, availableForWork: true, verificationStatus: 'verified' }).select('user skills workingRadiusKm location'),
+    Worker.findOne({
+      _id: workerId,
+      availableForWork: true,
+      verificationStatus: 'verified',
+      locationVerificationStatus: 'verified',
+      lastOnlineAt: { $gte: new Date(Date.now() - 5 * 60 * 1000) },
+    }).select('user skills workingRadiusKm location liveLocation'),
     Skill.findOne({ _id: skillId, kind: 'worker', isActive: true }).select('_id name'),
   ]);
   if (!worker) throw new AppError('This worker is not currently available or verified.', 409);
   if (!worker.skills.some((id) => String(id) === skillId)) throw new AppError('This worker has not listed the selected skill.', 409);
-  const workerCoordinates = worker.location?.coordinates;
+  const workerCoordinates = worker.liveLocation?.coordinates || worker.location?.coordinates;
   if (!validCoordinates(workerCoordinates)) throw new AppError('Worker location is not available yet.', 409);
   const [workerLng, workerLat] = workerCoordinates.map(Number);
   const [customerLng, customerLat] = coordinates.map(Number);
@@ -44,7 +50,7 @@ export const createWorkerHireRequest = catchAsync(async (req, res) => {
   const dLng = toRad(workerLng - customerLng);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(customerLat)) * Math.cos(toRad(workerLat)) * Math.sin(dLng / 2) ** 2;
   const distanceKm = 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-  const radiusKm = Math.min(100, Math.max(1, Number(worker.workingRadiusKm) || 10));
+  const radiusKm = Math.min(20, Math.max(1, Number(worker.workingRadiusKm) || 20));
   if (!Number.isFinite(distanceKm) || distanceKm > radiusKm) throw new AppError('This worker is outside their working radius.', 409);
   const pending = await WorkerHireRequest.exists({ customer: req.user._id, worker: worker._id, status: 'pending' });
   if (pending) throw new AppError('You already have a pending request for this worker.', 409);
