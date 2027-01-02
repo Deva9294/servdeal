@@ -12,6 +12,7 @@ import { buildProviderPriceQuote, getEligibleProvider, resolveActiveService } fr
 import Wallet from '../models/Wallet.js';
 import User from '../models/User.js';
 import WalletTransaction from '../models/WalletTransaction.js';
+import DealCoinTransaction from '../models/DealCoinTransaction.js';
 import { debitWalletForBooking, refundWalletForBooking } from './walletController.js';
 import { calculateWalletPaymentSplit } from '../services/walletPaymentService.js';
 import { generateBookingStartOTP, verifyBookingStartOTP, generateBookingCompleteOTP, verifyBookingCompleteOTP } from '../services/otpService.js';
@@ -604,52 +605,110 @@ export const rejectBooking = catchAsync(async (req, res) => {
   const provider = await Provider.findOne({ user: req.user._id });
   if (!provider) throw new AppError('Provider not found', 404);
 
-  const existingBooking = await Booking.findOne({
-    _id: req.params.id, provider: provider._id, status: 'pending', paymentStatus: 'paid',
-  });
-  if (!existingBooking) throw new AppError('Booking is no longer available or its advance payment is not confirmed.', 409);
+  const session = await mongoose.startSession();
+  let booking;
+  let refundAmount = 0;
+  try {
+    await session.withTransaction(async () => {
+      const existingBooking = await Booking.findOne({
+        _id: req.params.id, provider: provider._id, status: 'pending', paymentStatus: 'paid',
+      }).session(session);
+      if (!existingBooking) {
+        throw new AppError('Booking is no longer available or its advance payment is not confirmed.', 409);
+      }
 
-  // Refund only the amount confirmed as collected. New bookings store the exact
-  // wallet + PayU split; advanceAmount is a legacy fallback for paid records.
-  const recordedCollection = Math.round((
-    Number(existingBooking.walletPaidAmount || 0) + Number(existingBooking.onlinePaidAmount || 0)
-  ) * 100) / 100;
-  const refundAmount = recordedCollection > 0
-    ? recordedCollection
-    : Math.round(Number(existingBooking.advanceAmount || 0) * 100) / 100;
-  if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
-    throw new AppError('Confirmed collection amount is missing; booking was not cancelled. Please reconcile the payment first.', 409);
+      // Refund only confirmed collection. The wallet + booking state + Deal Coins
+      // ledger are committed in one transaction so accept/reject cannot race.
+      const recordedCollection = Math.round((
+        Number(existingBooking.walletPaidAmount || 0) + Number(existingBooking.onlinePaidAmount || 0)
+      ) * 100) / 100;
+      refundAmount = recordedCollection > 0
+        ? recordedCollection
+        : Math.round(Number(existingBooking.advanceAmount || 0) * 100) / 100;
+      if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
+        throw new AppError('Confirmed collection amount is missing; booking was not cancelled. Please reconcile the payment first.', 409);
+      }
+
+      // Claim the pending booking first inside the transaction. A concurrent
+      // accept can no longer win after the refund has been committed.
+      booking = await Booking.findOneAndUpdate(
+        { _id: existingBooking._id, provider: provider._id, status: 'pending', paymentStatus: 'paid' },
+        {
+          $set: { status: 'cancelled', paymentStatus: 'refunded', advancePaymentStatus: 'refunded' },
+          $push: { timeline: { status: 'cancelled', note: 'Provider declined the booking; confirmed payment returned to wallet' } },
+        },
+        { returnDocument: 'after', session }
+      );
+      if (!booking) throw new AppError('Booking was accepted or changed by another request. Refresh before retrying.', 409);
+
+      const transactionId = `BOOKING-REFUND-${booking._id}`;
+      const existingRefund = await WalletTransaction.findOne({
+        user: booking.customer, type: 'refund', status: 'success',
+        $or: [
+          { transactionId },
+          { 'metadata.bookingId': String(booking._id), 'metadata.source': 'booking_failure_refund' },
+        ],
+      }).session(session);
+      if (existingRefund) {
+        if (Math.round(Number(existingRefund.amount) * 100) !== Math.round(refundAmount * 100)) {
+          throw new AppError('A different wallet refund is already recorded for this booking. Manual reconciliation is required.', 409);
+        }
+      } else {
+        let wallet = await Wallet.findOne({ user: booking.customer }).session(session);
+        if (!wallet) {
+          const created = await Wallet.create([{ user: booking.customer, balance: 0 }], { session });
+          wallet = created[0];
+        }
+        const updatedWallet = await Wallet.findOneAndUpdate(
+          { _id: wallet._id },
+          { $inc: { balance: refundAmount } },
+          { returnDocument: 'after', session }
+        );
+        await WalletTransaction.create([{
+          user: booking.customer, wallet: updatedWallet._id, transactionId, amount: refundAmount,
+          type: 'refund', status: 'success',
+          description: `Wallet refund for provider-declined booking ${booking.bookingId}`,
+          metadata: { source: 'booking_failure_refund', bookingId: String(booking._id), idempotencyKey: transactionId, withdrawable: false },
+          processedAt: new Date(),
+        }], { session });
+        await User.findByIdAndUpdate(booking.customer, { $inc: { walletBalance: refundAmount } }, { session });
+        await Notification.create([{
+          user: booking.customer, title: 'Booking Wallet Refund',
+          message: `₹${refundAmount.toLocaleString('en-IN')} has been returned to your wallet.`,
+          type: 'payment', metadata: { transactionId, bookingId: String(booking._id), amount: refundAmount },
+        }], { session });
+      }
+
+      // Restore the exact redeemed coin amount in the same transaction.
+      const coinDebit = await DealCoinTransaction.findOne({
+        user: booking.customer, booking: booking._id, type: 'debit', status: 'success',
+      }).session(session);
+      if (coinDebit) {
+        const coinRefund = await DealCoinTransaction.findOne({
+          booking: booking._id, type: 'refund',
+        }).session(session);
+        if (!coinRefund) {
+          await DealCoinTransaction.create([{
+            user: booking.customer, booking: booking._id,
+            transactionId: `DEALCOIN-REFUND-${booking._id}`,
+            coins: coinDebit.coins, type: 'refund', status: 'success',
+            description: `Provider declined booking ${booking.bookingId}: restored ${coinDebit.coins} Deal Coins`,
+            metadata: { reversesTransactionId: coinDebit.transactionId },
+          }], { session });
+        }
+      }
+
+      await Provider.updateOne({ _id: provider._id }, { $inc: { cancelledJobs: 1 } }, { session });
+      await Notification.create([{
+        user: booking.customer,
+        title: 'Booking Declined',
+        message: `Your booking ${booking.bookingId} was declined by the provider. ₹${refundAmount.toFixed(2)} has been returned to your ServDeal wallet. Please choose another available provider or contact support.`,
+        type: 'booking', metadata: { bookingId: String(booking._id) },
+      }], { session });
+    });
+  } finally {
+    await session.endSession();
   }
-
-  // Credit first with a stable idempotency key, then transition the booking.
-  // If the status update is retried, the refund ledger prevents a second credit.
-  await refundWalletForBooking({
-    userId: existingBooking.customer, bookingId: existingBooking._id, amount: refundAmount,
-    reason: `Wallet refund for provider-declined booking ${existingBooking.bookingId}`,
-  });
-  await refundRedeemedDealCoins({
-    userId: existingBooking.customer, bookingId: existingBooking._id,
-    reason: `Provider declined booking ${existingBooking.bookingId}`,
-  });
-
-  const booking = await Booking.findOneAndUpdate(
-    { _id: existingBooking._id, provider: provider._id, status: 'pending', paymentStatus: 'paid' },
-    {
-      $set: { status: 'cancelled', paymentStatus: 'refunded', advancePaymentStatus: 'refunded' },
-      $push: { timeline: { status: 'cancelled', note: 'Provider declined the booking; confirmed payment returned to wallet' } },
-    },
-    { returnDocument: 'after' }
-  );
-  if (!booking) throw new AppError('Refund was safely recorded, but the booking status changed. Please refresh the booking.', 409);
-
-  provider.cancelledJobs = Number(provider.cancelledJobs || 0) + 1;
-  await provider.save();
-  await Notification.create({
-    user: booking.customer,
-    title: 'Booking Declined',
-    message: `Your booking ${booking.bookingId} was declined by the provider. ₹${refundAmount.toFixed(2)} has been returned to your ServDeal wallet. Please choose another available provider or contact support.`,
-    type: 'booking',
-  });
 
   const io = req.app.get('io');
   const rejectedPayload = { bookingId: booking._id, status: 'cancelled', refundAmount };
